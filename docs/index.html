@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#123d39" />
+    <title>Spektrum · Analitik emiten Indonesia</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <span class="mark" aria-hidden="true">≋</span> Spektrum
+      </div>
+      <a
+        href="https://www.idx.co.id/id/perusahaan-tercatat/laporan-keuangan-dan-tahunan"
+        target="_blank"
+        rel="noreferrer"
+        >Laporan BEI ↗</a
+      >
+    </header>
+    <main>
+      <section class="intro">
+        <div class="eyebrow">RISET EMITEN / TELEKOMUNIKASI INDONESIA</div>
+        <h1>Membaca kinerja emiten.</h1>
+        <p>
+          Bandingkan angka laporan keuangan dan telusuri penjelasan manajemen
+          hingga ke sel Excel atau halaman paparan publik.
+        </p>
+      </section>
+      <div class="layout">
+        <aside>
+          <h2>Lingkup analisis</h2>
+          <label for="ticker">Emiten</label
+          ><select id="ticker"></select
+          ><label for="year">Tahun fiskal</label
+          ><select id="year"></select>
+          <div class="metric">
+            <small>Pendapatan · Rp miliar</small><strong id="revenue">—</strong>
+            <div id="comparison"></div>
+          </div>
+          <p class="mode" id="mode">Memuat laporan…</p>
+        </aside>
+        <section class="chat">
+          <div class="chathead">
+            <h2>Ruang investigasi</h2>
+            <button type="button" id="clear">Mulai ulang</button>
+          </div>
+          <div class="prompts" aria-label="Contoh pertanyaan">
+            <button>Bagaimana perubahan pendapatan TLKM?</button
+            ><button>Urutkan emiten berdasarkan total aset</button
+            ><button>Apa penjelasan manajemen dalam paparan publik?</button
+            ><button>Kalau MTEL?</button>
+          </div>
+          <div id="history" role="log" aria-live="polite"></div>
+          <form>
+            <label class="sr" for="question">Pertanyaan</label
+            ><input
+              required
+              maxlength="800"
+              id="question"
+              placeholder="Tanyakan tentang kinerja emiten…"
+              autocomplete="off"
+            /><button type="submit">Kirim ↗</button>
+          </form>
+        </section>
+      </div>
+    </main>
+    <footer>
+      Spektrum <span>Laporan tahunan & paparan publik emiten</span>
+    </footer>
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>
