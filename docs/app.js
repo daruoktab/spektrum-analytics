@@ -17,8 +17,17 @@ async function boot() {
     }),
   );
   const db = catalog(...files);
+  const excerpts = await fetch("./data/public-excerpts.json");
+  if (!excerpts.ok) throw Error("Indeks kutipan publik gagal dimuat.");
+  db.excerpts = await excerpts.json();
+  const config = await (await fetch("./live-config.json")).json();
+  const endpoint = config.endpoint && new URL(config.endpoint);
+  if (endpoint && endpoint.protocol !== "https:")
+    throw Error("Endpoint harus HTTPS");
+  el("live-access").hidden = !endpoint;
   let context,
     remote = false,
+    indexed = false,
     busy = false,
     originals = new Set();
   function sync() {
@@ -81,8 +90,36 @@ async function boot() {
     box.className = "reply";
     el("history").append(box);
     try {
-      let plan;
-      if (remote) {
+      let plan, liveResult;
+      const code = el("interview-code").value;
+      if ((endpoint && code) || indexed) {
+        const hosted = Boolean(endpoint && code);
+        const res = await fetch(hosted ? endpoint : "./api/ask", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            ...(hosted ? { Authorization: "Bearer " + code } : {}),
+          },
+          body: JSON.stringify({
+            question: q,
+            context,
+            previousQuestion: previousQuestion.slice(-800),
+          }),
+        });
+        const payload = await res.json();
+        if (!res.ok) throw Error(payload.error || "Live demo tidak tersedia.");
+        plan = payload.plan;
+        liveResult = payload.result;
+        const details = element("details", "");
+        details.append(
+          element("summary", "Operasi dan SQL yang dijalankan"),
+          element(
+            "pre",
+            JSON.stringify({ plan, trace: payload.trace }, null, 2),
+          ),
+        );
+        box.append(details);
+      } else if (remote) {
         const response = await fetch("./api/plan", {
           method: "POST",
           headers: { "content-type": "application/json" },
@@ -99,7 +136,7 @@ async function boot() {
         /^(kalau|bagaimana dengan|untuk)\b/i.test(q) &&
         plan.intent === context.intent;
       const resolved = follow ? previousQuestion + " " + q : q;
-      const a = answer(plan, db, resolved);
+      const a = liveResult ?? answer(plan, db, resolved);
       box.append(element("p", a.text));
       if (a.items.length) {
         const dl = element("dl", "");
@@ -129,7 +166,7 @@ async function boot() {
               "small",
               originals.has(c.file)
                 ? "Berkas asli lokal. " +
-                    (c.page ? "Halaman " + c.page : c.body)
+                    (c.page ? "Halaman " + c.page + ". " + c.body : c.body)
                 : c.body,
             ),
           );
@@ -154,12 +191,20 @@ async function boot() {
     try {
       const status = await (await fetch("./api/status")).json();
       remote = status.model === true;
+      indexed = status.indexed === true;
       originals = new Set(status.files ?? []);
     } catch {}
   }
   el("mode").textContent = remote
     ? "Mode AI · API server lokal"
     : "Mode demo · analisis lokal tanpa API key";
+  if (endpoint)
+    el("mode").textContent =
+      "Pratinjau statis · isi kode untuk mengaktifkan Gemini dan pencarian PDF";
+  else if (indexed)
+    el("mode").textContent = remote
+      ? "SQL dan pencarian PDF · model API aktif"
+      : "SQL dan pencarian PDF · interpretasi berbasis aturan";
   for (const b of document.querySelectorAll(".prompts button"))
     b.onclick = () => ask(b.textContent);
   form.onsubmit = (e) => {

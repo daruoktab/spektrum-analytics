@@ -8,3 +8,7 @@ data/raw/idx/
 .env.*
 !.env.example
 node_modules/
+CATATAN-LATIHAN-LOKAL.md
+data/index/
+.wrangler/
+.dev.vars*

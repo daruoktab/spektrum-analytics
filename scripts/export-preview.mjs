@@ -1,0 +1,23 @@
+// Publish short source excerpts, not the complete PDFs or local search database.
+import {readFileSync,writeFileSync} from "node:fs";
+const read=p=>JSON.parse(readFileSync(p,"utf8"));
+const {chunks}=read("data/index/pages.json");
+const manifest=read("docs/data/passages.json");
+const sources=new Map(manifest.map(d=>[d.filename,d]));
+const excerpts=[];
+for(const chunk of chunks){
+  const source=sources.get(chunk.file);
+  if(!source)throw Error("Unknown PDF: "+chunk.file);
+  const words=chunk.body.split(/\s+/);
+  const labels=/pendapatan|revenue|ebitda|profit|integrasi|infranexia|menara|tenanc|energi|paas|jaringan|penyewaan/i;
+  let best=0,bestScore=-1;
+  for(let i=0;i<words.length;i++){
+    const score=words.slice(i,i+24).filter(w=>labels.test(w)).length;
+    if(score>bestScore){best=i;bestScore=score}
+  }
+  excerpts.push({ticker:chunk.ticker,filename:chunk.file,title:source.title,page:chunk.page,
+    publicationYear:source.publicationYear,url:source.url,source_note:source.source_note,
+    extraction:chunk.extraction,excerpt:words.slice(best,best+24).join(" ")});
+}
+writeFileSync("docs/data/public-excerpts.json",JSON.stringify(excerpts)+"\n");
+console.log(excerpts.length+" source excerpts exported");

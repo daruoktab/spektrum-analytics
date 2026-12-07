@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="id">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>Spektrum · Studi kasus</title
+  ><link rel="stylesheet" href="./style.css" /><style>
+    .story {
+      max-width: 920px;
+    }
+    .story article {
+      background: white;
+      border: 1px solid #d3dad2;
+      border-radius: 14px;
+      padding: clamp(18px, 4vw, 34px);
+      margin: 18px 0;
+    }
+    .story h2 {
+      font-family: Georgia, serif;
+      font-size: 30px;
+    }
+    .story dt {
+      font-weight: 700;
+      margin-top: 12px;
+    }
+    .story dd {
+      margin-left: 0;
+    }
+    .story dl {
+      display: block;
+    }
+    .story a {
+      font-weight: 650;
+    }
+    .story li + li {
+      margin-top: 9px;
+    }
+  </style>
+  <header>
+    <div class="brand">Spektrum</div>
+    <a href="./">Buka ruang investigasi ↗</a>
+  </header>
+  <main class="story">
+    <section class="intro">
+      <div class="eyebrow">STUDI KASUS / AI ENGINEERING</div>
+      <h1>Dari pertanyaan ke bukti.</h1>
+      <p>
+        Bagaimana seorang analis membedakan angka laporan audit, angka dalam
+        presentasi manajemen, dan penjelasan yang masih memerlukan bukti?
+      </p>
+    </section>
+    <article>
+      <h2>Satu emiten, dua angka</h2>
+      <p>
+        Pendapatan konsolidasian XLSMART untuk FY2025 adalah Rp42.445,96 miliar.
+        Halaman 10 paparan publik menampilkan pendapatan bruto Rp42.485 miliar.
+        Keduanya dapat ditemukan pada sumber aslinya. Menganggap label,
+        pembulatan, dan basis perhitungannya identik akan menghasilkan
+        kesimpulan yang keliru.
+      </p>
+      <p>
+        Untuk menghitung pertumbuhan tahunan, Spektrum membandingkan baris dan
+        definisi yang sama pada dua kolom dalam workbook. Untuk membaca
+        penjelasan manajemen, sistem mengambil teks PDF beserta nomor halaman.
+      </p>
+    </article>
+    <article>
+      <h2>Arsitektur saat demo live</h2>
+      <ol>
+        <li>
+          <b>Persiapan data.</b> Importer membaca mata uang, skala angka, tahun
+          pembanding, dan pos konsolidasian. Ekstraktor PDF mempertahankan batas
+          halaman. Halaman yang minim teks dapat diproses dengan OCR.
+        </li>
+        <li>
+          <b>Memahami pertanyaan.</b> Gemini memilih operasi, emiten, tahun, dan
+          metrik. Sistem memeriksa bahwa pilihan itu tersedia. Pertanyaan
+          lanjutan membawa lingkup percakapan sebelumnya.
+        </li>
+        <li>
+          <b>Mengambil bukti.</b> Backend menjalankan SQL berparameter untuk
+          angka dan pencarian teks BM25 untuk PDF. Mode investigasi memakai
+          keduanya. Jejak kueri bisa dibuka pada jawaban.
+        </li>
+        <li>
+          <b>Menyusun jawaban.</b> Program menghitung perubahan nilai. Untuk
+          pertanyaan dokumen, Gemini menerima kutipan yang ditemukan dan
+          memberikan nomor rujukan. Pembaca bisa memeriksa apakah kutipan
+          mendukung kesimpulan.
+        </li>
+      </ol>
+      <p>
+        GitHub Pages menyajikan portofolio. Cloudflare Worker dapat menjalankan
+        kueri terhadap D1 dan memanggil Gemini. Untuk presentasi laptop, backend
+        Node menjalankan mesin kueri yang sama terhadap SQLite lokal.
+      </p>
+    </article>
+    <article>
+      <h2>Keputusan yang menentukan hasil</h2>
+      <dl>
+        <dt>Mengapa angka tidak dihitung oleh model?</dt>
+        <dd>
+          Empat emiten menyimpan angka dalam juta rupiah dan satu dalam miliar.
+          Aturan konversi dan perhitungan bisa diuji tepat sampai ke selnya.
+          Model menangani variasi bahasa pertanyaan.
+        </dd>
+        <dt>Apa yang terjadi jika model memilih metrik salah?</dt>
+        <dd>
+          Rencana yang sah secara struktur tetap bisa salah secara makna. Panel
+          jejak memperlihatkan pilihan tersebut. Evaluasi perlu memeriksa
+          metrik, emiten, tahun, hasil numerik, dan halaman secara terpisah.
+        </dd>
+        <dt>Bagaimana dengan PDF pindai?</dt>
+        <dd>
+          Dalam paparan Mitratel, teks halaman 3 baru terbaca melalui OCR. Cari
+          “PaaS” dan “energi”, lalu cocokkan kutipan dengan halaman asli. Salah
+          baca karakter masih mungkin terjadi.
+        </dd>
+        <dt>Berapa jauh data ini menjelaskan penyebab?</dt>
+        <dd>
+          Dua tahun laporan cukup untuk menghitung perubahan. Menentukan dampak
+          finansial suatu merger memerlukan rekonsiliasi atau pengungkapan
+          tambahan. Paparan lama juga tidak otomatis relevan dengan hasil tahun
+          berikutnya.
+        </dd>
+      </dl>
+    </article>
+    <p><a href="./">Coba pertanyaan pada laporan emiten →</a></p>
+  </main>
+</html>

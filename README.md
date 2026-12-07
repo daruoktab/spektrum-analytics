@@ -1,18 +1,20 @@
 # Spektrum
 
+Pratinjau publik menelusuri 68 kutipan pendek hasil ekstraksi/OCR dari lima PDF. Kutipan dibangun dengan `node scripts/export-preview.mjs` setelah membangun indeks lokal. Jalur SQLite dan Worker menggunakan teks potongan yang lebih panjang. Pratinjau tidak menjalankan model generatif.
+
+Untuk demo lokal dengan sumber asli, jalankan `node scripts/index-documents.mjs --windows-ocr`, `node scripts/export-d1.mjs`, lalu `node server.mjs` (Node 22.13+). Mode tanpa key mengeksekusi SQLite dan mengembalikan kutipan PDF. Jalankan `node scripts/evaluate-evidence.mjs` untuk memeriksa tujuh kasus pada indeks tersebut. Selama indeks belum tersedia, UI menggunakan snapshot untuk pratinjau.
+
+Untuk mengaktifkan Gemini lokal, isi `GEMINI_API_KEY` di `.env`. Daftar nama model dengan `node --env-file=.env scripts/list-gemini-models.mjs`, pilih model teks yang tersedia untuk tier proyek, isi `MODEL_ID`, lalu jalankan `node --env-file=.env server.mjs`. Key tetap di server; nama model aman ditampilkan saat presentasi.
+
+[Panduan interview dan arsitektur live](INTERVIEW.md) membahas deployment GitHub Pages + Cloudflare Workers Free + D1, pemisahan kunci Gemini, pengindeksan PDF asli dan pembuktian jawaban. Pada arsitektur live, jalur numerik mengeksekusi SQL dan jalur dokumen memanggil Gemini dengan potongan halaman hasil retrieval. Setelah konfigurasi akun selesai, jalankan `node scripts/evaluate-live.mjs` untuk mengukur lima kasus pada model yang benar-benar dipakai. Snapshot di Pages bisa dibuka tanpa koneksi ke Worker.
+
 Chatbot analitik untuk membaca laporan keuangan dan paparan publik lima emiten telekomunikasi Indonesia. Angka pendapatan, laba, aset, liabilitas, serta ekuitas dapat dilacak ke workbook, sheet, dan sel. Penjelasan manajemen memiliki rujukan ke halaman PDF dan tahun publikasinya.
 
 ## Menjalankan demo
 
 Jalankan `node server.mjs` dari root proyek dengan Node.js 22 atau lebih baru, kemudian buka **http://127.0.0.1:4173**. Demo publik menggunakan aturan bahasa Indonesia dan snapshot data sehingga dapat berjalan di GitHub Pages tanpa instalasi atau kredensial. Server lokal juga menyajikan berkas Excel dan PDF asli bila tersedia di `data/raw/idx/`.
 
-Untuk menggunakan model melalui API, salin `.env.example` ke `.env`, isi `MODEL_BASE_URL` (termasuk `/v1` bila diperlukan), `MODEL_ID`, dan `MODEL_API_KEY` sesuai provider, lalu jalankan:
-
-```sh
-node --env-file=.env server.mjs
-```
-
-Endpoint harus kompatibel dengan Chat Completions. Model menerima pertanyaan, lingkup percakapan, dan katalog operasi. Server memvalidasi hasilnya, lalu mesin analisis yang sama dengan demo Pages menghasilkan angka dan bukti. Kredensial hanya dibaca di sisi server. Label di layar membedakan mode API dan mode aturan.
+Model menerima pertanyaan, lingkup percakapan, dan katalog operasi. Server memvalidasi rencana sebelum mencari bukti. Kunci hanya dibaca di sisi server.
 
 ## Alur presentasi
 

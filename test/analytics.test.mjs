@@ -106,7 +106,7 @@ test("provider output validated and limited to the tool contract", async () => {
         choices: [{ message: { content: JSON.stringify(p) } }],
       }),
     );
-  const env = { MODEL_BASE_URL: "http://localhost/v1", MODEL_ID: "fixture" };
+  const env = { GEMINI_API_KEY: "test-secret", MODEL_ID: "fixture" };
   assert.ok(
     valid(await modelPlan("Bandingkan", ctx, db, env, provider(ctx)), db),
   );

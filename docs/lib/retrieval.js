@@ -9,6 +9,7 @@ function words(text) {
   );
 }
 export function retrieve(db, p, question) {
+  if (db.excerpts) return searchExcerpts(db.excerpts,p,question);
   const requestedYears = [...question.matchAll(/\b(20\d{2})\b/g)].map((m) =>
     Number(m[1]),
   );
@@ -57,4 +58,25 @@ export function retrieve(db, p, question) {
     .sort((a, b) => b.hits - a.hits)
     .slice(0, 2)
     .map((x) => x.d);
+}
+
+function searchExcerpts(excerpts, plan, question) {
+  const terms=new Set(words(question).filter(w=>w!==plan.ticker.toLowerCase()));
+  const aliases={pendapatan:"revenue",laba:"profit",jaringan:"network",energi:"energy",menara:"tower"};
+  for(const w of [...terms]) if(aliases[w])terms.add(aliases[w]);
+  const years=[...question.matchAll(/\b(20\d{2})\b/g)].map(m=>Number(m[1]));
+  const candidates=excerpts.filter(e=>e.ticker===plan.ticker && (plan.intent!=="investigate"||e.publicationYear>=plan.year));
+  const ranked=candidates.map(e=>{
+    const vocabulary=new Set(words(e.excerpt));
+    const hits=[...terms].filter(t=>vocabulary.has(t)).length;
+    const consistent=!years.length||years.some(y=>e.publicationYear===y||vocabulary.has(String(y)));
+    return {e,score:consistent?hits:0};
+  }).filter(r=>r.score>0).sort((a,b)=>b.score-a.score);
+  const out=[];
+  for(const {e} of ranked){
+    if(out.some(d=>d.filename===e.filename&&d.page===e.page))continue;
+    out.push({...e,text:"“"+e.excerpt+"…”",title:e.title+(e.extraction==="ocr"?" (OCR)":"")});
+    if(out.length===2)break;
+  }
+  return out;
 }

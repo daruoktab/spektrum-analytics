@@ -1,6 +1,7 @@
+export const GEMINI_CHAT_URL="https://generativelanguage.googleapis.com/v1beta/openai/chat/completions";
 import { intents, metrics, valid } from "../docs/lib/catalog.js";
 export function modelConfigured(env) {
-  return Boolean(env.MODEL_BASE_URL && env.MODEL_ID);
+  return Boolean(env.GEMINI_API_KEY && env.MODEL_ID);
 }
 export async function modelPlan(question, context, db, env, transport = fetch) {
   if (
@@ -15,9 +16,9 @@ export async function modelPlan(question, context, db, env, transport = fetch) {
     "Plan a query about Indonesian telecom audited annual financial statements and public investor presentations. Return one JSON object with intent,metric,year (number),ticker and only for peer comparisons a second ticker named peer. Keep prior scope unless asked. overview reads one KPI, compare is year-on-year, peer compares two named issuers, ranking compares all five issuers, investigate combines year-on-year change with relevant investor presentation passages, document retrieves relevant presentation excerpts about the issuer. For unsupported metrics, intrayear numeric queries, forecasts, trading advice, individual incidents or requests that cannot be expressed, use unknown. No SQL or prose. Catalog: " +
     JSON.stringify(rules);
   const headers = { "Content-Type": "application/json" };
-  if (env.MODEL_API_KEY) headers.Authorization = "Bearer " + env.MODEL_API_KEY;
+  if (env.GEMINI_API_KEY) headers.Authorization = "Bearer " + env.GEMINI_API_KEY;
   const response = await transport(
-    env.MODEL_BASE_URL.replace(/\/$/, "") + "/chat/completions",
+    GEMINI_CHAT_URL,
     {
       method: "POST",
       headers,
