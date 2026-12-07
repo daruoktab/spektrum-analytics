@@ -1,5 +1,7 @@
 # Spektrum
 
+**Backend Python untuk presentasi dan VM:** gunakan [panduan VM](backend/VM.md). Paket siap pindah dapat dibuat dengan `python -m backend.bundle` setelah membangun database. UI yang sama bisa disajikan langsung oleh FastAPI atau dipisah ke GitHub Pages. Jalur Python memakai Google Gen AI SDK untuk routing serta sintesis; satu operasi numerik menghabiskan satu panggilan model. Backend Node dan Worker di bawah tetap tersedia sebagai jalur alternatif.
+
 Pratinjau publik menelusuri 68 kutipan pendek hasil ekstraksi/OCR dari lima PDF. Kutipan dibangun dengan `node scripts/export-preview.mjs` setelah membangun indeks lokal. Jalur SQLite dan Worker menggunakan teks potongan yang lebih panjang. Pratinjau tidak menjalankan model generatif.
 
 Untuk demo lokal dengan sumber asli, jalankan `node scripts/index-documents.mjs --windows-ocr`, `node scripts/export-d1.mjs`, lalu `node server.mjs` (Node 22.13+). Mode tanpa key mengeksekusi SQLite dan mengembalikan kutipan PDF. Jalankan `node scripts/evaluate-evidence.mjs` untuk memeriksa tujuh kasus pada indeks tersebut. Selama indeks belum tersedia, UI menggunakan snapshot untuk pratinjau.

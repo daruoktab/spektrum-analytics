@@ -8,6 +8,9 @@ data/raw/idx/
 .env.*
 !.env.example
 node_modules/
+.venv/
+__pycache__/
+dist/
 CATATAN-LATIHAN-LOKAL.md
 data/index/
 .wrangler/

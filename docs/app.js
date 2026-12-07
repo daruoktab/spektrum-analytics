@@ -98,7 +98,7 @@ async function boot() {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
-            ...(hosted ? { Authorization: "Bearer " + code } : {}),
+            ...(code ? { Authorization: "Bearer " + code } : {}),
           },
           body: JSON.stringify({
             question: q,
@@ -107,7 +107,7 @@ async function boot() {
           }),
         });
         const payload = await res.json();
-        if (!res.ok) throw Error(payload.error || "Live demo tidak tersedia.");
+        if (!res.ok) throw Error(payload.error || (typeof payload.detail==="string" && payload.detail) || "Live demo tidak tersedia.");
         plan = payload.plan;
         liveResult = payload.result;
         const details = element("details", "");
@@ -187,10 +187,11 @@ async function boot() {
       el("question").focus();
     }
   }
-  if (["127.0.0.1", "localhost"].includes(location.hostname)) {
+  if (!endpoint && !location.hostname.endsWith(".github.io")) {
     try {
       const status = await (await fetch("./api/status")).json();
       remote = status.model === true;
+      if (status.requiresCode) el("live-access").hidden=false;
       indexed = status.indexed === true;
       originals = new Set(status.files ?? []);
     } catch {}
