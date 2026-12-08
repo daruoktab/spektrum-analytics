@@ -1,3 +1,5 @@
+import { citationLocation } from "./archive-links.js";
+
 const intervals = {
   all: { start: "2025-06-30", end: "2026-06-30" },
   2025: { start: "2025-06-30", end: "2025-12-31" },
@@ -31,7 +33,7 @@ function observationRow({ date, value }, ceiling) {
   return row;
 }
 
-export function initArpuChart({ queryLive, localFiles }) {
+export function initArpuChart({ canQueryLive, queryLive, localFiles, apiBase }) {
   const select = document.getElementById("arpu-period");
   const chart = document.getElementById("arpu-chart");
   const status = document.getElementById("arpu-status");
@@ -47,7 +49,16 @@ export function initArpuChart({ queryLive, localFiles }) {
     retry.hidden = true;
     source.hidden = true;
     try {
-      const data = queryLive ? await queryLive(range) : await readPublicArpu();
+      let data, liveError;
+      if (canQueryLive()) {
+        try {
+          data = await queryLive(range);
+        } catch (error) {
+          liveError = error.message;
+        }
+      }
+      const live = Boolean(data);
+      data ??= await readPublicArpu();
       if (request !== version) return;
       const points = data.observations
         .filter(({ date }) => date >= range.start && date <= range.end)
@@ -56,19 +67,24 @@ export function initArpuChart({ queryLive, localFiles }) {
       const ceiling = Math.max(50, ...points.map(({ value }) => Math.ceil(value / 10) * 10));
       chart.replaceChildren(...points.map(point => observationRow(point, ceiling)));
       status.textContent = points.length
-        ? points.length + " kuartal · " + (queryLive ? "Kueri SurrealDB" : "Snapshot publik")
+        ? points.length + " kuartal · " + (live ? "Kueri SurrealDB" : "Snapshot publik")
         : "Tidak ada pengamatan dalam periode ini.";
-      const link = data.source;
-      const local = localFiles?.includes(link.file);
-      const url = new URL(local ? "./evidence/" + encodeURIComponent(link.file) : link.url, location.href);
-      if (local || url.pathname.toLowerCase().endsWith(".pdf")) {
-        url.hash = "page=" + link.page;
-        source.textContent = "Buka paparan Telkom, hlm. " + link.page + " ↗";
-      } else {
-        source.textContent = "Paparan Telkom, hlm. " + link.page + " · informasi penerbit ↗";
+      if (liveError) {
+        status.textContent += " · Kueri langsung gagal. " + liveError;
+        retry.hidden = false;
       }
-      source.href = url.href;
-      source.hidden = false;
+      const link = data.source;
+      const href = citationLocation(link, localFiles, apiBase);
+      if (href) {
+        const url = new URL(href);
+        if (url.pathname.toLowerCase().endsWith(".pdf")) {
+          source.textContent = "Buka paparan Telkom, hlm. " + link.page + " ↗";
+        } else {
+          source.textContent = "Paparan Telkom, hlm. " + link.page + " · informasi penerbit ↗";
+        }
+        source.href = url.href;
+        source.hidden = false;
+      }
     } catch (error) {
       if (request !== version) return;
       status.textContent = "Gagal memuat seri. " + error.message;
@@ -78,4 +94,5 @@ export function initArpuChart({ queryLive, localFiles }) {
   select.addEventListener("change", update);
   retry.addEventListener("click", update);
   update();
+  return update;
 }

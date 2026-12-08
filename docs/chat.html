@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#f8faf8" />
+    <meta name="description" content="Tanyakan isi dokumen di Spektrum dan periksa sumber jawaban, seperti kutipan dari laporan atau rentang sel dalam tabel." />
+    <title>Chat dokumen · Spektrum</title>
+    <link rel="stylesheet" href="./chat.css" />
+    <link rel="stylesheet" href="./workspace.css?v=10" />
+  </head>
+  <body class="workspace-page">
+    <a class="skip-link" href="#question">Ke kolom pertanyaan</a>
+    <div class="chat-shell">
+      <header class="mobile-bar">
+        <button class="icon-button" id="nav-toggle" type="button" aria-label="Buka menu ruang kerja" aria-controls="sidebar" aria-expanded="false">
+          <svg aria-hidden="true"><use href="#icon-menu" /></svg>
+        </button>
+        <a class="brand" href="./"><span class="logo" aria-hidden="true"><svg><use href="#icon-brand" /></svg></span>Spektrum</a>
+      </header>
+      <button class="drawer-backdrop" id="nav-backdrop" type="button" tabindex="-1" aria-hidden="true" hidden></button>
+      <nav id="sidebar" aria-label="Ruang kerja" tabindex="-1">
+        <div class="sidebar-heading">
+          <a class="brand" href="./"><span class="logo" aria-hidden="true"><svg><use href="#icon-brand" /></svg></span>Spektrum</a>
+          <button class="icon-button" id="nav-close" type="button" aria-label="Tutup menu ruang kerja"><svg aria-hidden="true"><use href="#icon-close" /></svg></button>
+        </div>
+        <button class="new" id="new" type="button">
+          <svg aria-hidden="true"><use href="#icon-plus" /></svg>
+          Percakapan baru
+        </button>
+        <h2 id="threads-title">Percakapan</h2>
+        <div id="threads" aria-labelledby="threads-title"></div>
+        <div class="explore-links">
+          <h2>Ruang dokumen</h2>
+          <a class="side-link" data-view="berkas" href="#berkas"><svg aria-hidden="true"><use href="#icon-folder" /></svg>Berkas percakapan</a>
+        </div>
+        <a class="side-link architecture-link" href="./#arsitektur"><svg aria-hidden="true"><use href="#icon-external" /></svg>Arsitektur</a>
+      </nav>
+      <main class="workspace-content">
+        <section class="workspace" id="percakapan" aria-label="Ruang percakapan">
+          <div class="chat-main">
+            <header class="chat-header">
+              <div class="chat-heading">
+                <strong id="heading">Percakapan baru</strong>
+              </div>
+              <button id="sources-toggle" type="button" aria-expanded="false" aria-controls="sources">
+                <svg aria-hidden="true"><use href="#icon-layers" /></svg>
+                Sumber <b id="count">0</b>
+              </button>
+            </header>
+            <div id="scroll">
+              <section id="welcome" aria-labelledby="welcome-title">
+                <span class="symbol" aria-hidden="true"><svg><use href="#icon-file" /></svg></span>
+                <h1 id="welcome-title">Tanya tentang dokumen Anda</h1>
+                <p>Unggah dokumen atau tempel kutipan untuk membahas isinya. Anda bisa mencari kutipan, menghitung angka dari tabel, dan membuka sumber jawaban.</p>
+                <button id="welcome-attach" class="upload-target" type="button">
+                  <span class="upload-icon" aria-hidden="true"><svg><use href="#icon-upload" /></svg></span>
+                  <span><strong>Unggah dokumen</strong><small>Atau seret berkas ke sini</small></span>
+                  <svg class="upload-arrow" aria-hidden="true"><use href="#icon-arrow" /></svg>
+                </button>
+                <p id="file-types" class="file-types">PDF, Word, PowerPoint, Excel, CSV, TSV, teks, PNG, dan JPEG. Maksimal 8 berkas per percakapan dan 8 MiB per berkas.</p>
+                <div id="suggest" aria-label="Contoh pertanyaan">
+                  <button type="button" data-question="Ringkas temuan utama dokumen ini dan tunjukkan kutipannya.">Ringkas dokumen</button>
+                  <button type="button" data-question="Berapa total kolom ">Hitung total kolom</button>
+                  <button type="button" data-question="Tunjukkan bagian dokumen yang membahas ">Temukan kutipan</button>
+                  <button type="button" data-question="Bagaimana cara menggunakan ruang dokumen ini?">Cara menggunakan ruang dokumen</button>
+                </div>
+              </section>
+              <section id="messages" aria-label="Pesan" role="log" aria-live="polite"></section>
+              <section id="document-start" aria-labelledby="document-start-title" hidden>
+                <h2 id="document-start-title">Apa yang ingin Anda bahas?</h2>
+                <div class="document-prompts">
+                  <button type="button" data-question="Ringkas temuan utama dari sumber yang dipilih dan sertakan rujukannya.">Ringkas temuan</button>
+                  <button type="button" id="table-prompt" data-question="Apa tren utama yang terlihat pada tabel? Sertakan angka dan periode yang mendukung jawaban.">Telusuri tren</button>
+                  <button type="button" id="compare-prompt" data-question="Bandingkan isi dokumen yang dipilih. Apa yang sama dan apa yang berbeda?">Bandingkan dokumen</button>
+                </div>
+              </section>
+            </div>
+            <div class="composer-wrap">
+              <div id="status" role="status"></div>
+              <p id="ask-status" role="status"></p>
+              <form id="composer">
+                <label class="visually-hidden" for="question">Pertanyaan</label>
+                <textarea id="question" rows="2" maxlength="800" placeholder="Tanya tentang dokumen atau tempel kutipan…"></textarea>
+                <div class="compose-tools">
+                  <button type="button" class="icon-button" id="attach" title="Lampirkan berkas" aria-label="Lampirkan berkas">
+                    <svg aria-hidden="true"><use href="#icon-clip" /></svg>
+                  </button>
+                  <button type="button" id="compose-sources" aria-controls="sources" aria-expanded="false" hidden>
+                    <svg aria-hidden="true"><use href="#icon-layers" /></svg><span id="compose-source-label"></span>
+                  </button>
+                  <button type="submit" id="send" class="icon-button" aria-label="Kirim pertanyaan" disabled>
+                    <svg aria-hidden="true"><use href="#icon-up" /></svg>
+                  </button>
+                </div>
+              </form>
+              <div class="connection-line">
+                <p id="connection" role="status">Memeriksa layanan unggahan…</p>
+                <button type="button" id="access-settings" class="text-link" hidden>Masukkan kode akses</button>
+                <button type="button" id="enable-gemini" class="text-link" hidden aria-describedby="enable-gemini-help">Aktifkan Gemini</button>
+                <button type="button" id="retry-connection" class="text-link" hidden>Periksa koneksi</button>
+                <button type="button" id="retry-ask" class="text-link" hidden>Coba kirim lagi</button>
+              </div>
+              <p id="enable-gemini-help" hidden>Gemini akan memproses unggahan, pertanyaan, konteks percakapan, dan cuplikan dari sumber terpilih.</p>
+              <p id="cloud-notice" class="visually-hidden" hidden>Gemini memproses unggahan, pertanyaan, konteks percakapan, dan cuplikan dari sumber terpilih.</p>
+            </div>
+          </div>
+          <button class="drawer-backdrop" id="sources-backdrop" type="button" tabindex="-1" aria-hidden="true" hidden></button>
+          <aside id="sources" aria-labelledby="sources-title" hidden>
+            <div class="panel-heading">
+              <h2 id="sources-title">Sumber percakapan</h2>
+              <button id="close" class="icon-button" type="button" aria-label="Tutup panel sumber"><svg aria-hidden="true"><use href="#icon-close" /></svg></button>
+            </div>
+            <p id="source-help">Centang berkas yang ingin dipakai untuk menjawab pertanyaan berikutnya.</p>
+            <p id="source-availability" role="status" hidden></p>
+            <p id="source-status" role="status" hidden></p>
+            <button type="button" id="source-retry" class="text-link" hidden>Periksa koneksi</button>
+            <p id="library-empty">Belum ada dokumen yang diunggah.</p>
+            <div id="library"></div>
+            <button id="panel-attach" class="new" type="button"><svg aria-hidden="true"><use href="#icon-plus" /></svg>Lampirkan dokumen</button>
+            <label id="code-label" hidden>
+              Kode akses<input id="code" type="password" autocomplete="off" aria-describedby="source-availability" />
+            </label>
+            <p id="cloud-help" hidden>Gemini memproses unggahan, pertanyaan, konteks percakapan, dan cuplikan dari sumber terpilih.</p>
+            <button id="delete" class="delete" type="button">Hapus percakapan dan lampiran</button>
+          </aside>
+        </section>
+        <section id="berkas" class="file-room" aria-labelledby="files-title" hidden>
+          <a class="collection-back" href="#percakapan">Kembali ke chat</a>
+          <header><div><h1 id="files-title" tabindex="-1">Berkas percakapan</h1><p id="collection-scope"></p></div>
+            <button id="collection-attach" class="action" type="button">Unggah berkas</button></header>
+          <div id="collection-mode" class="collection-mode" hidden>
+            <p id="collection-cloud-notice">Berkas yang diunggah diproses oleh Gemini.</p>
+          </div>
+          <p id="collection-status" role="status"></p>
+          <button type="button" id="collection-retry" class="text-link" hidden>Periksa koneksi</button>
+          <div id="file-groups"></div>
+        </section>
+      </main>
+    </div>
+    <dialog id="confirm-delete" aria-labelledby="delete-title" aria-describedby="delete-description">
+      <form method="dialog">
+        <h2 id="delete-title">Hapus percakapan?</h2>
+        <p id="delete-description"></p>
+        <div><button value="cancel" autofocus>Batal</button><button value="delete">Hapus percakapan</button></div>
+      </form>
+    </dialog>
+    <dialog id="file-preview" aria-labelledby="preview-title">
+      <header class="reader-header">
+        <div><h2 id="preview-title"></h2><p id="preview-status" role="status"></p></div>
+        <div class="reader-actions">
+          <button type="button" class="reader-button" id="download-original" hidden>Unduh asli</button>
+          <button type="button" class="reader-button" id="download-markdown" hidden>Unduh Markdown</button>
+          <form method="dialog"><button class="reader-button" type="submit" aria-label="Tutup pratinjau" autofocus>Tutup</button></form>
+        </div>
+      </header>
+      <nav id="preview-navigation" class="reader-navigation" aria-label="Bagian berkas" hidden>
+        <label for="preview-part">Bagian</label>
+        <select id="preview-part"></select>
+        <div class="reader-step">
+          <button type="button" class="reader-button" id="preview-prev" aria-label="Bagian sebelumnya"><svg aria-hidden="true"><use href="#icon-arrow"></use></svg></button>
+          <button type="button" class="reader-button" id="preview-next" aria-label="Bagian berikutnya"><svg aria-hidden="true"><use href="#icon-arrow"></use></svg></button>
+        </div>
+        <button type="button" class="reader-button" id="download-page" hidden>Unduh halaman</button>
+      </nav>
+      <p id="preview-download-status" class="reader-error" role="status"></p>
+      <div id="preview-body" tabindex="0" role="region" aria-label="Isi berkas"></div>
+    </dialog>
+    <input type="file" multiple hidden id="files" accept=".pdf,.ppt,.pptx,.doc,.docx,.xlsx,.csv,.tsv,.md,.txt,.png,.jpg,.jpeg" />
+    <svg aria-hidden="true" class="icon-definitions" xmlns="http://www.w3.org/2000/svg">
+      <symbol id="icon-brand" viewBox="0 0 24 24"><path d="M4 7h7l2 2h7M4 12h4l2 2h10M4 17h9l2 2h5"/></symbol>
+      <symbol id="icon-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 10v7m4-7v7"/></symbol>
+      <symbol id="icon-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+      <symbol id="icon-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+      <symbol id="icon-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+      <symbol id="icon-chart" viewBox="0 0 24 24"><path d="M4 4v16h16M8 16v-3M12 16V8M16 16v-5M20 16V6"/></symbol>
+      <symbol id="icon-file" viewBox="0 0 24 24"><path d="M13 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9zM13 3v6h6M8 13h8M8 17h5"/></symbol>
+      <symbol id="icon-external" viewBox="0 0 24 24"><path d="M13 5h6v6M19 5l-9 9M10 5H6a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-4"/></symbol>
+      <symbol id="icon-layers" viewBox="0 0 24 24"><path d="m12 4 8 4-8 4-8-4zM4 12l8 4 8-4M4 16l8 4 8-4"/></symbol>
+      <symbol id="icon-upload" viewBox="0 0 24 24"><path d="M12 16V4m-5 5 5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></symbol>
+      <symbol id="icon-arrow" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></symbol>
+      <symbol id="icon-up" viewBox="0 0 24 24"><path d="M12 19V5m-6 6 6-6 6 6"/></symbol>
+      <symbol id="icon-clip" viewBox="0 0 24 24"><path d="m8 13 6-6a2 2 0 1 1 3 3l-7 7a4 4 0 0 1-6-6l8-8a5 5 0 0 1 7 7l-8 8"/></symbol>
+      <symbol id="icon-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    </svg>
+    <script type="module" src="./chat.js?v=10"></script>
+  </body>
+</html>

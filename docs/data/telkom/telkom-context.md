@@ -1,6 +1,6 @@
 # Basis data Telkom Indonesia (TLKM)
 
-Spektrum | Materi latihan berbasis data publik
+Spektrum, olahan dari sumber publik
 
 ## Laporan keuangan konsolidasi
 

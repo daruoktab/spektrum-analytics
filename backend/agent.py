@@ -2,8 +2,17 @@ import json
 import re
 
 from .followup import resolve_issuer, resolve_reference, response
+from .gemini import ProviderUnavailable
 from .schema import Ask
-from .tools import DOCUMENTS, EvidenceTools, financial_answer
+from .tools import EvidenceTools, document_source, financial_answer
+
+NUMBERS = re.compile(r"[+−-]?\d+(?:[.,]\d+)*(?:\s*%)?")
+
+
+def evidence_numbers(text):
+    return {
+        re.sub(r"\s+", "", token).replace("−", "-") for token in NUMBERS.findall(text)
+    }
 
 
 def run(ask: Ask, agent, store):
@@ -44,7 +53,7 @@ def run(ask: Ask, agent, store):
                 {
                     "title": row["file"],
                     "file": row["file"],
-                    "url": DOCUMENTS[row["file"]]["url"],
+                    "url": document_source(row["file"])["url"],
                     "body": f"{row['n']} halaman terindeks",
                 }
             )
@@ -69,11 +78,11 @@ def run(ask: Ask, agent, store):
             result["notes"].append("Tidak ditemukan bukti teks yang sesuai.")
         else:
             evidence = [
-                dict(id=i, ticker=DOCUMENTS[row["file"]]["ticker"], **row)
+                dict(id=i, ticker=document_source(row["file"])["ticker"], **row)
                 for i, row in enumerate(hits, 1)
             ]
             for row in evidence:
-                doc = DOCUMENTS[row["file"]]
+                doc = document_source(row["file"])
                 result["citations"].append(
                     {
                         "title": f"[{row['id']}] {row['file']} · terbit {row['publicationYear']} · hlm. {row['page']} · {row['extraction']}",
@@ -123,19 +132,21 @@ def run(ask: Ask, agent, store):
             )
             try:
                 explanation = agent.explain(payload)
-            except Exception:  # noqa: BLE001 -- optional provider stage; preserve verified evidence on failure.
+            except ProviderUnavailable:
                 result["notes"].append(
                     "Sintesis tidak tersedia. Hasil perhitungan dan kutipan sumber tetap tersedia."
                 )
             else:
                 ids = explanation.evidence_ids
-                quantitative = re.search(
-                    r"\d",
-                    re.sub(
-                        r"\[\d+\]|\b(?:20\d{2}|[45]G)\b", "", explanation.commentary
-                    ),
-                )
-                if not ids or any(i < 1 or i > len(hits) for i in ids):
+                inline_ids = {
+                    int(i) for i in re.findall(r"\[(\d+)\]", explanation.commentary)
+                }
+                prose = re.sub(r"\[\d+\]", "", explanation.commentary)
+                if (
+                    not ids
+                    or any(i < 1 or i > len(hits) for i in ids)
+                    or not inline_ids.issubset(ids)
+                ):
                     result["notes"].append(
                         "Bukti belum cukup untuk mendukung penjelasan."
                     )
@@ -154,9 +165,21 @@ def run(ask: Ask, agent, store):
                     result["notes"].append(
                         "Perbandingan memerlukan kutipan dari kedua emiten."
                     )
-                elif (plan.intent == "investigate" or fiscal_rows) and quantitative:
+                elif (plan.intent == "investigate" or fiscal_rows) and re.search(
+                    r"\d", re.sub(r"\b(?:20\d{2}|[45]G)\b", "", prose)
+                ):
                     result["notes"].append(
                         "Periksa kutipan manajemen secara terpisah dari perubahan angka konsolidasian."
+                    )
+                elif (plan.intent == "document" and not fiscal_rows) and (
+                    evidence_numbers(prose)
+                    - {str(evidence[i - 1]["publicationYear"]) for i in ids}
+                    - set().union(
+                        *(evidence_numbers(evidence[i - 1]["body"]) for i in ids)
+                    )
+                ):
+                    result["notes"].append(
+                        "Angka dalam sintesis tidak ditemukan pada sumber yang dirujuk."
                     )
                 else:
                     result["notes"].append(

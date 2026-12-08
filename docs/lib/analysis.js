@@ -1,5 +1,31 @@
 import { metrics, fmt } from "./catalog.js";
 import { retrieve } from "./retrieval.js";
+
+export function answerFromTrail(question, trail, db) {
+  const query = question.trim().toLowerCase().replace(/[?.!]+$/, "");
+  if (["kembali ke excel tadi", "tampilkan angka tadi", "lihat angka excel tadi"].includes(query)) {
+    return trail.excel ? answer(trail.excel, db) : {
+      text: "Angka Excel belum tersedia di percakapan ini.", items: [], notes: [], citations: [],
+    };
+  }
+  const match = /^(?:buka|lihat|tampilkan)\s+(?:sumber|kutipan)\s*(?:\[(\d{1,3})\]|(\d{1,3}))(?: tadi)?$/.exec(query);
+  if (!match) return null;
+  const index = Number(match[1] ?? match[2]) - 1;
+  const ref = trail.pages?.[index];
+  const excerpt = ref && db.excerpts?.find((e) => e.filename === ref.file && e.page === ref.page);
+  if (!excerpt) return {
+    text: "Kutipan bernomor itu belum tersedia dari bukti percakapan ini.", items: [], notes: [], citations: [],
+  };
+  return {
+    text: excerpt.title + " · hlm. " + excerpt.page,
+    items: [], notes: [], citations: [{
+      title: "[" + (index + 1) + "] " + excerpt.title + " · hlm. " + excerpt.page,
+      file: excerpt.filename, page: excerpt.page, url: excerpt.url,
+      body: [excerpt.excerpt, excerpt.source_note].filter(Boolean).join("\n\n"),
+    }],
+  };
+}
+
 export function answer(p, db, question = "") {
   const items = [],
     citations = [],
@@ -62,10 +88,10 @@ export function answer(p, db, question = "") {
   }
   function addDocs() {
     const passages = retrieve(db, p, question);
-    for (const d of passages) {
+    for (const [index, d] of passages.entries()) {
       notes.push(d.text);
       citations.push({
-        title: d.ticker + " · " + d.title + " · hlm. " + d.page,
+        title: "[" + (index + 1) + "] " + d.ticker + " · " + d.title + " · hlm. " + d.page,
         url: d.url,
         file: d.filename,
         page: d.page,

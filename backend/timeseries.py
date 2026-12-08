@@ -1,6 +1,7 @@
 """Quarter-end mobile ARPU as reported in Telkom's public presentation."""
 
 import re
+from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
 
@@ -70,89 +71,175 @@ def read_series(store, window):
     }
 
 
-VOCABULARY = {
-    "arpu",
-    "telkomsel",
-    "tlkm",
-    "mobile",
-    "seluler",
-    "segmen",
-    "bagaimana",
-    "berapa",
-    "tampilkan",
-    "tunjukkan",
-    "tren",
-    "trend",
-    "perkembangan",
-    "perubahan",
-    "nilai",
-    "data",
-    "riwayat",
-    "per",
-    "kuartal",
-    "triwulan",
-    "kuartalan",
-    "pada",
-    "di",
-    "dari",
-    "ke",
-    "sampai",
-    "hingga",
-    "dan",
-    "tahun",
-    "periode",
-    "untuk",
-    "2025",
-    "2026",
+QUESTION_WORDS = """
+    arpu telkomsel telkom tlkm mobile seluler segmen bagaimana gimana berapa apa
+    apakah tampilkan tunjukkan perlihatkan lihat cek nilai data angka riwayat naik
+    kenaikan turun penurunan meningkat menurun tumbuh pertumbuhan per kuartal triwulan kuartalan pada
+    di dari ke sampai hingga dan tahun periode untuk selama sepanjang antara yang
+    dengan tentang mengenai menurut berdasarkan sesuai publik resmi asli aslinya kok karena jelaskan
+    jelasin ringkas boleh bolehkah bisa minta tolong mohon bantu coba kasih tahu
+    ingin mau saya aku penasaran dong sih ya yah nih deh aja saja dulu halo hai terima makasih
+"""
+DOCUMENT_TERMS = {
+    "paparan",
+    "presentasi",
+    "dokumen",
+    "kutipan",
+    "halaman",
+    "hlm",
+    "sumber",
+    "sumbernya",
 }
+TREND_TERMS = {"tren", "trend", "trennya", "perkembangan", "perubahan", "berubah"}
+CAUSE_TERMS = {
+    "kenapa",
+    "mengapa",
+    "penyebab",
+    "alasan",
+    "faktor",
+    "menyebabkan",
+    "mendorong",
+}
+VOCABULARY = set(QUESTION_WORDS.split()) | DOCUMENT_TERMS | TREND_TERMS | CAUSE_TERMS
+YEAR = re.compile(r"\b(?:19|20)\d{2}\b")
+QUARTER = re.compile(
+    r"\bq[ -]?(\d+)(?!\d)|\b(?:kuartal|triwulan)\s+(?:ke[ -]?)?"
+    r"(\d+|iv|iii|ii|i|pertama|kedua|ketiga|keempat)\b"
+)
+QUARTER_NUMBERS = {
+    "i": 1,
+    "ii": 2,
+    "iii": 3,
+    "iv": 4,
+    "pertama": 1,
+    "kedua": 2,
+    "ketiga": 3,
+    "keempat": 4,
+}
+YEARS = (2025, 2026)
+AVAILABILITY = (
+    "Halaman 10 Public Expose Live TLKM 2026 menampilkan ARPU segmen mobile "
+    "Telkomsel dari Q2 2025 sampai Q2 2026."
+)
+CAUSE_ANSWER = (
+    "Halaman 10 Public Expose Live TLKM 2026 menampilkan grafik ARPU segmen "
+    "mobile Telkomsel. Untuk menjawab penyebab perubahannya, diperlukan "
+    "penjelasan manajemen atau bukti pendukung."
+)
+
+
+@dataclass(frozen=True)
+class ArpuRequest:
+    years: tuple[int, ...]
+    quarter: int | None
+    causal: bool
+    error: str = ""
+
+    @property
+    def supported(self):
+        return not self.error
 
 
 def parse_question(question):
-    words = set(re.split(r"[\s?,.!–—-]+", question.lower())) - {""}
-    if not re.search(r"\barpu\b", question, re.IGNORECASE) or (
-        words & {"paparan", "dokumen", "kutipan", "halaman", "sumber"}
-        and not words & {"tren", "trend", "perkembangan"}
-    ):
+    question = question.lower()
+    if not re.search(r"\barpu\b", question):
         return None
-    named = "telkomsel" in words or ("tlkm" in words and words & {"mobile", "seluler"})
-    return words, bool(named and words.issubset(VOCABULARY))
+    question = re.sub(
+        r"\bpublic expose(?: live)? tlkm 2026\b", "paparan telkomsel", question
+    )
+    question = re.sub(r"\b(?:halaman|hlm)\.?\s*10\b", "halaman", question)
+    words = set(re.findall(r"[a-z0-9]+", question))
+    causal = bool(words & CAUSE_TERMS)
+    if words & DOCUMENT_TERMS and not (causal or words & TREND_TERMS):
+        return None
+    years = tuple(sorted({int(year) for year in YEAR.findall(question)}))
+    remaining = YEAR.sub(" ", question)
+    quarters = [number or ordinal for number, ordinal in QUARTER.findall(remaining)]
+    quarter = None
+    if len(quarters) == 1:
+        label = quarters[0]
+        quarter = int(label) if label.isdigit() else QUARTER_NUMBERS[label]
+    remaining = QUARTER.sub(" ", remaining)
+    unknown = set(re.findall(r"[a-z0-9]+", remaining)) - VOCABULARY
+    named = "telkomsel" in words or (
+        words & {"tlkm", "telkom"} and words & {"mobile", "seluler"}
+    )
+    error = ""
+    if not named or unknown or "%" in question:
+        error = "scope"
+    elif (
+        any(year not in YEARS for year in years)
+        or (quarters and (len(years) != 1 or quarter not in (1, 2, 3, 4)))
+        or re.search(r"\bper\s+tahun\b", question)
+    ):
+        error = "period"
+    return ArpuRequest(years, quarter, causal, error)
+
+
+def request_window(request):
+    years = request.years or YEARS
+    if request.quarter is None:
+        return Window(start=date(years[0], 1, 1), end=date(years[-1], 12, 31))
+    quarter = request.quarter
+    return Window(
+        start=date(years[0], 3 * quarter - 2, 1),
+        end=date(years[0], 3 * quarter, (31, 30, 30, 31)[quarter - 1]),
+    )
 
 
 def chat_series(store, ask):
     question = ask.question
     follow = re.fullmatch(
-        r"kalau\s+(?:tahun\s+)?(2025|2026)\s*[?.!]?", question.strip(), re.IGNORECASE
+        r"(?:kalau|kalo)\s+(?:tahun\s+)?((?:19|20)\d{2})(?:\s+(?:ya|dong))?\s*[?.!]?",
+        question.strip(),
+        re.IGNORECASE,
     )
-    if follow and (previous := parse_question(ask.previousQuestion)) and previous[1]:
-        question = f"Tren ARPU Telkomsel tahun {follow[1]}"
+    if (
+        follow
+        and (previous := parse_question(ask.previousQuestion))
+        and previous.supported
+    ):
+        intent = "Kenapa" if previous.causal else "Tren"
+        question = f"{intent} ARPU Telkomsel tahun {follow[1]}"
     parsed = parse_question(question)
     if parsed is None:
         return None
-    words, supported = parsed
     result = {"items": [], "notes": [], "citations": []}
     trail = ask.trail.model_dump(exclude_none=True)
     trace = []
-    if not supported:
-        result["text"] = (
-            "Seri yang tersedia adalah ARPU segmen mobile Telkomsel per kuartal, "
-            "dari Q2 2025 sampai Q2 2026. Coba “Bagaimana tren ARPU Telkomsel tahun 2025?”"
-        )
+    if not parsed.supported:
+        if parsed.error == "period":
+            result["text"] = (
+                f"Periode yang diminta belum tersedia atau belum lengkap. {AVAILABILITY}"
+            )
+        else:
+            result["text"] = (
+                f"{AVAILABILITY} Coba “Bagaimana tren ARPU Telkomsel tahun 2025?”"
+            )
         plan = {"intent": "unknown", "series": "telkomsel_mobile_arpu"}
     else:
-        years = sorted(int(y) for y in words & {"2025", "2026"}) or [2025, 2026]
-        window = Window(start=date(years[0], 1, 1), end=date(years[-1], 12, 31))
+        window = request_window(parsed)
         series = read_series(store, window)
         trace = series["trace"]
         points, unit = series["observations"], series["unit"]
-        for point in points:
-            observed = date.fromisoformat(point["date"])
-            quarter = (observed.month - 1) // 3 + 1
-            value = f"{point['value']:.1f}".replace(".", ",")
-            result["items"].append([f"Q{quarter} {observed.year}", f"{value} {unit}"])
-        result["text"] = (
-            "Observasi ARPU segmen mobile Telkomsel pada periode yang dipilih."
-        )
-        if len(points) > 1:
+        if not points:
+            result["text"] = (
+                f"Kuartal yang diminta belum memiliki observasi. {AVAILABILITY}"
+            )
+        elif parsed.causal:
+            result["text"] = CAUSE_ANSWER
+        else:
+            for point in points:
+                observed = date.fromisoformat(point["date"])
+                quarter = (observed.month - 1) // 3 + 1
+                value = f"{point['value']:.1f}".replace(".", ",")
+                result["items"].append(
+                    [f"Q{quarter} {observed.year}", f"{value} {unit}"]
+                )
+            result["text"] = (
+                f"ARPU segmen mobile Telkomsel pada {result['items'][0][0]}."
+            )
+        if len(points) > 1 and not parsed.causal:
             delta = round(points[-1]["value"] - points[0]["value"], 1)
             change = f"{abs(delta):.1f}".replace(".", ",")
             movement = "tetap"
@@ -174,7 +261,7 @@ def chat_series(store, ask):
             {"ticker": "TLKM", "file": source["file"], "page": source["page"]}
         ]
         plan = {
-            "intent": "timeseries",
+            "intent": "timeseries" if points else "unknown",
             "series": "telkomsel_mobile_arpu",
             **window.model_dump(mode="json"),
         }

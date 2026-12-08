@@ -1,23 +1,35 @@
 """User upload entry points, evidence identity and extraction contracts."""
 
+import hashlib
 import io
+import json
 import os
 import tempfile
 import unittest
+from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from types import SimpleNamespace
+from typing import Any, cast
 from unittest.mock import patch
 
 from docx import Document
+from fastapi import HTTPException
 from fastapi.testclient import TestClient
+from google.genai.decisions import ChoiceAnswer
 from openpyxl import Workbook
 from pptx import Presentation
 from pptx.util import Inches
 from pypdf import PdfWriter
+from pypdf.generic import DecodedStreamObject
 
 from . import app as service
-from . import uploads
+from . import configure, uploads
+from .gemini import ProviderUnavailable
 from .ingest import extract
 from .store import EvidenceStore
+from .test_pdf_markdown import chart_pdf
+from .upload_decisions import UploadPlan
 
 
 def office_bytes(doc):
@@ -27,6 +39,202 @@ def office_bytes(doc):
 
 
 class UploadTest(unittest.TestCase):
+    def test_legacy_spreadsheet_is_refreshed_on_reupload(self):
+        store = EvidenceStore(None)
+        self.addCleanup(store.close)
+        uploads.initialize(store)
+        data = b"Kanal,Volume\nQRIS,12"
+        out = uploads.save(store, "chat", "kanal.csv", data, False)
+        doc = out["doc"]
+        store.query("UPDATE attachment UNSET extraction_version, expires_at")
+        store.query("UPDATE passage SET body='old hidden values'")
+        uploads.initialize(store)
+        self.assertEqual(
+            store.query("SELECT VALUE count() FROM attachment GROUP ALL"), [1]
+        )
+        q = uploads.Question(question="QRIS", documents=[doc], cloud=False)
+        with self.assertRaises(HTTPException) as old:
+            uploads.answer(store, "chat", q)
+        self.assertEqual(old.exception.status_code, 409)
+        self.assertEqual(uploads.save(store, "chat", "kanal.csv", data, False), out)
+        answer = uploads.answer(store, "chat", q)
+        self.assertIn("QRIS", answer["evidence"][0]["body"])
+        self.assertNotIn("hidden", answer["evidence"][0]["body"])
+
+    def test_reader_and_reopen_keep_a_reference_after_passages_are_reindexed(self):
+        store = EvidenceStore(None)
+        self.addCleanup(store.close)
+        uploads.initialize(store)
+        request: Any = SimpleNamespace(
+            headers={"X-Chat-Token": "a" * 64},
+            app=SimpleNamespace(state=SimpleNamespace(uploads=store)),
+        )
+        owner = uploads.scope(request)
+        data = b"same source"
+        original = {
+            "location": "Halaman 2",
+            "body": "Bukti asli transaksi QRIS",
+            "method": "Markdown",
+            "ordinal": 0,
+            "visual": {"source": 0, "mime": "image/png", "label": "Gambar asli"},
+            "image_bytes": b"original image",
+        }
+        other = original | {
+            "body": "Bukti lain pada halaman yang sama",
+            "visual": original["visual"] | {"label": "Gambar lain"},
+            "image_bytes": b"other image",
+        }
+        moved = original | {"ordinal": 1, "visual": original["visual"] | {"source": 1}}
+        warning = "Halaman 1: gambar belum ditranskripsikan."
+
+        def fake_pdf(rows):
+            def parse(name, content, ocr, *, markdown_sections, pdf_info):
+                if pdf_info is not None:
+                    pdf_info.update(
+                        rotations=[0, 0], orientations=["portrait"] * 2, digital=[]
+                    )
+                if markdown_sections is not None:
+                    markdown_sections.extend(
+                        (row["location"], row["body"]) for row in rows
+                    )
+                return rows, [warning]
+
+            return parse
+
+        with patch.object(uploads, "extract", side_effect=fake_pdf([original])):
+            attachment = uploads.save(store, owner, "laporan.pdf", data, False)
+        doc = attachment["doc"]
+        selection = uploads.FileSelection(doc=doc)
+        q = uploads.Question(question="QRIS", documents=[doc], cloud=False)
+        evidence = uploads.answer(store, owner, q)["evidence"][0]
+        preview = uploads.preview(selection, request)
+        self.assertEqual(preview["warnings"], [warning])
+        key = evidence["source_key"]
+        self.assertEqual(preview["passages"][0]["source_key"], key)
+
+        store.query("UPDATE attachment SET extraction_version=1")
+        with patch.object(uploads, "extract", side_effect=fake_pdf([other, moved])):
+            uploads.save(store, owner, "laporan.pdf", data, False)
+        preview = uploads.preview(selection, request)
+        self.assertNotEqual(preview["passages"][0]["source_key"], key)
+        self.assertEqual(preview["passages"][1]["source_key"], key)
+        legacy = uploads.Reference(doc=doc, ordinal=0)
+        reopen = q.model_copy(
+            update={"question": "Buka sumber [1]", "references": [legacy]}
+        )
+        self.assertEqual(uploads.answer(store, owner, reopen)["evidence"], [])
+        reference = legacy.model_copy(update={"source_key": key})
+        reopen.references = [reference]
+        relocated = uploads.answer(store, owner, reopen)["evidence"][0]
+        self.assertEqual(relocated["ordinal"], 1)
+        self.assertEqual(relocated["body"], original["body"])
+        self.assertEqual(relocated["source_key"], key)
+        self.assertEqual(
+            uploads.read_visual(reference, request).body, b"original image"
+        )
+
+        store.query("UPDATE passage SET body='Isi lain' WHERE ordinal=1")
+        self.assertEqual(uploads.answer(store, owner, reopen)["evidence"], [])
+
+    def test_global_capacity_and_expiry(self):
+        store = EvidenceStore(None)
+        self.addCleanup(store.close)
+        with patch.dict(os.environ, SPEKTRUM_MAX_UPLOADS="1"):
+            uploads.initialize(store)
+
+            def upload(owner):
+                try:
+                    return uploads.save(store, owner, "sop.txt", b"Isi dokumen", False)
+                except HTTPException as error:
+                    return error.status_code
+
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                results = list(pool.map(upload, ["one", "two"]))
+            self.assertEqual(results.count(507), 1)
+            records = store.query("SELECT scope,doc FROM attachment")
+            self.assertEqual(len(records), 1)
+            owner, doc = records[0]["scope"], records[0]["doc"]
+            store.query(
+                "UPDATE attachment SET expires_at=$expired",
+                {"expired": datetime.now(UTC) - timedelta(seconds=1)},
+            )
+            q = uploads.Question(question="Isi dokumen", documents=[doc], cloud=False)
+            with self.assertRaises(HTTPException) as expired:
+                uploads.answer(store, owner, q)
+            self.assertEqual(expired.exception.status_code, 404)
+            self.assertIsInstance(upload("three"), dict)
+            self.assertEqual(store.query("SELECT VALUE scope FROM passage"), ["three"])
+
+    def test_provider_failure_keeps_upload_evidence(self):
+        store = EvidenceStore(None)
+        self.addCleanup(store.close)
+        uploads.initialize(store)
+        out = uploads.save(
+            store, "chat", "sop.txt", b"QRIS membutuhkan eskalasi.", False
+        )
+        q = uploads.Question(
+            question="Bagaimana QRIS?", documents=[out["doc"]], cloud=True
+        )
+        with (
+            patch.dict(os.environ, GEMINI_API_KEY="offline"),
+            patch.object(uploads, "client", side_effect=ProviderUnavailable("offline")),
+        ):
+            answer = uploads.answer(store, "chat", q)
+        self.assertIn("Gemini tidak tersedia", answer["text"])
+        self.assertIn("QRIS", answer["evidence"][0]["body"])
+
+    def test_upload_synthesis_can_cite_all_selected_files_and_checks_inline_ids(self):
+        store = EvidenceStore(None)
+        self.addCleanup(store.close)
+        uploads.initialize(store)
+        docs = [
+            uploads.save(
+                store, "chat", f"sop-{i}.txt", f"QRIS prosedur {i}".encode(), False
+            )["doc"]
+            for i in range(5)
+        ]
+        q = uploads.Question(question="Bagaimana QRIS?", documents=docs, cloud=True)
+        with (
+            patch.dict(os.environ, GEMINI_API_KEY="offline"),
+            patch.object(uploads, "client") as client,
+            patch.object(
+                uploads, "decide_upload", return_value=UploadPlan("search", "test")
+            ),
+        ):
+            response = client.return_value.__enter__.return_value.models.generate_content.return_value
+            ids = [1, 2, 3, 4, 5]
+            response.text = json.dumps(
+                {"commentary": "Prosedur [1, 5].", "evidence_ids": ids}
+            )
+            combined = uploads.answer(store, "chat", q)
+            self.assertEqual(combined["used"], ids)
+            self.assertEqual(combined["text"], "Prosedur [1] [5].")
+            self.assertNotIn("tools", combined["routing"])
+            client.return_value.__enter__.return_value.models.generate_content.assert_called_once()
+            self.assertEqual(
+                client.return_value.__enter__.return_value.models.generate_content.call_args.kwargs[
+                    "model"
+                ],
+                configure.HYDROGEN_MODEL,
+            )
+            client.return_value.__enter__.return_value.models.generate_content.return_value.text = (
+                "Teks hasil OCR"
+            )
+            self.assertEqual(uploads.ocr(b"img", "image/png"), "Teks hasil OCR")
+            self.assertEqual(
+                client.return_value.__enter__.return_value.models.generate_content.call_args.kwargs[
+                    "model"
+                ],
+                configure.HYDROGEN_MODEL,
+            )
+            response.text = json.dumps(
+                {"commentary": "Prosedur [1, 9].", "evidence_ids": ids}
+            )
+            answer = uploads.answer(store, "chat", q)
+            self.assertEqual(answer["used"], [])
+            self.assertEqual(len(answer["evidence"]), 5)
+            self.assertNotIn("[9]", answer["text"])
+
     def test_docx_and_presentation(self):
         d = Document()
         d.add_heading("Penanganan transaksi", 1)
@@ -63,7 +271,10 @@ class UploadTest(unittest.TestCase):
 
     def test_pdf_scan_and_images(self):
         doc = PdfWriter()
-        doc.add_blank_page(width=250, height=250)
+        page = doc.add_blank_page(width=250, height=250)
+        graphics = DecodedStreamObject()
+        graphics.set_data(b"20 20 100 100 re f")
+        page.replace_contents(cast(Any, graphics))
         buf = io.BytesIO()
         doc.write(buf)
         calls = []
@@ -94,6 +305,35 @@ class UploadTest(unittest.TestCase):
         )
         self.assertEqual(sum(len(r["grid"]["rows"]) for r in rows), 200)
 
+    def test_invalid_xlsx_and_oversized_csv_field_return_422(self):
+        with (
+            patch.object(
+                service.app.state, "uploads", EvidenceStore(None), create=True
+            ),
+            patch.dict(os.environ, SPEKTRUM_ACCESS_CODE="code"),
+        ):
+            store = service.app.state.uploads
+            self.addCleanup(store.close)
+            uploads.initialize(store)
+            http = TestClient(service.app)
+            self.addCleanup(http.close)
+            for name, data in (
+                ("laporan.xlsx", office_bytes(Document())),
+                ("panjang.csv", b"Kanal,Volume\nQRIS," + b"x" * 140_000),
+            ):
+                with self.subTest(name=name):
+                    response = http.post(
+                        "/api/uploads",
+                        headers={
+                            "Authorization": "Bearer code",
+                            "X-Chat-Token": "a" * 64,
+                            "X-Filename": name,
+                        },
+                        content=data,
+                    )
+                    self.assertEqual(response.status_code, 422, response.text)
+            self.assertEqual(store.query("SELECT doc FROM attachment"), [])
+
     def test_markdown_table_keeps_heading_and_values(self):
         chunks, _ = extract(
             "prosedur.md",
@@ -117,7 +357,7 @@ class UploadTest(unittest.TestCase):
         uploads.initialize(store)
         with (
             patch.object(service.app.state, "uploads", store, create=True),
-            patch.dict(os.environ, INTERVIEW_CODE="code", GEMINI_API_KEY=""),
+            patch.dict(os.environ, SPEKTRUM_ACCESS_CODE="code", GEMINI_API_KEY=""),
         ):
             http = TestClient(service.app)
             self.addCleanup(http.close)
@@ -131,18 +371,39 @@ class UploadTest(unittest.TestCase):
             )
             self.assertEqual(response.status_code, 200, response.text)
             attachment = response.json()
-            self.assertEqual(attachment["chunks"], 7)
+            self.assertGreater(attachment["chunks"], 7)
             self.assertIn("14 angka", attachment["warnings"][0])
-            answer = http.post(
-                "/api/uploads/ask",
-                headers=headers,
-                json={
-                    "question": "Berapa pendapatan TLKM tahun 2025 dan 2024?",
-                    "documents": [attachment["doc"]],
-                },
+            self.assertEqual(attachment["components"]["tables"], 7)
+            preview = http.post(
+                "/api/uploads/read", headers=headers, json={"doc": attachment["doc"]}
+            ).json()
+            metric = next(
+                passage["grid"]
+                for passage in preview["passages"]
+                if passage["location"] == "Sheet 3312000 · sel B6, C6"
             )
-            self.assertEqual(answer.status_code, 200, answer.text)
-            revenue = answer.json()["evidence"][0]
+            self.assertEqual(metric["ref"], "B6:C6")
+            self.assertEqual(metric["first"], 6)
+            self.assertEqual(metric["first_column"], 2)
+            self.assertEqual(metric["header_row"], 4)
+            self.assertEqual(
+                [float(value) for value in metric["rows"][0]], [146742, 149967]
+            )
+            self.assertEqual(metric["source_unit"], "IDR billion")
+            self.assertEqual(
+                [p["year"] for p in metric["fiscal_periods"]], [2025, 2024]
+            )
+            self.assertTrue(
+                any(
+                    p["location"].startswith("Sheet 3610000 · sel ")
+                    for p in preview["passages"]
+                )
+            )
+            revenue = next(
+                p
+                for p in preview["passages"]
+                if p["location"] == "Sheet 3312000 · sel B6, C6"
+            )
             self.assertEqual(revenue["location"], "Sheet 3312000 · sel B6, C6")
             self.assertIn("2025 | 146742", revenue["body"])
             self.assertIn("2024 | 149967", revenue["body"])
@@ -154,7 +415,7 @@ class UploadTest(unittest.TestCase):
         with (
             tempfile.TemporaryDirectory() as d,
             patch.object(service, "database", Path(d) / "test"),
-            patch.dict(os.environ, INTERVIEW_CODE="code", GEMINI_API_KEY=""),
+            patch.dict(os.environ, SPEKTRUM_ACCESS_CODE="code", GEMINI_API_KEY=""),
             TestClient(service.app) as http,
         ):
             headers = {
@@ -182,21 +443,25 @@ class UploadTest(unittest.TestCase):
                 ).json()["doc"],
                 doc,
             )
-            q = {"question": "Bagaimana QRIS?", "documents": [doc, doc2]}
-            out = http.post("/api/uploads/ask", headers=headers, json=q).json()
+            q: dict[str, Any] = {"question": "Bagaimana QRIS?", "documents": [doc, doc2]}
+
+            def internal_result(**updates):
+                return uploads.answer(
+                    service.app.state.uploads,
+                    hashlib.sha256(headers["X-Chat-Token"].encode()).hexdigest(),
+                    uploads.Question.model_validate(q | {"cloud": False} | updates),
+                    load_corpus=service.app.state.require_corpus,
+                )
+
+            unavailable = http.post("/api/uploads/ask", headers=headers, json=q)
+            self.assertEqual(unavailable.status_code, 503)
+            self.assertNotIn("evidence", unavailable.json())
+            out = internal_result()
             self.assertEqual({r["doc"] for r in out["evidence"]}, {doc, doc2})
             refs = [{k: r[k] for k in ("doc", "ordinal")} for r in out["evidence"]]
-            reopen = http.post(
-                "/api/uploads/ask",
-                headers=headers,
-                json=q | {"question": "Buka sumber [2]", "references": refs},
-            ).json()
+            reopen = internal_result(question="Buka sumber [2]", references=refs)
             self.assertEqual(reopen["evidence"][0]["body"], out["evidence"][1]["body"])
-            total = http.post(
-                "/api/uploads/ask",
-                headers=headers,
-                json=q | {"question": "Hitung total kolom Volume"},
-            ).json()
+            total = internal_result(question="Hitung total kolom Volume")
             self.assertIn("20 [1]", total["text"])
             plan = {
                 "intent": "compare",
@@ -204,24 +469,57 @@ class UploadTest(unittest.TestCase):
                 "metric": "revenue",
                 "year": 2025,
             }
-            combined = http.post(
+            combined = internal_result(
+                corpus={
+                    "question": q["question"],
+                    "context": plan,
+                    "preview_plan": plan,
+                }
+            )
+            self.assertIn(
+                ["Selisih (Rp miliar)", "8.054,363"], combined["fiscal"]["items"]
+            )
+            self.assertEqual(len(combined["fiscal"]["citations"]), 2)
+            self.assertEqual(len(combined["evidence"]), 2)
+            with (
+                patch.dict(os.environ, GEMINI_API_KEY="offline", MODEL_ID="offline"),
+                patch.object(uploads, "DecisionAgent") as agent,
+                patch.object(
+                    uploads,
+                    "decide_upload",
+                    return_value=UploadPlan("reopen", "test", reference=2),
+                ),
+            ):
+                denied = http.post(
+                    "/api/uploads/ask",
+                    headers=headers | {"X-Chat-Token": "b" * 64},
+                    json=q | {"cloud": True},
+                )
+                self.assertEqual(denied.status_code, 404, denied.text)
+                reopened = http.post(
+                    "/api/uploads/ask",
+                    headers=headers,
+                    json=q | {"question": "Buka sumber [2] tadi", "references": refs},
+                )
+                self.assertEqual(reopened.status_code, 200, reopened.text)
+                self.assertEqual(
+                    reopened.json()["evidence"][0]["body"], out["evidence"][1]["body"]
+                )
+                agent.assert_not_called()
+            mixed_aggregate = http.post(
                 "/api/uploads/ask",
                 headers=headers,
                 json=q
                 | {
+                    "question": "Berapa total kolom Volume?",
                     "corpus": {
-                        "question": q["question"],
+                        "question": "Berapa total kolom Volume?",
                         "context": plan,
-                        "preview_plan": plan,
-                    }
+                        "preview_plan": plan | {"intent": "unknown"},
+                    },
                 },
             )
-            self.assertEqual(combined.status_code, 200, combined.text)
-            self.assertIn(
-                ["Selisih (Rp miliar)", "8.054,363"], combined.json()["fiscal"]["items"]
-            )
-            self.assertEqual(len(combined.json()["fiscal"]["citations"]), 2)
-            self.assertEqual(len(combined.json()["evidence"]), 2)
+            self.assertEqual(mixed_aggregate.status_code, 422, mixed_aggregate.text)
             self.assertEqual(
                 http.post(
                     "/api/uploads/ask",
@@ -236,3 +534,558 @@ class UploadTest(unittest.TestCase):
             self.assertEqual(
                 http.post("/api/uploads/ask", headers=headers, json=q).status_code, 404
             )
+
+
+class DecisionFirstEndpointTest(unittest.TestCase):
+    def setUp(self):
+        self.store = EvidenceStore(None)
+        self.addCleanup(self.store.close)
+        uploads.initialize(self.store)
+        self.enterContext(
+            patch.object(service.app.state, "uploads", self.store, create=True)
+        )
+        self.enterContext(
+            patch.dict(os.environ, SPEKTRUM_ACCESS_CODE="code", GEMINI_API_KEY="mock")
+        )
+        self.client_factory = self.enterContext(patch.object(uploads, "client"))
+        self.api = self.client_factory.return_value.__enter__.return_value
+        self.http = TestClient(service.app)
+        self.addCleanup(self.http.close)
+        self.token = "a" * 64
+
+    def ask(self, *, expected_status=200, **payload):
+        response = self.http.post(
+            "/api/uploads/ask",
+            headers={"Authorization": "Bearer code", "X-Chat-Token": self.token},
+            json=payload,
+        )
+        self.assertEqual(response.status_code, expected_status, response.text)
+        return response.json()
+
+    def uploaded(self, name, body, *, cloud=False):
+        response = self.http.post(
+            "/api/uploads",
+            headers={
+                "Authorization": "Bearer code",
+                "X-Chat-Token": self.token,
+                "X-Filename": name,
+                "X-Use-Google": "1" if cloud else "0",
+            },
+            content=body.encode() if isinstance(body, str) else body,
+        )
+        self.assertEqual(response.status_code, 200, response.text)
+        return response.json()["doc"]
+
+    def pick(self, action, *, column="", followup=False, llm=None):
+        def route(**kwargs):
+            choices = kwargs["questions"]
+            selected = (
+                {"next_step": "inspect"}
+                if "next_step" in choices
+                else {"action": action}
+            )
+            if "column" in choices:
+                selected["column"] = next(
+                    (
+                        k
+                        for k, v in choices["column"]["criteria"].items()
+                        if column and v.endswith(f" / {column}")
+                    ),
+                    "none",
+                )
+            if "period" in choices:
+                selected.update(period="all", metric_relation="direct")
+            if "source" in choices:
+                selected["source"] = "selected"
+            if "context" in choices:
+                selected["context"] = "followup" if followup else "current"
+            if llm is not None and "llm" in choices:
+                selected["llm"] = llm
+            return SimpleNamespace(
+                answers={
+                    k: ChoiceAnswer(choice=v, confidence=1, probabilities={v: 1.0})
+                    for k, v in selected.items()
+                }
+            )
+
+        self.api.decisions.create.side_effect = route
+
+    def test_no_file_greeting_decides_without_db_or_generation(self):
+        self.pick("greet")
+        with patch.object(
+            self.store, "query", side_effect=AssertionError("Unexpected DB call")
+        ):
+            result = self.ask(question="Halo", documents=[])
+        self.assertIn("Dokumen apa", result["text"])
+        self.assertEqual(result["evidence"], [])
+        self.assertEqual(
+            result["routing"]["workflow"],
+            {"engine": [], "evidence": False, "hydrogen": False},
+        )
+        self.api.decisions.create.assert_called_once()
+        self.api.models.generate_content.assert_not_called()
+
+    def test_outside_document_scope_invites_a_source_without_calling_hydrogen(self):
+        self.pick("outside_documents")
+        result = self.ask(question="Buatkan ide pesta akhir pekan.")
+        self.assertIn("dokumen", result["text"])
+        self.assertFalse(result["routing"]["workflow"]["hydrogen"])
+        self.api.models.generate_content.assert_not_called()
+
+    def test_pasted_excerpt_can_be_summarized_without_selected_files(self):
+        self.pick("write")
+        excerpt = (
+            "Ringkas kutipan laporan ini:\n\n"
+            "Gudang tutup untuk perbaikan. Pesanan dialihkan ke gudang timur."
+        )
+        self.api.models.generate_content.return_value.text = (
+            "Pesanan dialihkan ke gudang timur selama perbaikan."
+        )
+        with patch.object(
+            self.store, "query", side_effect=AssertionError("Unexpected DB call")
+        ):
+            result = self.ask(question=excerpt)
+        self.assertEqual(
+            result["text"], "Pesanan dialihkan ke gudang timur selama perbaikan."
+        )
+        self.assertEqual(result["evidence"], [])
+        self.assertEqual(result["used"], [])
+        self.assertEqual(
+            result["routing"]["workflow"],
+            {"engine": [], "evidence": False, "hydrogen": True},
+        )
+        action = self.api.decisions.create.call_args.kwargs["questions"]["action"]
+        criteria = action["criteria"]
+        self.assertIn("summarize", criteria["write"])
+        self.assertNotIn("summarize", criteria)
+        payload = json.loads(
+            self.api.models.generate_content.call_args.kwargs["contents"]
+        )
+        self.assertEqual(
+            self.api.models.generate_content.call_args.kwargs["model"],
+            configure.FAST_MODEL,
+        )
+        self.assertEqual(payload, {"pertanyaan": excerpt})
+        self.api.models.embed_content.assert_not_called()
+
+    def test_pasted_excerpt_does_not_emit_invented_source_markers(self):
+        self.pick("write")
+        self.api.models.generate_content.return_value.text = "Pesanan dialihkan [1]."
+        result = self.ask(
+            question="Jelaskan kutipan laporan ini: Pesanan dialihkan ke gudang timur.",
+            expected_status=502,
+        )
+        self.assertIn("diverifikasi", result["detail"])
+        self.assertNotIn("evidence", result)
+
+    def test_missing_document_invites_upload_or_paste(self):
+        self.pick("needs_documents")
+        result = self.ask(question="Ringkas memo operasional tertanggal 2 Mei.")
+        self.assertIn("unggah", result["text"])
+        self.assertIn("tempel", result["text"])
+        self.assertFalse(result["routing"]["workflow"]["evidence"])
+        self.api.models.generate_content.assert_not_called()
+
+    def test_document_rewording_uses_only_conversation_context(self):
+        doc = self.uploaded("rahasia.txt", "KODE-INTERNAL-42")
+        self.pick("write", followup=True)
+        self.api.models.generate_content.return_value.text = (
+            "Opsi kedua memakai sapaan yang hangat."
+        )
+        result = self.ask(
+            question="Jelaskan poin kedua tadi.",
+            previous="Ringkas gaya penulisan surat yang saya tempel tadi.",
+            previous_answer="1. Salam formal\n2. Sapaan hangat",
+            documents=[doc],
+        )
+        self.assertIn("sapaan yang hangat", result["text"])
+        self.assertEqual(result["evidence"], [])
+        self.assertTrue(result["routing"]["workflow"]["hydrogen"])
+        self.assertFalse(result["routing"]["workflow"]["evidence"])
+        payload = self.api.models.generate_content.call_args.kwargs["contents"]
+        self.assertIn("Sapaan hangat", payload)
+        self.assertNotIn("rahasia.txt", payload)
+        self.assertNotIn("KODE-INTERNAL-42", payload)
+        self.api.models.embed_content.assert_not_called()
+
+    def test_specific_clarification_and_explicit_offline_opt_out(self):
+        self.pick("clarify")
+        self.api.models.generate_content.return_value.text = (
+            "Volume penjualan atau pendapatan yang ingin kamu bandingkan?"
+        )
+        result = self.ask(question="Yang naik paling banyak apa?", documents=[])
+        self.assertEqual(
+            result["text"],
+            "Volume penjualan atau pendapatan yang ingin kamu bandingkan?",
+        )
+        self.assertEqual(
+            self.api.models.generate_content.call_args.kwargs["model"],
+            configure.FAST_MODEL,
+        )
+        self.client_factory.reset_mock()
+        self.assertIn(
+            "Aktifkan",
+            self.ask(question="Halo", cloud=False, expected_status=409)["detail"],
+        )
+        self.client_factory.assert_not_called()
+
+    def test_visual_tool_locates_and_inspects_only_selected_component(self):
+        with (
+            patch.object(uploads, "select_figures", return_value={"v0": "graphic"}),
+            patch.object(uploads, "embed", side_effect=ProviderUnavailable("offline")),
+        ):
+            doc = self.uploaded("laporan.pdf", chart_pdf(), cloud=True)
+        self.pick("search")
+
+        def synthesize(**kwargs):
+            payload = json.loads(kwargs["contents"])
+            history = payload["hasil_alat"]
+            answer = {"commentary": "", "evidence_ids": []}
+            if not history:
+                self.assertEqual(payload["kutipan"], [])
+                answer["tool_request"] = {
+                    "name": "list_parts",
+                    "file": "f1",
+                    "reason": "Cari lokasi gambar.",
+                }
+            elif len(history) == 1:
+                part = next(r for r in history[0]["parts"] if r["embedded_image"])
+                answer["tool_request"] = {
+                    "name": "inspect_visual",
+                    "file": "f1",
+                    "ordinal": part["ordinal"],
+                    "reason": "Baca label pada gambar.",
+                }
+            else:
+                self.assertEqual(history[-1]["method"], "on_demand_ocr")
+                evidence = next(
+                    row for row in payload["kutipan"] if row["method"] == "OCR Gemini"
+                )
+                answer.update(
+                    commentary=f"Sketsa menyebut terminal pabrik [{evidence['id']}].",
+                    evidence_ids=[evidence["id"]],
+                )
+            return SimpleNamespace(text=json.dumps(answer))
+
+        self.api.models.generate_content.side_effect = synthesize
+        with patch.object(uploads, "ocr", return_value="Terminal pabrik.") as inspect:
+            output = self.ask(question="Apa isi sketsa?", documents=[doc])
+        inspect.assert_called_once()
+        self.assertEqual(inspect.call_args.args[1], "image/png")
+        self.assertIn("terminal pabrik", output["text"])
+        self.assertEqual(
+            [t["tool"] for t in output["routing"]["tools"]],
+            ["review_evidence", "list_parts", "inspect_visual"],
+        )
+        self.assertEqual(output["routing"]["retrieval_rounds"], 3)
+        evidence = output["evidence"][0]
+        self.assertEqual(evidence["ordinal"], evidence["visual"]["source"])
+
+    def test_hydrogen_row_tool_reads_native_values_and_rejects_unknown_source(self):
+        doc = self.uploaded("laporan.csv", "Tahun,Volume\n2024,150\n2025,120")
+        self.pick("search")
+
+        def synthesize(**kwargs):
+            payload = json.loads(kwargs["contents"])
+            history = payload["hasil_alat"]
+            if not history:
+                return SimpleNamespace(
+                    text=json.dumps(
+                        {
+                            "commentary": "",
+                            "evidence_ids": [],
+                            "tool_request": {
+                                "name": "table_rows",
+                                "file": "f1",
+                                "ordinal": 0,
+                                "from_row": 3,
+                                "to_row": 3,
+                            },
+                        }
+                    )
+                )
+            self.assertEqual(
+                history[0]["rows"],
+                [{"row": 3, "values": ["2025", "120"], "ordinal": 0}],
+            )
+            return SimpleNamespace(
+                text='{"commentary":"Pada baris itu volumenya 120 [1].","evidence_ids":[1]}'
+            )
+
+        self.api.models.generate_content.side_effect = synthesize
+        output = self.ask(question="Berapa volume baris tiga?", documents=[doc])
+        self.assertIn("120 [1]", output["text"])
+        self.assertEqual(output["routing"]["tools"][0]["status"], "ok")
+        self.api.models.generate_content.side_effect = None
+        self.api.models.generate_content.return_value.text = json.dumps(
+            {
+                "commentary": "",
+                "evidence_ids": [],
+                "tool_request": {"name": "read_part", "file": "f2", "ordinal": 0},
+            }
+        )
+        denied = self.ask(question="Bacakan halaman terakhir.", documents=[doc])
+        self.assertEqual(denied["routing"]["tools"][0]["status"], "out_of_scope")
+        self.assertEqual(denied["evidence"], [])
+
+    def test_large_schema_catalog_preserves_annual_column_selection(self):
+        unrelated = []
+        for i in range(3):
+            headers = [f"saldo_{i}_{k}" for k in range(64)]
+            unrelated.append(
+                self.uploaded(
+                    f"detail-{i}.csv",
+                    ",".join(headers) + "\n" + ",".join(["1"] * len(headers)),
+                )
+            )
+        trend = self.uploaded("ikhtisar.csv", "Tahun,Volume\n2024,150\n2025,120")
+        self.pick("annual", column="Volume")
+        self.api.models.generate_content.return_value.text = (
+            '{"commentary":"Volume turun 20% [1].","evidence_ids":[1]}'
+        )
+        output = self.ask(
+            question="Bagaimana tren volume per tahun?", documents=[*unrelated, trend]
+        )
+        self.assertEqual(output["routing"]["column"], "Volume")
+        self.assertEqual(output["chart"]["y"], "Volume")
+        self.assertEqual(output["evidence"][0]["doc"], trend)
+
+    def test_mixed_analysis_expands_once_and_retains_verified_figures(self):
+        self.pick("annual_investigate", column="Volume")
+        table = self.uploaded("tabel.csv", "Tahun,Volume\n2023,100\n2024,150\n2025,120")
+        first = self.uploaded(
+            "operasi.txt", "Volume berkurang ketika gudang ditutup sementara."
+        )
+        second = self.uploaded(
+            "tindakan.txt",
+            "Program Anggrek mengurangi keterlambatan angkutan 12,5 persen.",
+        )
+
+        def synthesize(**kwargs):
+            payload = json.loads(kwargs["contents"])
+            cited = {r["doc"]: r["id"] for r in payload["kutipan"]}
+            self.assertIn("turun 30 (20%)", payload["hasil_terverifikasi"])
+            if second not in cited:
+                return SimpleNamespace(
+                    text=json.dumps(
+                        {
+                            "commentary": f"Operasi melaporkan penutupan gudang [{cited[first]}].",
+                            "evidence_ids": [cited[first]],
+                            "search_query": "Program Anggrek",
+                        }
+                    )
+                )
+            return SimpleNamespace(
+                text=json.dumps(
+                    {
+                        "commentary": f"1. Penutupan gudang menjelaskan penurunan volume [{cited[first]}].\n2. Penataan angkutan adalah respons operasional yang mengurangi keterlambatan 12.5% [{cited[second]}].",
+                        "evidence_ids": [cited[first], cited[second]],
+                        "search_query": "jangan mencari lagi",
+                    }
+                )
+            )
+
+        self.api.models.generate_content.side_effect = synthesize
+        result = self.ask(
+            question="Bagaimana tren volume tahunan dan apa penyebab perubahan?",
+            documents=[table, first, second],
+        )
+        self.assertIn("turun 30 (20%)", result["text"])
+        self.assertIn("Penutupan gudang menjelaskan penurunan volume", result["text"])
+        self.assertIn("respons operasional", result["text"])
+        self.assertIn("12.5%", result["text"])
+        self.assertEqual(
+            {r["doc"] for r in result["evidence"] if r["id"] in result["used"]},
+            {table, first, second},
+        )
+        self.assertEqual(result["routing"]["retrieval_rounds"], 2)
+        self.assertEqual(result["chart"]["y"], "Volume")
+        self.assertEqual(self.api.models.generate_content.call_count, 2)
+        self.api.decisions.create.assert_called_once()
+
+    def test_mixed_analysis_accepts_no_cause_and_rejects_unverified_quantities(self):
+        self.pick("annual_investigate", column="Volume")
+        table = self.uploaded("tabel.csv", "Tahun,Volume\n2024,150\n2025,120")
+        query = "Apa tren volume dan penyebab perubahannya?"
+        self.api.models.generate_content.return_value.text = json.dumps(
+            {
+                "commentary": "Sumber numerik tidak menjelaskan penyebab perubahan.",
+                "evidence_ids": [],
+                "evidence_gap": True,
+            }
+        )
+        gap = self.ask(question=query, documents=[table])
+        self.assertIn("turun 30 (20%)", gap["text"])
+        self.assertIn("Penyebab perubahan belum dapat dipastikan", gap["text"])
+        self.assertNotIn("fallback", gap["routing"])
+        narrative = self.uploaded(
+            "operasi.txt", "Volume berkurang ketika gudang ditutup sementara."
+        )
+        self.api.models.generate_content.return_value.text = json.dumps(
+            {
+                "commentary": "Penutupan itu membuat volume turun 97% [2].",
+                "evidence_ids": [2],
+            }
+        )
+        rejected = self.ask(
+            question=query, documents=[table, narrative], expected_status=502
+        )
+        self.assertNotIn("97%", rejected["detail"])
+        self.assertNotIn("evidence", rejected)
+
+    def test_mixed_analysis_reports_service_failure_when_synthesis_fails(self):
+        self.pick("annual_investigate", column="Volume")
+        table = self.uploaded("tabel.csv", "Tahun,Volume\n2024,150\n2025,120")
+        narrative = self.uploaded(
+            "operasi.txt", "Volume berkurang ketika gudang ditutup sementara."
+        )
+        self.api.models.generate_content.side_effect = ProviderUnavailable("offline")
+        result = self.ask(
+            expected_status=503,
+            question="Apa tren volume dan penyebab perubahannya?",
+            documents=[table, narrative],
+        )
+        self.assertIn("Coba kirim lagi", result["detail"])
+        self.assertNotIn("evidence", result)
+
+    def test_malformed_office_xml_returns_422_and_non_year_quantities_ignored(self):
+        import xml.etree.ElementTree as ET
+
+        from .upload_decisions import decide_upload
+
+        with patch.object(uploads, "save", side_effect=ET.ParseError("rusak")):
+            bad = self.http.post(
+                "/api/uploads",
+                headers={
+                    "Authorization": "Bearer code",
+                    "X-Chat-Token": self.token,
+                    "X-Filename": "rusak.xlsx",
+                },
+                content=b"PK\x03\x04broken",
+            )
+        self.assertEqual(bad.status_code, 422)
+
+        table = self.uploaded("tabel.csv", "Tahun,Volume\n2024,150\n2025,120")
+        self.pick("annual", column="Volume")
+        # Verify "1500" / "2500" quantities in the question aren't offered as period keys.
+        offered = []
+
+        def inspect_route(**kwargs):
+            offered.append(list(kwargs["questions"].get("period", {}).get("criteria", {})))
+            return SimpleNamespace(
+                answers={
+                    k: ChoiceAnswer(
+                        choice=(choice := next(iter(v["criteria"]))),
+                        confidence=0.9,
+                        probabilities={choice: 0.9},
+                    )
+                    for k, v in kwargs["questions"].items()
+                }
+            )
+
+        self.api.decisions.create.side_effect = inspect_route
+        q = uploads.Question(
+            question="Bagaimana tren untuk 1500 dan 2500 unit?",
+            documents=[table],
+            cloud=True,
+        )
+        decide_upload(
+            self.store,
+            {"scope": hashlib.sha256(self.token.encode()).hexdigest(), "docs": [table]},
+            {table: "tabel.csv"},
+            q,
+            uploads.client,
+        )
+        self.assertNotIn("1500", offered[0])
+        self.assertNotIn("2500", offered[0])
+
+    def test_pack_evidence_check_synthesis_and_table_rows_regressions(self):
+        from .document_tools import DocumentToolRequest, DocumentTools
+
+        # 1. pack_evidence reserves space for tool-fetched passages even when computed has >= 8 blocks.
+        by_id = {
+            ("d", i): {"doc": "d", "ordinal": i, "location": f"Baris {i}", "body": f"Row {i}", "method": "tabel", "tabular": True}
+            for i in range(9)
+        }
+        by_id["d", 9] = {
+            "doc": "d",
+            "ordinal": 9,
+            "location": "Halaman 3",
+            "body": "Penjelasan baru.",
+            "method": "teks",
+            "tabular": False,
+        }
+        computed = {"evidence": [by_id["d", i] for i in range(8)]}
+        packed = uploads.pack_evidence([("d", 9)], by_id, {"d": "doc.xlsx"}, computed)
+        self.assertTrue(any(r["ordinal"] == 9 for r in packed))
+
+        # 2. check_synthesis allows structural locators ("Halaman 3", "kuartal 1") while rejecting "97%".
+        ev = [
+            {"doc": "t", "ordinal": 0, "location": "Baris 2-3", "body": "2024: 150\n2025: 120", "tabular": True},
+            {"doc": "n", "ordinal": 1, "location": "Halaman 3", "body": "Gangguan distribusi pada kuartal awal.", "tabular": False},
+        ]
+        verified = {"text": "Volume turun 30 (20%).", "chart": {"points": [{"label": "2024"}, {"label": "2025"}]}}
+        ok = uploads.check_synthesis(
+            SimpleNamespace(
+                commentary="Pada Halaman 3 dan kuartal 1, terlihat 2 tahun gangguan [2].",
+                evidence_ids=[2],
+                evidence_gap=False,
+            ),
+            ev,
+            verified,
+            True,
+        )
+        self.assertIsNotNone(ok)
+
+        # 3. document_tools.table_rows stops contiguously with truncated=True when exceeding 10000 chars.
+        big_rows = {
+            ("d", 0): {
+                "doc": "d",
+                "ordinal": 0,
+                "location": "Sheet1",
+                "body": "t",
+                "method": "tabel",
+                "grid": {
+                    "table": "T1",
+                    "header": ["Col"],
+                    "first": 2,
+                    "rows": [["x" * 4000], ["y" * 4000], ["z" * 4000], ["w" * 500]],
+                },
+            }
+        }
+        store_stub: Any = SimpleNamespace(
+            query=lambda sql, _params: (
+                big_rows["d", 0]["grid"]
+                if "SELECT VALUE grid" in sql
+                else [{"ordinal": 0, "grid": big_rows["d", 0]["grid"]}]
+            )
+        )
+        dt = DocumentTools(store_stub, "", {"d": "doc.xlsx"}, big_rows, [], None)
+        step = dt.run(
+            DocumentToolRequest(name="table_rows", file="f1", ordinal=0, from_row=2, to_row=5)
+        )
+        self.assertTrue(step.data["truncated"])
+        self.assertEqual([r["row"] for r in step.data["rows"]], [2, 3])
+
+    def test_decision_dynamically_selects_fast_or_hydrogen_model(self):
+        doc = self.uploaded("catatan.txt", "Prosedur QRIS membutuhkan konfirmasi cabang.")
+        for tier, expected_model in (
+            ("fast", configure.FAST_MODEL),
+            ("hydrogen", configure.HYDROGEN_MODEL),
+        ):
+            with self.subTest(tier=tier):
+                self.pick("search", llm=tier)
+                self.api.models.generate_content.return_value.text = json.dumps(
+                    {
+                        "commentary": "Konfirmasi cabang diperlukan [1].",
+                        "evidence_ids": [1],
+                    }
+                )
+                result = self.ask(question="Apa prosedur QRIS?", documents=[doc])
+                self.assertEqual(
+                    self.api.models.generate_content.call_args.kwargs["model"],
+                    expected_model,
+                )
+                self.assertEqual(
+                    result["routing"]["generative_model"], expected_model
+                )

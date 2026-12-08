@@ -1,4 +1,4 @@
-name = "spektrum-interview"
+name = "spektrum"
 main = "index.mjs"
 compatibility_date = "2025-10-01"
 # Isi database_id hasil pembuatan database D1 di akun sendiri.

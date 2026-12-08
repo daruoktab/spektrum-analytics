@@ -100,7 +100,7 @@ async function boot() {
     el("history").append(box);
     try {
       let plan, liveResult;
-      const code = el("interview-code").value;
+      const code = el("code").value;
       if ((endpoint && code) || indexed) {
         const hosted = Boolean(endpoint && code);
         const res = await fetch(hosted ? endpoint : "./api/ask", {
@@ -112,13 +112,13 @@ async function boot() {
           body: JSON.stringify({
             question: q,
             context,
-            ...(engine && !remote && !hosted ? {preview_plan:localPlan(q,context,db,true)} : {}),
+            preview_plan: localPlan(q, context, db, true),
             previousQuestion: previousQuestion.slice(-800),
             ...(trail.excel || trail.pages ? {trail} : {}),
           }),
         });
         const payload = await res.json();
-        if (!res.ok) throw Error(payload.error || (typeof payload.detail==="string" && payload.detail) || "Live demo tidak tersedia.");
+        if (!res.ok) throw Error(payload.error || (typeof payload.detail==="string" && payload.detail) || "Layanan analisis tidak tersedia.");
         plan = payload.plan;
         liveResult = payload.result;
         trail = payload.trail ?? {};
@@ -217,8 +217,8 @@ async function boot() {
     } catch {}
   }
   el("mode").textContent = remote
-    ? "Mode AI · API server lokal"
-    : "Mode demo · analisis lokal tanpa API key";
+    ? "Analisis dengan model · server lokal"
+    : "Pratinjau analitik · data publik";
   if (endpoint)
     el("mode").textContent =
       "Pratinjau statis · isi kode untuk mengaktifkan Gemini dan pencarian PDF";

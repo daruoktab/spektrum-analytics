@@ -598,6 +598,35 @@ aside input[type="password"] {
   margin: 0;
   padding: 0;
 }
+#archive-preview {
+  width: min(1000px, calc(100vw - 32px));
+  max-height: calc(100vh - 48px);
+  padding: 24px;
+  border: 1px solid #bdcfc5;
+  border-radius: 12px;
+  color: #142e3f;
+  background: #fffef9;
+}
+#archive-preview::backdrop {
+  background: rgb(20 46 63 / 55%);
+}
+#archive-preview > button {
+  float: right;
+}
+.archive-preview-body pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  line-height: 1.6;
+}
+.archive-file details {
+  margin-top: 10px;
+}
+.archive-file details summary {
+  margin: 0;
+  font-size: 0.85rem;
+  font-weight: 400;
+}
 .archive-file {
   padding: 14px;
   border: 1px solid #d5e1d8;
@@ -789,35 +818,7 @@ summary:focus-visible,
   outline: 2px solid #00776a;
   outline-offset: 3px;
 }
-.architecture {
-  display: block;
-}
-.poster {
-  margin: 16px 0 0;
-}
-.poster-toolbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 10px 24px;
-  margin-bottom: 12px;
-}
-.poster-scale {
-  display: inline-flex;
-  margin: 0;
-  padding: 3px;
-  gap: 2px;
-  border: 1px solid #c5d7ce;
-  border-radius: 9px;
-  background: #eef3ef;
-}
-.poster-scale label {
-  position: relative;
-  cursor: pointer;
-}
-.visually-hidden,
-.poster-scale input {
+.visually-hidden {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -826,91 +827,6 @@ summary:focus-visible,
   overflow: hidden;
   white-space: nowrap;
   clip-path: inset(50%);
-}
-.poster-scale span {
-  display: block;
-  border-radius: 6px;
-  padding: 9px 13px;
-  font-size: 14px;
-  font-weight: 600;
-}
-.poster-scale input:checked + span {
-  background: #184c40;
-  color: #fff;
-}
-.poster-scale input:focus-visible + span {
-  outline: 2px solid #00776a;
-  outline-offset: 2px;
-}
-.poster-image {
-  overflow: auto;
-  border: 1px solid #c5d7ce;
-  border-radius: 10px;
-}
-.poster-image img {
-  display: block;
-  width: 100%;
-  height: auto;
-}
-.poster:has(#diagram-detail:checked) .poster-image:not(:fullscreen) {
-  max-height: 76dvh;
-}
-.poster:has(#diagram-detail:checked) .poster-image:not(:fullscreen) img {
-  min-width: 1920px;
-}
-#diagram-screen[open] {
-  position: fixed;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  width: 100vw;
-  height: 100dvh;
-  max-width: none;
-  max-height: none;
-  margin: 0;
-  padding: 0;
-  overflow: hidden;
-  background: #142e3f;
-  border: 0;
-}
-#diagram-stage {
-  position: relative;
-  width: 100%;
-  height: 100%;
-  min-width: 0;
-  min-height: 0;
-  background: #142e3f;
-}
-#diagram-stage img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-}
-#diagram-exit {
-  display: block;
-  position: absolute;
-  right: 10px;
-  bottom: 8px;
-  border: 1px solid #a9dfcc;
-  border-radius: 5px;
-  padding: 6px 12px;
-  color: white;
-  background: #142e3f;
-}
-.poster figcaption {
-  display: none;
-  margin-top: 8px;
-  color: #415e55;
-  font-size: 14px;
-}
-.poster:has(#diagram-detail:checked) figcaption {
-  display: block;
-}
-.poster-links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 18px;
 }
 @media (max-width: 700px) {
   .hero,

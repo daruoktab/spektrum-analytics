@@ -72,6 +72,30 @@ class StoreTest(unittest.TestCase):
             finally:
                 db.close()
 
+    def test_snapshot_retention_keeps_rollback_and_other_databases(self):
+        with tempfile.TemporaryDirectory() as root:
+            seed = Path(root) / "seed.json"
+            db = EvidenceStore(None)
+            self.addCleanup(db.close)
+            db.query("DEFINE DATABASE unrelated;")
+            snapshots = []
+            payload = json.loads(self.seed.read_bytes())
+            for edition in ("first", "second", "third"):
+                seed.write_text(
+                    json.dumps(payload | {"edition": edition}),
+                    encoding="utf8",
+                )
+                db.load(seed)
+                snapshots.append(db.database)
+            active = db.query("INFO FOR NS")["databases"]
+            self.assertNotIn(snapshots[0], active)
+            self.assertIn(snapshots[1], active)
+            self.assertIn(snapshots[2], active)
+            self.assertIn("unrelated", active)
+            self.assertEqual(
+                db.query("SELECT VALUE edition FROM snapshot:portfolio"), ["third"]
+            )
+
     def test_parallel_reads(self):
         def read(ticker):
             tools = EvidenceTools(self.store)
@@ -116,6 +140,29 @@ class StoreTest(unittest.TestCase):
         )
         self.assertIn("tahun terbit", out["result"]["notes"][0])
 
+    def test_document_numbers_need_cited_support(self):
+        plan = Plan(
+            intent="document",
+            ticker="EXCL",
+            year=2025,
+            metric="revenue",
+            document_tool="page",
+            page=10,
+        )
+        model = Mock(routing={}, decide=Mock(return_value=plan))
+        ask = Ask(context=plan, question="Berapa EBITDA normalisasi pada halaman 10?")
+        for commentary, expected in (
+            ("EBITDA normalisasi mencapai 20.138.", "20.138"),
+            ("EBITDA normalisasi mencapai 66.777.", "tidak ditemukan"),
+            ("EBITDA normalisasi mencapai 20.138 [9].", "Bukti belum cukup"),
+        ):
+            with self.subTest(commentary=commentary):
+                model.explain.return_value = Interpretation(
+                    commentary=commentary, evidence_ids=[1]
+                )
+                out = run(ask, model, self.store)
+                self.assertIn(expected, out["result"]["notes"][0])
+
     def test_retrieval_targets(self):
         for ticker, question, page, snippet in [
             ("EXCL", "Berapa EBITDA normalisasi?", 10, "20.138"),
@@ -123,8 +170,8 @@ class StoreTest(unittest.TestCase):
             ("TLKM", "Bagaimana tahap InfraNexia?", 9, "2025"),
         ]:
             with self.subTest(ticker=ticker):
-                plan = Plan(
-                    intent="document", ticker=ticker, metric="revenue", year=2025
+                plan = Plan.model_validate(
+                    {"intent": "document", "ticker": ticker, "metric": "revenue", "year": 2025}
                 )
                 tools = EvidenceTools(self.store)
                 hits = tools.search(Ask(question=question, context=plan), plan)
@@ -136,6 +183,41 @@ class StoreTest(unittest.TestCase):
                 self.assertEqual(len(tools.trace), 2)
                 self.assertTrue(all(row["rows"] > 0 for row in tools.trace))
         self.assertEqual(tools.search(Ask(question="xyzzyq", context=plan), plan), [])
+
+    def test_page_lookup_scopes_to_one_document(self):
+        file = "historical-example.pdf"
+        params = {"file": file}
+        store = self.store
+        try:
+            store.query(
+                "CREATE type::record('document',$file) SET "
+                "ticker='MTEL', file=$file, url='https://example.com', kind='pdf', publicationYear=2022; "
+                "CREATE type::record('chunk',[$file,3,1000]) SET "
+                "ticker='MTEL', file=$file, page=3, body='Paparan lama', extraction='text', "
+                "publicationYear=2022, ordinal=1000, features=$features;",
+                params | {"features": [0.0] * 192},
+            )
+            plan = Plan(
+                intent="document",
+                ticker="MTEL",
+                year=2025,
+                metric="revenue",
+                document_tool="page",
+                page=3,
+            )
+            ask = Ask(context=plan, question="Buka halaman 3")
+            tools = EvidenceTools(store)
+            self.assertEqual(
+                {row["publicationYear"] for row in tools.search(ask, plan)}, {2026}
+            )
+            self.assertEqual(
+                {row["file"] for row in tools.search(ask, plan, file=file)}, {file}
+            )
+        finally:
+            store.query(
+                "DELETE chunk WHERE file=$file; DELETE type::record('document',$file);",
+                params,
+            )
 
     def test_two_issuer_citations(self):
         plan = Plan(

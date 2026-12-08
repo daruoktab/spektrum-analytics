@@ -1,10 +1,10 @@
-# Spektrum di VM
+# Menjalankan layanan Spektrum di VM
 
-Paket siap dipindahkan adalah `dist/spektrum-vm.zip`. Isinya backend Python, UI, snapshot data untuk SurrealDB embedded, dokumen panduan, dan lock dependensi. Kunci Gemini, venv Windows, workbook dan PDF asli tidak dibundel. Mesin pencari membaca potongan PDF hasil ekstraksi asli yang diindeks dalam SurrealKV. Arsip ini memuat teks dokumen untuk penggunaan backend; jangan taruh ZIP di folder Pages.
+Paket `dist/spektrum-vm.zip` memuat FastAPI, antarmuka web, dependensi terkunci, dan snapshot JSON dari sumber publik untuk SurrealDB embedded. Panduan pembangunan paket tersedia di bagian akhir halaman ini.
 
-## Menyalakan backend
+## Menyiapkan layanan
 
-Pada VM Linux dengan uv dan Python 3.12, ekstrak ZIP ke satu direktori. Dari direktori tersebut:
+Pada VM Linux dengan uv dan Python 3.12, ekstrak ZIP dan jalankan perintah berikut dari direktori hasil ekstraksi.
 
 ```sh
 uv venv --python 3.12 .venv
@@ -13,75 +13,65 @@ cp .env.example .env
 chmod 600 .env
 ```
 
-Pemilik VM mengisi satu `GEMINI_API_KEY` untuk kedua model dan `INTERVIEW_CODE` untuk pengunjung. Contoh konfigurasi memilih `DECISION_MODEL_ID=gemini-decision-1` dan `MODEL_ID=gemini-4-hydrogen`. Hydrogen juga menyusun jawaban PDF kecuali `SYNTHESIS_MODEL_ID` diisi.
+Tetapkan `SPEKTRUM_ACCESS_CODE` pada `.env` untuk mengakses operasi analisis dan lampiran. `--vm` mewajibkan kode meski FastAPI mendengarkan pada loopback. Antarmuka, status layanan, dan salinan sumber penerbit pada rute `/evidence/` dapat dibuka tanpa kode. Pada `.env`, cukup isi `GEMINI_API_KEY` untuk menyalakan agen dokumen; daftar ID model dikonfigurasi terpusat di [configure.py](configure.py), dan `DECISION_MODEL` (`gemini-decision-1`) secara dinamis memilih dalam satu panggilan apakah permintaan memakai `FAST_MODEL` (`gemini-3.5-flash-lite`) untuk tugas ringan atau `HYDROGEN_MODEL` (`gemini-4-hydrogen`) untuk penalaran/sintesis mendalam (sementara OCR visual memakai `HYDROGEN_MODEL` dan embedding memakai `EMBEDDING_MODEL` = `gemini-embedding-2`). [Contoh konfigurasi](../.env.example)
 
 ```sh
 .venv/bin/python -m unittest discover -s backend -t .
 .venv/bin/python -m backend.serve --vm --port 8080
 ```
 
-Proses mendengarkan di loopback. Pasang reverse proxy HTTPS pada domain VM menuju 127.0.0.1:8080 dan jalankan proses di bawah service manager VM. UI tersedia di root. Untuk GitHub Pages yang terpisah, isi `PAGES_ORIGIN=https://NAMA.github.io` di environment server dan `endpoint=https://DOMAIN-VM/api/ask` dalam objek JSON pada `docs/live-config.json` di repo Pages. Kode interview dikirim melalui header Authorization. Rotasi kode sesudah presentasi, gunakan kuota provider dan pembatasan request di reverse proxy untuk akses publik. Gunakan satu worker FastAPI untuk satu direktori SurrealKV. Semua permintaan berbagi satu engine.
+Jalankan layanan dengan satu worker per direktori SurrealKV. Arahkan reverse proxy HTTPS ke `127.0.0.1:8080` dan kelola proses melalui manajer layanan VM. Beranda tersedia di root domain dan ruang chat tersedia di `/chat.html`. Rute `/api/status` melaporkan mesin penyimpanan, kesiapan indeks lampiran, konfigurasi model Google, dan status wajib kode akses. Berkas yang tersedia pada suatu percakapan ditampilkan di **Berkas percakapan**.
 
-Di Windows gunakan `.venv/Scripts/python.exe`. Jalankan `-m backend.serve` untuk presentasi loopback. File sumber asli dapat diletakkan di `data/raw/idx/` agar panel bukti bisa membuka workbook dan halaman PDF lokal. Tanpa sumber fisik, UI menautkan sumber publik pada manifest.
+## Menghubungkan GitHub Pages
 
-## Keputusan agen
+Atur `PAGES_ORIGIN` ke origin situs Pages, misalnya `https://NAMA.github.io`, tanpa path repositori atau garis miring penutup. Di konfigurasi situs, isi `endpoint` dengan `https://DOMAIN-VM/api/`, termasuk garis miring penutup. Terbitkan ulang direktori `docs/`. Peramban menggunakan alamat itu untuk status, lampiran, dan permintaan ke agen dokumen, lalu mengirim kode dari panel **Sumber** melalui header `Authorization`. [Konfigurasi situs](../docs/live-config.json)
 
-1. Decisions API memilih satu operasi dari tujuh pilihan dan menghasilkan confidence yang terlihat di panel operasi. Hydrogen menerima pilihan itu lalu mengisi parameter rencana. Pydantic memeriksa skema. Jika kedua model berbeda pendapat tentang operasi, backend meminta klarifikasi. [Decisions API](https://aistudio.google.com/docs/decisions-api) · [Panduan pemilihan model](https://aistudio.google.com/docs/choosing-a-model)
-2. Operasi numerik memilih kueri SurrealQL berparameter. Alat perbandingan, peringkat dan dua emiten berbagi indeks yang sama. Angka dihitung oleh Python dari nilai yang sudah dinormalisasi; setiap nilai memiliki alamat sheet dan sel.
-3. Pertanyaan dokumen dapat memilih katalog, membuka halaman eksplisit, atau mencari melalui BM25 dan indeks vektor HNSW dengan ekspansi istilah. Katalog memperlihatkan metrik dan periode yang tersedia. Halaman kosong menghasilkan jawaban bukti tidak cukup. Pembukaan halaman mengambil hingga empat potongan pertama; pencarian mengambil hingga empat halaman unik dari dua belas potongan teratas.
-4. Investigasi menjalankan alat numerik dan PDF. Bukti PDF historis sebelum tahun analisis tidak dipakai untuk mendukung penyebab pada tahun berikutnya. Tahun terbit hanya menyaring dokumen yang jelas terlalu lama; isi halaman tetap harus diperiksa.
-5. Jika ada kutipan, model sintesis menerima potongan terpilih dan harus mengembalikan ID pendukung. Hasil numerik Excel tetap terpisah. Kegagalan sintesis masih mengembalikan kutipan. ID valid membuktikan keberadaan sumber, bukan bahwa klaim merupakan konsekuensi logis dari sumber.
-6. Pertanyaan angka umumnya memakai dua panggilan berurutan. Sintesis PDF menambah satu jika ditemukan kutipan. Keputusan awal di luar cakupan berhenti setelah satu panggilan. Perintah persis seperti “Buka sumber [1]” dan “Kembali ke Excel tadi” langsung membaca ulang SurrealDB, dengan nol panggilan model.
+## Analisis lampiran dan korpus referensi
 
-## Apa yang diadaptasi dari JDS
+Ruang chat memerlukan Google AI untuk setiap permintaan ke agen dokumen. Gemini Decision memilih alur yang tersedia dari pertanyaan, pertanyaan sebelumnya, dan metadata berkas terpilih. Python menghitung agregat dan tren dari baris tabel dengan `Decimal`. Gemini Hydrogen menulis narasi berdasarkan bukti dan dapat mengusulkan panggilan fungsi grafik. Gemini Embedding 2 menambahkan pemeringkatan semantik bila vektor lampiran tersedia. Saat model yang dibutuhkan tidak tersedia, pengguna menerima status kegagalan dan dapat mencoba kembali. [Pemilihan operasi](upload_decisions.py) · [Pencarian dan jawaban lampiran](uploads.py) · [Perhitungan tabel](TABULAR.md#tabel-unggahan)
 
-Query gate dan evidence planning menjadi router berskema. Operasi identitas dokumen, schema, SQL, dan bukti halaman menjadi katalog sumber, alat angka, serta FTS/lookup halaman. Survey spreadsheet disempitkan menjadi profil IDX yang dapat diuji; halaman pindai memiliki jalur OCR offline. Orkestrasi job besar, kontrol revisi/publikasi dokumen, model vision lokal, akses tulis ke database dan transport MCP tidak diperlukan pada demo satu pengguna dengan korpus tetap. Menambah LangGraph masuk akal jika ada kebutuhan nyata untuk checkpoint percakapan panjang, pekerjaan paralel, atau persetujuan di tengah eksekusi. Saat ini transisi keputusan bisa dibaca di `agent.py`.
+API korpus referensi menggunakan indeks dan rute terpisah untuk pengujian mesin pencarian dan kueri terstruktur.
 
-| Alur di JDS | Perilaku yang dapat ditunjukkan di Spektrum |
+1. Pertanyaan seri waktu yang didukung memakai filter tanggal dan sumber tersendiri. Untuk pertanyaan laporan yang dirutekan ke Google, Gemini Decision memilih satu dari tujuh kategori. Model generatif mengisi parameter kategori tersebut dan Pydantic memeriksa skema. Jika kategori dan rencana akhir berbeda, jawaban meminta pengguna memperjelas pertanyaan. Pengujian deterministik korpus dapat mengirim rencana tervalidasi langsung. [Decisions API](https://aistudio.google.com/docs/decisions-api) · [Router model](gemini.py) · [Agen referensi](agent.py)
+2. Backend menjalankan SurrealQL berparameter untuk membaca fakta, membandingkan periode dan emiten, atau membuat peringkat. Peringkat perubahan nominal memakai relasi `previous_period`. Setiap angka menyertakan alamat sheet dan sel. [Metode Excel](TABULAR.md)
+3. Agen dapat membuka katalog, mengambil sampai empat potongan dari halaman tertentu, atau mencari kutipan. Pencarian menyaring dokumen menurut emiten lalu menggabungkan peringkat BM25 dan HNSW. Perbandingan paparan dua emiten mengambil hingga dua halaman per emiten. Penyaringan tahun investigasi memakai tahun publikasi minimum. Periksa isi halaman untuk memastikan tahun yang dibahas.
+4. Sintesis menerima kutipan terpilih dan harus menyertakan ID yang mendukung jawaban. Backend memeriksa ID serta beberapa batas isi dan tetap mengembalikan kutipan saat sintesis gagal. Baca kutipan untuk menilai dukungan terhadap penjelasan. Perintah “Buka sumber [1]” dan “Kembali ke Excel tadi” membaca ulang bukti tanpa memanggil model saat rujukannya tersedia.
+
+## Penyimpanan dan pencarian bukti
+
+SurrealDB embedded menyimpan fakta, dokumen, emiten, potongan halaman, dan seri ARPU. Relasi `sourced_from`, `published`, dan `contains_chunk` mengikat hasil dengan sumber. Tahun fiskal dan tahun terbit tersimpan terpisah. [Skema indeks](store.py)
+
+Pencarian korpus PDF memakai vektor 192 dimensi dari hashing kata serta padanan kata Indonesia–Inggris. Kandidat HNSW tetap memerlukan kecocokan kata atau padanan pada teks. Hasil BM25 dan vektor digabungkan melalui *reciprocal rank*. Pada snapshot lengkap, pencarian “surya” dapat menemukan “solar” di halaman 3 MTEL. Kemampuan menangani parafrasa bebas belum diukur. [Pengujian indeks](test_store.py)
+
+Dari `data/index/evidence.json` dan seri ARPU publik, aplikasi mengisi indeks `data/index/spektrum.surrealkv` saat API korpus referensi pertama kali diminta. Jalur unggahan bekerja secara mandiri. Tetapkan `SPEKTRUM_DB` ke direktori indeks persisten yang dapat ditulis akun layanan, misalnya `/var/lib/spektrum/spektrum.surrealkv`. Perubahan snapshot atau skema memakai database logis tersendiri. Aplikasi memakai kembali indeks yang cocok setelah restart dan, setelah aktivasi berhasil, mempertahankan versi aktif serta versi yang terakhir diaktifkan sebelumnya jika tersedia. Jika impor referensi gagal, permintaan korpus tersebut gagal. Untuk memulihkan indeks, jalankan paket dengan snapshot yang diinginkan dan direktori indeks baru.
+
+## Lampiran
+
+FastAPI menyimpan berkas asli, hasil ekstraksi, dan embedding lampiran dalam direktori SurrealKV di sebelah direktori indeks, dengan akhiran `-uploads`. Akun layanan harus dapat menulis keduanya. Percakapan menyertakan token saat meminta data lampiran. Menghapus percakapan dari bilah samping menghapus rekaman lampiran terkait dan riwayat di tab.
+
+| Pengaturan | Nilai |
 | --- | --- |
-| Survey sheet dan identifikasi periode | Importir IDX memeriksa header periode, satuan, tanggal dan label. Bukti menunjuk sheet dan sel fisik, termasuk ketika kolom pembanding bertukar posisi. |
-| Registry sitasi dokumen dan halaman | Browser mengirim identitas emiten, file dan halaman dari jawaban terakhir. “Buka sumber [1]” membuka kembali halaman PDF dalam file yang dirujuk. |
-| Konteks percakapan dan pemilihan dokumen | Dari hasil Excel, tanyakan “Apa kata paparan soal angka tadi?”. Untuk satu emiten, fakta dibaca ulang dan dikirim ke Hydrogen bersama kutipan. Setelah peringkat, “paparan emiten tertinggi tadi” memakai hasil SQL untuk memilih emiten. |
-| Pencarian lintas dokumen | Satu jawaban investigasi dapat memakai workbook dan PDF. Pertanyaan perbandingan dua emiten mengambil maksimal dua halaman per emiten. Sintesis perbandingan memerlukan ID bukti dari keduanya. |
+| Ukuran berkas | Maksimal 8 MiB |
+| Cakupan ekstraksi | Maksimal 120 potongan per dokumen, 80 halaman PDF atau 80 slide, dan enam panggilan pemrosesan visual |
+| Lampiran per percakapan | Maksimal delapan dokumen |
+| Lampiran aktif per instance | 64 secara default, diatur dengan `SPEKTRUM_MAX_UPLOADS` |
+| Masa simpan | 168 jam secara default, diatur dengan `SPEKTRUM_UPLOAD_TTL_HOURS` |
 
-Jejak percakapan hidup di tab dan dihapus jika pilihan emiten atau tahun diganti secara manual. Angka dan kutipan selalu dibaca dari indeks server. SurrealDB embedded membuka database persisten dalam proses Python. [Dokumentasi embedded SurrealDB](https://surrealdb.com/docs/reference/python/concepts/embedded-databases)
+Aplikasi memeriksa masa simpan saat membaca dokumen dan membersihkan rekaman kedaluwarsa pada startup atau unggahan. Untuk memperbarui indeks spreadsheet lama ketika antarmuka meminta, unggah kembali berkas di percakapan semula.
 
-## Menyimpan dan memulihkan indeks
+Ekstraksi lokal tersedia untuk PDF berteks, DOCX, PPTX, XLSX, CSV, TSV, Markdown, dan TXT. Pasang LibreOffice dan sediakan `soffice` pada PATH akun layanan untuk mengonversi DOC dan PPT lama. Pengguna dapat mengelola koleksi dan membuka hasil ekstraksi selama layanan berkas terhubung. Dengan Google AI, server juga dapat membaca gambar dan halaman pindai serta membuat indeks semantik dengan Gemini Embedding 2. [Panduan lampiran](../docs/PANDUAN.md#menganalisis-lampiran)
 
-Paket VM membawa `data/index/evidence.json`. Saat pertama dinyalakan, FastAPI mengimpor snapshot itu ke `data/index/spektrum.surrealkv` dalam satu transaksi. Tetapkan `SPEKTRUM_DB` ke direktori data persisten yang dapat ditulis user service, misalnya `/var/lib/spektrum/index`. Koneksi embedded tidak membuka port database. Setelah restart dengan snapshot yang sama, backend menggunakan kembali indeks. Revisi isi atau skema memperoleh database logis sendiri di dalam direktori tersebut. Startup yang gagal menghentikan aplikasi dan snapshot sebelumnya tetap bisa dibuka. Untuk memulihkan indeks di mesin baru, salin snapshot dan jalankan paket dengan direktori data baru.
+## Membangun ulang paket dan indeks
 
-Checkout GitHub juga dapat dijalankan tanpa PDF atau workbook fisik. Bangun snapshot kutipan publik dengan `python -m backend.build --public`. Edisi ini memakai kutipan pendek dari Pages. Paket presentasi lokal memakai potongan lengkap. Fitur numerik membaca 70 fakta pada kedua edisi.
+Jalankan `python -m backend.bundle` dengan interpreter `.venv` untuk membangun ZIP. Perintah ini menyusun snapshot paket dari data publik di `docs/data/`.
 
-## Menjelaskan SurrealDB saat presentasi
+Untuk mengaktifkan snapshot dengan ekstraksi PDF lengkap pada instance sendiri, sediakan lima workbook dan lima PDF sesuai manifest di `data/raw/idx/` pada direktori aplikasi, lalu jalankan perintah berikut dan mulai ulang layanan.
 
-- Tabel bertipe menyimpan fakta konsolidasian, dokumen, emiten dan potongan halaman. Indeks unik mengikat emiten, tahun dan metrik. Relasi `sourced_from` menunjuk workbook, `published` menghubungkan emiten ke dokumen, dan `contains_chunk` menghubungkan PDF ke teks. Tahun terbit tetap terpisah dari tahun fiskal.
-- Relasi `previous_period` menghubungkan metrik yang sama untuk emiten yang sama pada dua tahun berturut-turut. Tanyakan “Urutkan emiten menurut kenaikan nominal pendapatan FY2025 dibanding FY2024”. SurrealQL mengambil kedua sel, menghitung selisih dan mengurutkan kelima emiten. EXCL naik Rp8.054,363 miliar dan TLKM turun Rp3.225 miliar.
-- Untuk pencarian, graf membatasi dokumen kandidat. Dua kueri memeringkat potongan melalui BM25 dan kemiripan kosinus pada indeks HNSW. Vektor 192 dimensi memakai feature hashing kata dan padanan Indonesia–Inggris di CPU. Hasil khusus vektor harus memiliki kata atau padanan dalam teks. Kedua urutan digabungkan dengan reciprocal rank. Pada snapshot lengkap, pencarian “surya” menemukan kata “solar” di halaman 3 MTEL meski BM25 mengembalikan nol potongan. Tiga halaman acuan diuji dalam `backend/test_store.py`. Kemampuan parafrasa bebas dan peningkatan akurasi terhadap embedding terlatih belum diukur. [Pencarian teks dan vektor SurrealDB](https://surrealdb.com/docs/reference/query-language/functions/database-functions/search)
-- Buka panel operasi pada jawaban untuk melihat parameter dan kueri sebenarnya. Peringkat menampilkan sel dari dua tahun. PDF pindai menampilkan nomor halaman, metode ekstraksi, dan tahun terbit.
+```sh
+.venv/bin/python -m backend.pdf_index --ocr
+.venv/bin/python -m backend.build
+```
 
+Ekstraksi arsip PDF membutuhkan Poppler. Opsi `--ocr` menggunakan Windows OCR pada Windows atau Tesseract pada Linux. Di Linux, `OCR_LANG` memilih paket bahasa yang terpasang. Aplikasi dapat melayani indeks yang sudah dibangun tanpa alat ekstraksi tersebut. Kedua edisi snapshot memuat 70 fakta keuangan. [Manifest workbook](../docs/data/sources.json) · [Manifest paparan](../docs/data/passages.json)
 
-## Riset dan alasan desain Excel
-
-[TableRAG (NeurIPS 2024)](https://arxiv.org/abs/2410.04739) mencari schema dan sel yang relevan sebelum konteks diberikan ke model. Pada lima workbook BEI, kamus tujuh label dan pemilihan sheet neraca/laba rugi memberikan cara terukur untuk membatasi sel kandidat. Ini adaptasi prinsip seleksi konteks, bukan reproduksi benchmark TableRAG.
-
-[FinQA (EMNLP 2021)](https://aclanthology.org/2021.emnlp-main.300/) menyertakan program penalaran acuan untuk pertanyaan keuangan berbasis angka dan teks. Di Spektrum, pemeriksaan dipisahkan menjadi identitas sel, normalisasi satuan, operasi aritmetika, dan kutipan dokumen. Model yang mengutip halaman benar masih bisa menjawab dengan definisi pendapatan yang salah.
-
-[SpreadsheetLLM](https://arxiv.org/abs/2407.09025) membahas representasi spreadsheet beserta struktur dan kompresinya. Workbook dengan banyak region dan merged headers memerlukan interpretasi layout; pengenalan tabel yang benar pada format bebas belum diuji di sini. Profil BEI membaca label, tanggal dan satuan, memeriksa hash sumber, serta menolak pos ambigu. Rumus menggunakan cached value dari workbook. Revisi sumber perlu diperiksa dan diperbarui pada manifest sebelum impor. [SDK Python Google](https://googleapis.github.io/python-genai/) menghubungkan layanan model tanpa model weights lokal.
-
-## Rebuild dan batas deployment
-
-Dari checkout dengan dokumen asli, jalankan `python -m backend.pdf_index --ocr`, `python -m backend.build`, dan `python -m backend.bundle` memakai interpreter venv. Poppler diperlukan hanya saat ekstraksi PDF. Untuk OCR halaman minim teks, Windows menggunakan Windows OCR dan Linux menggunakan Tesseract (pilih bahasa dengan OCR_LANG). Proses serving terhadap database bawaan tidak memerlukan keduanya. openpyxl membaca lima workbook, mata uang IDR, satuan juta/miliar, label di kolom D, serta nilai tahun berjalan/pembanding di B/C. Hasil referensi berisi 70 fakta, 54 halaman dan 68 potongan untuk snapshot ini.
-
-## Unggahan dari chat
-
-Beranda menyatukan percakapan, analitik emiten (`/#analitik`), studi kasus dan poster arsitektur (`/#arsitektur`). Peramban mengirim file ke FastAPI. Teks hasil ekstraksi dan embedding disimpan dalam direktori SurrealKV saudara dengan akhiran `-uploads`. Berikan izin tulis pada induk direktori tersebut. GitHub Pages perlu endpoint FastAPI HTTPS untuk unggahan. Tanpa endpoint, pengunjung tetap bisa mencoba pertanyaan tentang laporan publik, memilih angka di analitik, dan membaca poster.
-
-Parser modern terpasang dari lockfile uv. Untuk unggahan Word/PowerPoint biner lama (`.doc`, `.ppt`), sediakan executable LibreOffice `soffice` pada PATH user service. PDF, DOCX, PPTX, XLSX, CSV/TSV, Markdown dan TXT dapat memanfaatkan jalur native. Batas demo adalah 8 MiB per file, delapan file per percakapan, 80 halaman PDF/slide, 120 potongan per file, dan maksimal enam transkripsi visual per unggahan. File yang sudah diproses dapat digunakan kembali. UI menampilkan lokasi visual yang dilewati. Angka spreadsheet berasal dari nilai tersimpan pada workbook, termasuk cached value untuk formula yang telah dihitung oleh Excel.
-
-Aktifkan opsi Google pada panel Sumber sebelum mengunggah PDF pindai atau gambar. Satu kunci server melayani Hydrogen dan Gemini Embedding 2. Vektor dibuat per potongan dengan batch berurutan. Pada mode lokal, aplikasi membaca teks, mencari kutipan dan menghitung kolom numerik. Format agregasi yang didukung misalnya “Berapa total kolom Volume?” dan “Rata-rata kolom Nilai”. Format angka dengan simbol atau pemisah ambigu perlu dinormalisasi dahulu.
-
-Penghapusan melalui panel Sumber membersihkan rekaman server dan riwayat tab. Token percakapan adalah kredensial berbasis kepemilikan. Untuk penggunaan multi-tenant perusahaan dengan identitas karyawan, tambahkan SSO dan kebijakan retensi sesuai kebutuhan organisasi.
-
-### Membawa arsip Telkom ke VPS
-
-Paket VM dan GitHub Pages sudah memuat 15 berkas yang dapat dibagikan untuk latihan. Di localhost, enam entri tambahan berasal dari empat dokumen penerbit dan dua petikan presentasi. Untuk memakai entri tersebut di VM, ekstrak arsip lokal `dist/telkom-sumber-lokal.zip` di root proyek. Arsip mempertahankan struktur `data/raw/idx/` dan `data/raw/telkom/`. Backend mengenali nama yang tercantum dalam katalog. Berkas yang tersedia akan muncul sebagai unduhan lokal di beranda yang disajikan FastAPI. Simpan arsip sumber lokal terpisah dari rilis GitHub. [Katalog, URL penerbit dan SHA-256](../docs/data/telkom-library.json)
+Paket VM menyertakan ekstrak sumber publik dan dokumen olahan dari `docs/`. Untuk menyediakan salinan dokumen penerbit melalui rute `/evidence/`, simpan workbook dan paparan sesuai manifest di `data/raw/idx/` dan dokumen arsip tambahan di `data/raw/telkom/`. Pertahankan nama berkas dari katalog. [Katalog Arsip Telkom](../docs/data/telkom-library.json)

@@ -2,11 +2,18 @@
 
 import json
 import unittest
+from typing import Any
 from unittest.mock import Mock, patch
 
+import httpx2
+from google import genai
+from google.genai import types
+from google.genai.decisions import ChoiceAnswer
+
+from . import configure
 from .agent import run
 from .build import DOCS, INDEX, fiscal_columns
-from .gemini import DecisionAgent
+from .gemini import DecisionAgent, ProviderUnavailable
 from .schema import Ask, Interpretation, Plan
 from .store import EvidenceStore
 
@@ -19,7 +26,7 @@ class EngineTest(unittest.TestCase):
         cls.path.load(INDEX / "evidence.json")
 
     def ask(self, intent, question="pendapatan EBITDA menurut paparan", **kw):
-        scope = {"ticker": "EXCL", "metric": "revenue", "year": 2025}
+        scope: dict[str, Any] = {"ticker": "EXCL", "metric": "revenue", "year": 2025}
         plan = Plan(**(scope | {"intent": intent} | kw))
         model = Mock()
         model.decide.return_value = plan
@@ -86,27 +93,104 @@ class EngineTest(unittest.TestCase):
         plan = Plan(intent="overview", ticker="MTEL", metric="revenue", year=2025)
         ask = Ask(context=plan, question="Berapa pendapatan MTEL?")
         with (
-            patch.dict(
-                "os.environ", GEMINI_API_KEY="offline", MODEL_ID="gemini-4-hydrogen"
-            ),
+            patch.dict("os.environ", GEMINI_API_KEY="offline"),
             patch("backend.gemini.genai.Client") as client,
         ):
             agent = DecisionAgent()
             sdk = client.return_value.__enter__.return_value
-            decision = Mock(choice="overview", confidence=0.96)
+            decision = ChoiceAnswer(
+                choice="overview", confidence=0.96, probabilities={"overview": 0.96}
+            )
             sdk.decisions.create.return_value.answers = {"route": decision}
             sdk.models.generate_content.return_value.text = plan.model_dump_json()
             self.assertEqual(agent.decide(ask), plan)
             self.assertEqual(
-                sdk.decisions.create.call_args.kwargs["model"], "gemini-decision-1"
+                sdk.decisions.create.call_args.kwargs["model"], configure.DECISION_MODEL
             )
             self.assertEqual(
                 sdk.models.generate_content.call_args.kwargs["model"],
-                "gemini-4-hydrogen",
+                configure.FAST_MODEL,
             )
+            client.assert_called_once()
+            self.assertEqual(
+                client.call_args.kwargs["http_options"].retry_options.attempts, 2
+            )
+            self.assertIn("llm", sdk.decisions.create.call_args.kwargs["questions"])
+            sdk.models.generate_content.return_value.text = Interpretation(
+                commentary="Penjelasan [1].", evidence_ids=[1]
+            ).model_dump_json()
+            agent.explain("{}")
+            self.assertEqual(
+                sdk.models.generate_content.call_args.kwargs["model"],
+                configure.SYNTHESIS_MODEL,
+            )
+            # Dynamic LLM tier selection driven by Decision 1 ("fast" vs "hydrogen").
+            for tier, expected_model in (
+                ("fast", configure.FAST_MODEL),
+                ("hydrogen", configure.HYDROGEN_MODEL),
+            ):
+                sdk.decisions.create.return_value.answers = {
+                    "route": ChoiceAnswer(
+                        choice="overview", confidence=0.96, probabilities={"overview": 0.96}
+                    ),
+                    "llm": ChoiceAnswer(
+                        choice=tier, confidence=0.92, probabilities={tier: 0.92}
+                    ),
+                }
+                sdk.models.generate_content.return_value.text = plan.model_dump_json()
+                self.assertEqual(agent.decide(ask), plan)
+                self.assertEqual(
+                    sdk.models.generate_content.call_args.kwargs["model"],
+                    expected_model,
+                )
+                self.assertEqual(agent.routing["generative_model"], expected_model)
+                sdk.models.generate_content.return_value.text = Interpretation(
+                    commentary="Penjelasan [1].", evidence_ids=[1]
+                ).model_dump_json()
+                agent.explain("{}")
+                self.assertEqual(
+                    sdk.models.generate_content.call_args.kwargs["model"],
+                    expected_model,
+                )
+            sdk.decisions.create.return_value.answers = {"route": decision}
             decision.choice = "unknown"
             self.assertEqual(agent.decide(ask).intent, "unknown")
-            sdk.models.generate_content.assert_called_once()
+            decision.choice = "overview"
+            sdk.models.generate_content.return_value.text = None
+            with self.assertRaises(ProviderUnavailable):
+                agent.decide(ask)
+
+    def test_decisions_sdk_errors_and_invalid_answers_signal_fallback(self):
+        plan = Plan(intent="overview", ticker="MTEL", metric="revenue", year=2025)
+        ask = Ask(context=plan, question="Berapa pendapatan MTEL?")
+        for status, body in (
+            (429, {"error": {"message": "quota exceeded"}}),
+            (200, {"answers": {"route": {"type": "unsupported"}}}),
+        ):
+            with (
+                self.subTest(status=status),
+                patch.dict("os.environ", GEMINI_API_KEY="offline", MODEL_ID="offline"),
+                httpx2.Client(
+                    transport=httpx2.MockTransport(
+                        lambda request, status=status, body=body: httpx2.Response(
+                            status, json=body
+                        )
+                    )
+                ) as http,
+            ):
+                sdk = genai.Client(
+                    api_key="offline",
+                    http_options=types.HttpOptions(
+                        httpx_client=http,
+                        retry_options=types.HttpRetryOptions(attempts=1),
+                    ),
+                )
+                agent = DecisionAgent()
+                with (
+                    patch.object(agent, "client", return_value=sdk),
+                    self.assertRaises(ProviderUnavailable),
+                ):
+                    agent.decide(ask)
 
     def test_header_periods(self):
         self.assertEqual(
@@ -160,3 +244,11 @@ class EngineTest(unittest.TestCase):
         winner = follow("Cari pendapatan di paparan emiten tertinggi tadi")
         self.assertEqual(winner["plan"]["ticker"], ranking["result"]["items"][0][0])
         self.assertEqual(winner["trail"]["excel"], ranking["trail"]["excel"])
+        model.decide.return_value = plan.model_copy(update={"ticker": "MTEL"})
+        named = follow("Cari pendapatan di paparan Mitratel tadi")
+        self.assertEqual(named["plan"]["intent"], "document")
+        self.assertEqual(named["plan"]["ticker"], "MTEL")
+
+        model.decide.return_value = plan.model_copy(update={"peer": "MTEL"})
+        winner = follow("Cari pendapatan di paparan emiten tertinggi tadi")
+        self.assertNotIn("peer", winner["plan"])

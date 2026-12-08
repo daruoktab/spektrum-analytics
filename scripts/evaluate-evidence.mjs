@@ -1,13 +1,15 @@
 // Evaluate the deployed query implementation against the local SQL export, without an LLM.
 import { DatabaseSync } from "node:sqlite";
 import { readFileSync } from "node:fs";
+import { findEvidenceSql } from "../server/evidence-sql.mjs";
 import { liveQuery } from "../server/live-query.mjs";
 import { localPlan } from "../docs/lib/planner.js";
 import { schema } from "../server/live-query.mjs";
 const sql = new DatabaseSync(":memory:");
-sql.exec(
-  readFileSync(new URL("../data/index/demo.sql", import.meta.url), "utf8"),
-);
+const indexPath = findEvidenceSql();
+if (!indexPath)
+  throw Error("Run node scripts/export-d1.mjs to build the evidence SQL export.");
+sql.exec(readFileSync(indexPath, "utf8"));
 sql.exec("PRAGMA query_only=ON");
 const database = {
   prepare: (s) => ({

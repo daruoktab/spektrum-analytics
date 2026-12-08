@@ -1,63 +1,89 @@
 # Spektrum
 
-**Demo utama memakai FastAPI dan SurrealDB embedded.** Decisions API memilih operasi, Hydrogen mengisi parameter dan menyusun penjelasan dari kutipan. Agen mengambil angka dan jejak sel lewat SurrealQL serta mencari halaman dengan graph, BM25 dan indeks vektor. Untuk menjalankan dari checkout publik, pasang dependensi di venv dan jalankan `python -m backend.build --public` lalu `python -m backend.serve`. Paket VM memuat snapshot lengkap. [Panduan instalasi dan presentasi](backend/VM.md)
+Spektrum adalah agen dokumen untuk menganalisis spreadsheet, laporan, dan presentasi dalam satu percakapan. Anda dapat mencari informasi, merangkum dokumen, membandingkan temuan, serta menghitung dan memvisualisasikan data tabel. Anda memilih berkas yang digunakan dan dapat menelusuri jawaban ke kutipan, halaman, slide, atau rentang baris sumbernya. [Panduan penggunaan](docs/PANDUAN.md)
 
-## Menjalankan demo
+## Menggunakan ruang chat
 
-Sesudah membuat `.venv` dan memasang lockfile dengan uv, jalankan `npm start` untuk membuka FastAPI di `http://127.0.0.1:4173`. Jika snapshot belum tersedia, launcher menyusunnya dari fakta dan kutipan publik di repo. Jalankan `python -m backend.serve` untuk port 8080. Tambahkan kunci model ke `.env` untuk mode AI. Tanpa kunci, UI mengirim rencana berbasis aturan dan FastAPI tetap menjalankan kueri pada SurrealDB.
+1. Buka **Ruang chat** dan klik **Unggah dokumen**. Setiap percakapan memiliki koleksi berkas sendiri.
+2. Pilih berkas di panel **Sumber**. Anda dapat menanyakan isi dokumen, meminta ringkasan atau perbandingan, atau menghitung total, rata-rata, nilai minimum, dan nilai maksimum sebuah kolom.
+3. Buka bukti dari jawaban untuk melihat bagian sumber yang dipakai. Untuk melanjutkan pembahasan dengan berkas lain, ubah pilihan di panel **Sumber**. [Panduan lampiran](docs/PANDUAN.md#menganalisis-lampiran)
 
-Demo berpusat pada Telkom Indonesia. Dari **Arsip Telkom**, pilih dokumen untuk memulai satu percakapan, lalu cocokkan angka audit, paparan manajemen, dan keputusan RUPST. Empat emiten lain tersedia di Analitik sebagai pembanding. GitHub Pages menyajikan pratinjau dan unduhan. Untuk percakapan dengan lampiran, hubungkan FastAPI melalui HTTPS. [Paket uji lintas format](docs/data/telkom-kit.zip) · [Katalog sumber](docs/data/telkom-library.json) · [Panduan VM](backend/VM.md) · [Skenario presentasi](INTERVIEW.md)
+Percakapan dengan agen dokumen memerlukan Google AI. Saat ditanya mengapa angka berubah, Spektrum dapat menghitung perubahan dari tabel, mencari keterangan dalam laporan, lalu menjelaskan temuan dan batas buktinya. Saat agen tidak tersedia, Anda tetap dapat mengelola koleksi dan membaca hasil ekstraksi lokal selama layanan berkas terhubung. Coba kembali setelah agen tersedia. [Cara kerja agen dokumen](docs/PANDUAN.md#agen-dokumen-dan-google-ai)
 
-Implementasi Node/SQLite dan Worker/D1 tersedia sebagai jalur alternatif. Jalankan `node server.mjs` untuk server Node dan `node scripts/evaluate-evidence.mjs` untuk pengujian indeks SQLite pembanding.
+## Menjalankan Spektrum
 
-## Alur presentasi
+Siapkan Python 3.12 dan uv. Dari direktori proyek, buat lingkungan `.venv`, pasang dependensi terkunci, lalu jalankan aplikasi.
 
-Bagian **Analitik** menampilkan seri ARPU segmen mobile Telkomsel untuk lima kuartal, Q2 2025 hingga Q2 2026. Di backend, SurrealDB menyimpan tanggal akhir kuartal bertipe `datetime`, lalu memfilter observasi dengan indeks unik seri dan tanggal. Pratinjau Pages memakai snapshot angka yang sama. [Data dan sumber](docs/data/arpu-telkomsel.json) · [Panduan demo](INTERVIEW.md#skenario-live)
+Windows (PowerShell)
 
-| Pertanyaan | Yang bisa ditunjukkan |
+```powershell
+uv venv --python 3.12 .venv
+uv pip sync --python .venv/Scripts/python.exe backend/requirements.txt
+.venv/Scripts/python.exe -m backend.serve
+```
+
+Linux dan macOS
+
+```sh
+uv venv --python 3.12 .venv
+uv pip sync --python .venv/bin/python backend/requirements.txt
+.venv/bin/python -m backend.serve
+```
+
+Buka beranda Spektrum untuk melihat cara kerja aplikasi dan masuk ke ruang chat. Koleksi dimulai dalam keadaan kosong. Saat Anda mengunggah berkas, FastAPI menyimpan salinan asli dan indeks lampiran di SurrealDB. Untuk mengaktifkan agen dokumen, salin `.env.example` ke `.env`, isi `GEMINI_API_KEY`, dan sesuaikan ID model bila diperlukan. [Beranda lokal](http://127.0.0.1:8080) · [Ruang chat lokal](http://127.0.0.1:8080/chat.html) · [Konfigurasi layanan dan deployment](backend/VM.md)
+
+Jika Node.js 22 atau lebih baru tersedia, `npm start` menjalankan aplikasi Python yang sama di [port 4173](http://127.0.0.1:4173).
+
+## Koleksi dan grafik
+
+**Berkas percakapan** mengelompokkan lampiran menurut format. Buka satu berkas untuk membaca hasil ekstraksi, memeriksa lokasi bukti, atau mengunduh berkas aslinya. Tombol hapus di riwayat menghapus percakapan beserta lampiran terkait. [Berkas percakapan](docs/chat.html#berkas)
+
+PDF digital dibaca sebagai Markdown per halaman. Pembaca dapat menampilkan halaman sumber, mengunduh halaman yang sedang terbuka, atau mengekspor seluruh dokumen. Jika Decision memilih grafik atau ilustrasi yang bermakna, Spektrum menyertakan potongannya dalam paket ZIP bersama Markdown. Posisi gambar pada Markdown mengikuti teks acuan jika ditemukan, dengan halaman dan koordinat potongan tercatat di indeks.
+
+Grafik garis atau batang memakai data dari tabel terpilih, menyebut kolom yang dipakai, dan menampilkan nomor baris sumber setiap titik. Grafik garis dapat digunakan untuk seri waktu. Grafik batang dapat digunakan untuk perbandingan kategori. Spektrum merender keduanya di peramban dengan Flint dan Chart.js. [Alat grafik](backend/upload_charts.py) · [Flint Chart](https://github.com/microsoft/flint-chart)
+
+## Cara kerja analisis
+
+| Komponen | Tugas |
 | --- | --- |
-| Bagaimana perubahan pendapatan TLKM? | FY2024 Rp149.967 miliar ke FY2025 Rp146.742 miliar, turun Rp3.225 miliar. Klik sumber untuk melihat sheet 3312000, sel C6 dan B6. |
-| Kalau MTEL? | Konteks perbandingan bertahan. Pendapatan MTEL naik Rp226,297 miliar. Excel MTEL memakai satuan juta rupiah dan sheet 3311000. |
-| Urutkan emiten berdasarkan total aset | Lima angka berasal dari lima workbook. Normalisasi satuan dilakukan saat impor. |
-| Mengapa pendapatan EXCL berubah? | Bandingkan angka laporan konsolidasian dengan penjelasan pada paparan XLSMART halaman 10. Label dan basis pengukuran pada paparan dipertahankan. |
-| Menurut dokumen, apa strategi energi MTEL? | Laporan paparan publik 2026 halaman 3 membahas layanan daya dan tenaga surya. |
-| Berapa pendapatan bulanan TLKM? | Cakupan angka adalah tahun fiskal 2024 dan 2025. Pertanyaan bulanan membutuhkan sumber tambahan. |
+| Gemini Decision 1 | Memilih tindakan awal, menentukan apakah pertanyaan memakai Gemini 3.5 Flash-Lite atau Gemini 4 Hydrogen dalam satu panggilan yang sama, menilai visual saat PDF diunggah, dan dapat menilai usulan penelusuran tambahan. [Pemilihan tindakan](backend/upload_decisions.py) · [Pemilihan visual](backend/pdf_markdown.py) |
+| Gemini Embedding 2 | Mengubah potongan teks dan pertanyaan menjadi vektor agar Spektrum dapat menemukan isi yang maknanya dekat. Pencarian kata juga memeriksa metadata seperti halaman, judul bagian, dan keterangan gambar. Jalur ini tetap dapat menemukan bukti saat embedding tidak tersedia. [Indeks dan pencarian lampiran](backend/uploads.py) |
+| Gemini 3.5 Flash-Lite | Menangani tugas ringan berlatensi rendah saat dipilih Decision: ekstraksi parameter rencana, klarifikasi singkat, olah kutipan tanpa penelusuran ulang, ringkasan sederhana, serta pemetaan kolom grafik `plot_table`. [Konfigurasi model](backend/configure.py) · [Panggilan fungsi](backend/upload_charts.py) |
+| Gemini 4 Hydrogen | Model generatif utama saat dipilih Decision untuk sintesis analitis lintas dokumen, penyelidikan kausal, pemanggilan alat baca terstruktur, serta transkripsi visual OCR pada halaman pindai atau gambar. [Sintesis dan transkripsi](backend/uploads.py) |
+| Python | Menghitung agregat kolom dan perubahan tren tahunan secara deterministik dengan `Decimal` dari nilai tabel yang tersimpan, lalu menyertakan lokasi sumber. [Perhitungan tabel](backend/TABULAR.md) |
 
-## Data dan batas interpretasi
-
-- **Excel** — lima laporan tahunan FY2025 dari BEI berisi kolom tahun berjalan dan pembanding FY2024. Tujuh pos untuk tiap emiten dan tahun menghasilkan 70 fakta. Laba tahun berjalan mencakup bagian kepentingan nonpengendali. Aset dan liabilitas adalah posisi pada akhir periode. Nilai negatif tetap dipertahankan.
-- **Satuan** — TLKM menyajikan nilai dalam miliar rupiah. ISAT, EXCL, MTEL, dan TBIG menyajikan dalam juta rupiah. Angka jawaban memakai miliar rupiah. Bukti menyimpan nilai dan satuan asli.
-- **PDF** — 68 potongan dari 54 halaman fisik pada lima paparan, dengan kutipan pendek untuk Pages. Pencarian memilih bagian relevan menurut emiten, kata kunci, dan tahun. Pertanyaan investigasi hanya memakai konteks PDF yang menyangkut tahun analisis. Misalnya, paparan ISAT tahun 2023 membahas hasil 2022. Angka tahunan saja tidak menunjukkan besarnya kontribusi merger atau kebijakan tertentu.
-- **Lingkup** — importer BEI membaca metadata dan pos konsolidasian untuk lima workbook. Dua tahun fiskal mendukung perbandingan tahunan. Untuk file unggahan, agen membaca sheet dan header saat percakapan berlangsung. Pertanyaan agregasi memakai baris tabel, sedangkan pencarian teks memakai potongan dengan salinan header. [Algoritma Excel, contoh, dan batas format](backend/TABULAR.md)
-- **Perbandingan** — peringkat memakai metrik yang sama untuk tiap emiten. Kelompok usaha dapat berkaitan dan emiten menara memiliki model bisnis berbeda dari operator seluler. Aplikasi tidak menjumlahkan nilai kelimanya sebagai total industri.
-
-## Komponen
+## Implementasi
 
 | Lokasi | Fungsi |
 | --- | --- |
-| `scripts/import-idx.ps1` | Membaca metadata mata uang, pembulatan, tahun dan sheet; mencari label pos dan koordinat sel. |
-| `docs/data/` | Fakta Excel, ringkasan halaman PDF, serta manifest sumber BEI dengan nama berkas, URL dan SHA-256. |
-| `docs/lib/planner.js` dan `server/model.mjs` | Dua cara memetakan pertanyaan ke operasi, metrik, emiten, dan tahun. |
-| `docs/lib/analysis.js` | Perhitungan, peringkat, perbandingan dua emiten, dan pengumpulan bukti. |
-| `docs/lib/retrieval.js` | Pemilihan bukti dokumen dan pembatasan periode. |
-| `docs/index.html` dan `docs/chat.js` | Beranda presentasi, analitik interaktif, percakapan, lampiran dan sitasi. |
-| `server.mjs` | Server lokal, koneksi model serta akses berkas sumber berdasarkan daftar yang diperbolehkan. |
+| [backend/](backend/) | FastAPI, SurrealDB embedded, pemilihan operasi, dan pengolahan lampiran. |
+| [docs/index.html](docs/index.html) | Beranda Spektrum. |
+| [docs/chat.html](docs/chat.html) | Percakapan, koleksi berkas pribadi, dan grafik dari data unggahan. |
+| [scripts/import-idx.ps1](scripts/import-idx.ps1) | Membangun ulang fakta untuk korpus referensi dari workbook BEI. |
+| [server.mjs](server.mjs) dan [worker/](worker/) | Implementasi referensi untuk pengujian dengan SQLite atau Cloudflare D1. |
 
-Pendekatan ini membawa pola pemisahan analisis tabel, bukti dokumen, dan percakapan ke implementasi mandiri. Indeks 70 fakta cukup kecil untuk dimuat di browser. Pratinjau browser mencari kutipan pendek. Pada FastAPI, SurrealDB menelusuri graf dan menggabungkan hasil pencarian teks dan vektor. Pertanyaan bebas di luar cakupan bisa memerlukan klarifikasi atau model yang lebih baik.
+API korpus referensi menyediakan indeks terpisah untuk pengujian kueri terstruktur, relasi sumber, dan seri waktu. Koleksi agen dokumen dibangun dari berkas yang diunggah ke percakapan. [Struktur dan sumber data](data/README.md) · [Konfigurasi](backend/VM.md)
+
+Ketika bukti awal belum cukup, Hydrogen dapat mengirim hingga dua permintaan baca terstruktur. Backend menjalankan permintaan pada lampiran terpilih dalam percakapan yang sama. Alat dapat mendaftar bagian, mencari teks, membuka bagian beserta konteks di sekitarnya, membaca rentang baris tabel asli, atau memeriksa gambar. Hasilnya kembali ke model beserta lokasi sumber. [Alat dokumen](backend/document_tools.py)
 
 ## Reproduksi dan pengujian
 
-Simpan kelima workbook dengan nama dari `docs/data/sources.json` ke `data/raw/idx/`. Direktori sudah terisi di workspace lokal. Jalankan dari PowerShell 7:
+Jalankan pengujian Python dengan interpreter `.venv`. Satu pengujian unggahan BEI dilewati jika workbook TLKM asli belum tersedia.
 
 ```powershell
-./scripts/import-idx.ps1
-node --test
+.venv/Scripts/python.exe -m unittest discover -s backend -t .
 ```
 
-Snapshot dan sitasi disertakan di repo. Salinan dokumen lengkap berada di direktori lokal yang diabaikan Git. Sumber Excel dapat diakses melalui [laporan keuangan BEI](https://www.idx.co.id/id/perusahaan-tercatat/laporan-keuangan-dan-tahunan). Tautan penerbit untuk PDF berada pada setiap entri `passages.json`; apabila tautan hanya menuju berita atau indeks terkait, panel sumber memberi keterangan tersebut. Saat presentasi lokal, berkas yang tersedia bisa dibuka langsung hingga halaman PDF.
+Di Linux dan macOS, gunakan `.venv/bin/python` sebagai interpreter.
+
+Jalankan `node --test` dengan Node.js 22 atau lebih baru untuk menguji aturan peramban serta implementasi Node.js dan Worker. Jalankan `node scripts/evaluate-evidence.mjs` untuk evaluasi indeks SQLite.
+
+Untuk membangun ulang fakta dari sumber BEI, simpan kelima workbook di `data/raw/idx/` dengan nama dari manifest lalu jalankan `./scripts/import-idx.ps1` dengan PowerShell 7 dari direktori proyek. Jalankan `python -m backend.build --public` dengan interpreter `.venv` untuk memperbarui snapshot backend dari data publik. [Struktur dan sumber data](data/README.md)
 
 ## GitHub Pages
 
-Pilih **Settings → Pages → Source → GitHub Actions**, lalu jalankan workflow manual **Publish Spektrum**. Workflow menguji kode dan mengunggah `docs/`. Seluruh URL aset memakai path relatif agar demo berjalan di bawah nama repo. Mode model API membutuhkan server lokal atau backend terpisah.
+Pilih **Settings → Pages → Source → GitHub Actions**, lalu jalankan workflow **Publish Spektrum**. Workflow menjalankan pengujian Node.js dan menerbitkan direktori `docs/`.
 
-Beranda chat menerima lampiran melalui FastAPI. Unggah PDF, presentasi, Word, spreadsheet atau teks, lalu pilih sumber yang disertakan. Mode Google menggunakan transkripsi visual dan Gemini Embedding 2. [Panduan unggahan dan contoh pertanyaan](INTERVIEW.md#demo-unggahan-dan-rag)
+Publikasi statis menyediakan beranda dan antarmuka ruang dokumen. Untuk mengaktifkan lampiran, hubungkan layanan FastAPI melalui HTTPS. [Konfigurasi GitHub Pages](backend/VM.md#menghubungkan-github-pages)
+
+Renderer grafik sudah dibundel di direktori web dan dimuat saat jawaban menyertakan grafik. Untuk membangunnya ulang, jalankan `bun install --frozen-lockfile` dan `bun run build:charts`.

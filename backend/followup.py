@@ -3,6 +3,13 @@ import re
 from .schema import PageRef, Plan, Trail
 from .tools import DOCUMENTS, SOURCES
 
+ISSUER_MENTION = re.compile(
+    r"\b(?:"
+    + "|".join(SOURCES)
+    + r"|telkom|telkomsel|mitratel|dayamitra|indosat|ioh|tower bersama|xlsmart|xl axiata)\b",
+    re.IGNORECASE,
+)
+
 
 def resolve_reference(ask):
     trail = ask.trail
@@ -54,7 +61,7 @@ def resolve_issuer(plan, previous_excel, query, tools):
         and previous_excel
         and previous_excel.intent in {"ranking", "peer"}
         and re.search(r"\b(tadi|tersebut|itu)\b", query)
-        and not any(re.search(rf"\b{ticker.lower()}\b", query) for ticker in SOURCES)
+        and not ISSUER_MENTION.search(query)
     ):
         highest = re.search(r"\b(tertinggi|terbesar|teratas)\b", query)
         lowest = re.search(r"\b(terendah|terkecil|terbawah)\b", query)
@@ -68,6 +75,7 @@ def resolve_issuer(plan, previous_excel, query, tools):
             plan = plan.model_copy(
                 update={
                     "ticker": candidates[0],
+                    "peer": None,
                     "metric": previous_excel.metric,
                     "year": previous_excel.year,
                 }

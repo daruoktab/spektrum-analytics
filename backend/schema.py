@@ -69,5 +69,5 @@ class Ask(BaseModel):
 
 
 class Interpretation(BaseModel):
-    commentary: str = Field(max_length=1200)
+    commentary: str = Field(max_length=2800)
     evidence_ids: list[int] = Field(max_length=4)

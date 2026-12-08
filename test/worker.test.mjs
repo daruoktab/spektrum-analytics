@@ -4,7 +4,7 @@ import worker from "../worker/index.mjs";
 const origin = "https://portfolio.example";
 const env = {
   PAGES_ORIGIN: origin,
-  INTERVIEW_CODE: "fixture-only",
+  SPEKTRUM_ACCESS_CODE: "fixture-only",
   GEMINI_API_KEY: "test-secret",
   MODEL_ID: "test-model",
 };
@@ -26,7 +26,7 @@ const request = (code, site = origin) =>
       },
     }),
   });
-test("public Worker rejects wrong origin and missing demo code before calling Gemini", async () => {
+test("Worker rejects unauthorized requests before calling Gemini", async () => {
   assert.equal((await worker.fetch(request("", origin), env)).status, 401);
   assert.equal(
     (
@@ -37,6 +37,25 @@ test("public Worker rejects wrong origin and missing demo code before calling Ge
     ).status,
     403,
   );
+});
+test("Worker returns a request error for malformed JSON before calling Gemini", async (t) => {
+  const provider = t.mock.method(globalThis, "fetch", async () => assert.fail("Unexpected provider call"));
+  const valid = request("fixture-only");
+  const invalid = new Request(valid.url, { method: "POST", headers: valid.headers, body: "{" });
+  assert.equal((await worker.fetch(invalid, env)).status, 400);
+  assert.equal(provider.mock.callCount(), 0);
+});
+test("Worker accepts the previous code setting until the new setting is present", async () => {
+  const settings = {
+    PAGES_ORIGIN: origin,
+    INTERVIEW_CODE: "previous",
+  };
+  const migrated = { ...settings, SPEKTRUM_ACCESS_CODE: "current" };
+  assert.equal((await worker.fetch(request("previous"), settings)).status, 503);
+  assert.equal((await worker.fetch(request("previous"), migrated)).status, 401);
+  assert.equal((await worker.fetch(request("current"), migrated)).status, 503);
+  const disabled = { ...settings, SPEKTRUM_ACCESS_CODE: "" };
+  assert.equal((await worker.fetch(request("previous"), disabled)).status, 401);
 });
 test("Worker passes validated model scope as SQL parameters and returns evidence without provider credentials", async (t) => {
   t.mock.method(globalThis, "fetch", async () =>

@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from typing import Any
 
 from .build import DOCS, INDEX, RAW, ROOT
 
@@ -81,7 +82,7 @@ def extract_pdf(path, use_ocr):
 
 def index(raw, output, use_ocr):
     chunks = []
-    coverage = []
+    coverage: list[dict[str, Any]] = []
     documents = {
         p["filename"]: p for p in json.loads((DOCS / "passages.json").read_text())
     }

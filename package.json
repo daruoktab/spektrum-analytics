@@ -1,5 +1,5 @@
 {
-  "name": "spektrum-emiten",
+  "name": "spektrum",
   "private": true,
   "type": "module",
   "engines": {
@@ -7,6 +7,11 @@
   },
   "scripts": {
     "start": "node scripts/start-python.mjs",
-    "test": "node --test"
+    "test": "node --test",
+    "build:charts": "bun build scripts/upload-chart-renderer.js --target browser --format esm --minify --outfile docs/vendor/upload-chart.js"
+  },
+  "devDependencies": {
+    "chart.js": "4.5.1",
+    "flint-chart": "1.2.1"
   }
 }

@@ -4,9 +4,9 @@ import { existsSync } from "node:fs";
 import { resolve, extname, sep, basename } from "node:path";
 import { fileURLToPath } from "node:url";
 import { modelConfigured, modelPlan } from "./server/model.mjs";
-import { catalog } from "./docs/lib/catalog.js";
-import { valid } from "./docs/lib/catalog.js";
+import { catalog, valid } from "./docs/lib/catalog.js";
 import { localPlan } from "./docs/lib/planner.js";
+import { findEvidenceSql } from "./server/evidence-sql.mjs";
 import { liveQuery } from "./server/live-query.mjs";
 import { DatabaseSync } from "node:sqlite";
 const root = fileURLToPath(new URL("./docs/", import.meta.url));
@@ -19,13 +19,21 @@ const db = catalog(
     ),
   )),
 );
-const evidenceFiles = new Set(
-  [...db.sources, ...db.passages].map((s) => s.filename).filter(Boolean),
-);
-const indexPath = resolve(root, "../data/index/demo.sql");
+const raw = resolve(root, "../data/raw");
+const evidenceFiles = new Map();
+for (const { filename } of [...db.sources, ...db.passages]) {
+  if (filename) evidenceFiles.set(filename, resolve(raw, "idx", filename));
+}
+const archive = JSON.parse(await readFile(resolve(root, "data/telkom-library.json"), "utf8"));
+for (const entry of archive) {
+  if (entry.original && !evidenceFiles.has(entry.file)) {
+    evidenceFiles.set(entry.file, resolve(raw, "telkom", entry.file));
+  }
+}
+const indexPath = findEvidenceSql();
 const sqlite = new DatabaseSync(":memory:");
-const indexed = existsSync(indexPath);
-if (indexed) {
+const indexed = indexPath !== null;
+if (indexPath) {
   sqlite.exec(await readFile(indexPath, "utf8"));
   sqlite.exec("PRAGMA query_only=ON");
 }
@@ -48,11 +56,26 @@ const types = {
   ".js": "text/javascript",
   ".css": "text/css",
   ".json": "application/json",
+  ".csv": "text/csv",
+  ".tsv": "text/tab-separated-values",
+  ".txt": "text/plain",
+  ".md": "text/markdown",
+  ".pdf": "application/pdf",
+  ".svg": "image/svg+xml",
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".zip": "application/zip",
+  ".doc": "application/msword",
+  ".ppt": "application/vnd.ms-powerpoint",
+  ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  ".pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+  ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
 };
 const server = createServer(async (req, res) => {
   const send = (s, v, type = "application/json") => {
     res.writeHead(s, {
-      "Content-Type": type + "; charset=utf-8",
+      "Content-Type": type.startsWith("text/") || type === "application/json" ? type + "; charset=utf-8" : type,
       "X-Content-Type-Options": "nosniff",
     });
     res.end(v);
@@ -61,18 +84,11 @@ const server = createServer(async (req, res) => {
     const url = new URL(req.url, "http://localhost");
     if (req.method === "GET" && url.pathname.startsWith("/evidence/")) {
       const name = decodeURIComponent(url.pathname.slice("/evidence/".length));
-      if (name !== basename(name) || !evidenceFiles.has(name))
-        return send(404, "{}");
+      const file = evidenceFiles.get(name);
+      if (name !== basename(name) || !file) return send(404, "{}");
       try {
-        const data = await readFile(resolve(root, "../data/raw/idx", name));
-        res.writeHead(200, {
-          "Content-Type": name.endsWith(".pdf")
-            ? "application/pdf"
-            : "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-          "Content-Disposition": 'inline; filename="' + name + '"',
-          "X-Content-Type-Options": "nosniff",
-        });
-        return res.end(data);
+        const data = await readFile(file);
+        return send(200, data, types[extname(name).toLowerCase()] ?? "application/octet-stream");
       } catch {
         return send(404, '{"error":"Source file missing locally"}');
       }
@@ -83,9 +99,10 @@ const server = createServer(async (req, res) => {
         JSON.stringify({
           model: modelConfigured(model),
           indexed,
-          files: [...evidenceFiles].filter((f) =>
-            existsSync(resolve(root, "../data/raw/idx", f)),
-          ),
+          engine: "SQLite",
+          uploads: false,
+          timeseries: false,
+          files: [...evidenceFiles].filter(([, file]) => existsSync(file)).map(([name]) => name).sort(),
         }),
       );
     if (

@@ -49,6 +49,17 @@ ALIASES = {
 }
 
 
+class EvidenceMismatch(ValueError):
+    """Indexed provenance does not match the source manifest."""
+
+
+def document_source(file):
+    document = DOCUMENTS.get(file)
+    if document is None:
+        raise EvidenceMismatch("PDF lineage does not match the document manifest")
+    return document
+
+
 def fmt(n):
     return (
         f"{n:,.3f}".rstrip("0")
@@ -116,7 +127,11 @@ class EvidenceTools:
         fields = "file,page,body,extraction,publicationYear,ordinal"
         if p.document_tool == "page":
             return self.select(
-                f"SELECT {fields} FROM chunk WHERE ticker=$ticker AND page=$page AND ($file = '' OR file=$file) ORDER BY ordinal LIMIT 4",
+                "LET $target = IF $file = '' { "
+                "(SELECT file,publicationYear FROM document WHERE ticker=$ticker AND kind='pdf' "
+                "ORDER BY publicationYear DESC, file LIMIT 1)[0].file "
+                "} ELSE { $file }; "
+                f"SELECT {fields} FROM chunk WHERE ticker=$ticker AND page=$page AND file=$target ORDER BY ordinal LIMIT 4",
                 {"ticker": p.ticker, "page": p.page, "file": file or ""},
             )
         query = ask.question
@@ -178,9 +193,9 @@ def financial_answer(p, rows, result):
         else rows
     )
     for r in citations:
-        s = SOURCES[r["ticker"]]
-        if r["files"] != [s["filename"]]:
-            raise ValueError("Workbook lineage does not match issuer manifest")
+        s = SOURCES.get(r["ticker"])
+        if s is None or r["files"] != [s["filename"]]:
+            raise EvidenceMismatch("Workbook lineage does not match issuer manifest")
         result["citations"].append(
             {
                 "title": f"{r['ticker']} · FY{r['year']} · {r['sheet']}!{r['cell']}",

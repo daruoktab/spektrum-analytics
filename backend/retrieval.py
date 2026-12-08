@@ -4,6 +4,7 @@ import hashlib
 import re
 from collections import Counter
 from math import log1p, sqrt
+from typing import Any
 
 DIMENSION = 192
 ALIASES = {
@@ -47,7 +48,7 @@ def lexical_vector(text):
 
 def fuse(lexical, nearest, words):
     query_terms = set(canonical_terms(" ".join(words)))
-    ranked = {}
+    ranked: dict[int, dict[str, Any]] = {}
     for channel, candidates in (("bm25", lexical), ("vector", nearest)):
         for rank, row in enumerate(candidates, 1):
             ordinal = row["ordinal"]

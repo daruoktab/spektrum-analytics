@@ -25,6 +25,7 @@ export async function modelPlan(question, context, db, env, transport = fetch) {
       signal: AbortSignal.timeout(30000),
       body: JSON.stringify({
         model: env.MODEL_ID,
+        response_format: { type: "json_object" },
         messages: [
           { role: "system", content: prompt },
           { role: "user", content: JSON.stringify({ context, question }) },

@@ -1,4 +1,4 @@
-"""Build the public Spektrum Telkom interview samples from checked-in data.
+"""Build the public Spektrum Telkom archive materials from checked-in data.
 
 Run with the project's Python environment. LibreOffice is optional for the
 legacy DOC and PPT files. No downloads or credentials are needed.
@@ -31,7 +31,7 @@ from pypdf.generic import (
 
 DATA = Path(__file__).resolve().parents[1] / "docs" / "data"
 OUTPUT = DATA / "telkom"
-LABEL = "Spektrum | Materi latihan berbasis data publik"
+LABEL = "Spektrum, olahan dari sumber publik"
 TITLE = "Basis data Telkom Indonesia (TLKM)"
 NAVY = "172F42"
 TEAL = "006E69"
@@ -351,17 +351,11 @@ def save_zip():
         members[relative.as_posix()] = (DATA.parent / relative).read_bytes()
     members["data/telkom-library.json"] = catalog_path.read_bytes()
     members["BACA-DULU.txt"] = (
-        b"Kit latihan Telkom Indonesia | Spektrum\n\n"
-        b"Ekstrak arsip ini dan pertahankan struktur foldernya.\n"
-        b"data/telkom/ berisi materi latihan Spektrum.\n"
-        b"data/telkom-publik/ berisi ekstrak sumber publik.\n"
-        b"data/telkom-library.json memuat deskripsi, rujukan, dan tautan penerbit.\n"
+        b"Arsip Telkom Indonesia\n\n"
+        b"data/telkom/ memuat dokumen olahan Spektrum dari sumber publik.\n"
+        b"data/telkom-publik/ memuat ekstrak sumber publik.\n"
+        b"Publikasi resmi dapat diakses melalui tautan penerbit di data/telkom-library.json.\n"
         b"Jalur ./data/... di katalog dihitung dari folder hasil ekstraksi.\n"
-        b"Tautan eksternal dalam katalog memerlukan koneksi internet.\n\n"
-        b"Untuk berlatih di Spektrum, unggah berkas yang dipilih dari hasil ekstraksi.\n"
-        b"Coba bandingkan pendapatan konsolidasian FY2024 dan FY2025 dari XLSX.\n"
-        b"Gunakan slide ARPU untuk membandingkan Q2 2025 dan Q2 2026 Telkomsel.\n"
-        b"Sebutkan satuan, periode, serta lokasi sel atau halaman di jawaban.\n"
     )
     contents = BytesIO()
     with ZipFile(contents, "w") as archive:
@@ -383,7 +377,7 @@ def main():
     mode.add_argument(
         "--zip-only",
         action="store_true",
-        help="Package the existing catalog and samples",
+        help="Package the existing catalog and materials",
     )
     args = parser.parse_args()
     if args.zip_only:

@@ -1,7 +1,9 @@
-// Run locally with SPEKTRUM_ENDPOINT, PAGES_ORIGIN and INTERVIEW_CODE in the environment.
-const { SPEKTRUM_ENDPOINT, PAGES_ORIGIN, INTERVIEW_CODE } = process.env;
-if (!SPEKTRUM_ENDPOINT || !PAGES_ORIGIN || !INTERVIEW_CODE)
-  throw Error("Set SPEKTRUM_ENDPOINT, PAGES_ORIGIN and INTERVIEW_CODE.");
+// Run locally with SPEKTRUM_ENDPOINT, PAGES_ORIGIN and SPEKTRUM_ACCESS_CODE set.
+import { accessCode } from "../server/access.mjs";
+const { SPEKTRUM_ENDPOINT, PAGES_ORIGIN } = process.env;
+const code = accessCode(process.env);
+if (!SPEKTRUM_ENDPOINT || !PAGES_ORIGIN || !code)
+  throw Error("Set SPEKTRUM_ENDPOINT, PAGES_ORIGIN and SPEKTRUM_ACCESS_CODE.");
 const initial = {
   intent: "overview",
   year: 2025,
@@ -49,7 +51,7 @@ for (const [question, context, check] of cases) {
       method: "POST",
       headers: {
         Origin: PAGES_ORIGIN,
-        Authorization: "Bearer " + INTERVIEW_CODE,
+        Authorization: "Bearer " + code,
         "Content-Type": "application/json",
       },
       body: JSON.stringify({ question, context }),

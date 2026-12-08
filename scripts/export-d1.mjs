@@ -1,4 +1,5 @@
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { evidenceSql } from "../server/evidence-sql.mjs";
 const load = (p) => JSON.parse(readFileSync(p, "utf8"));
 const literal = (v) =>
   v == null
@@ -39,5 +40,5 @@ for (const d of chunks)
         .join(",") +
       ")",
   );
-mkdirSync("data/index", { recursive: true });
-writeFileSync("data/index/demo.sql", statements.join(";\n") + ";\n");
+mkdirSync(new URL(".", evidenceSql), { recursive: true });
+writeFileSync(evidenceSql, statements.join(";\n") + ";\n");

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { catalog, valid, metrics } from "../docs/lib/catalog.js";
 import { localPlan } from "../docs/lib/planner.js";
-import { answer } from "../docs/lib/analysis.js";
+import { answer, answerFromTrail } from "../docs/lib/analysis.js";
 import { modelPlan } from "../server/model.mjs";
 const load = (k) =>
   JSON.parse(
@@ -62,6 +62,20 @@ test("follow-up retains metric and year and switches issuer", () => {
   const next = localPlan("Kalau MTEL?", p, db);
   assert.deepEqual(next, { ...p, ticker: "MTEL" });
   assert.equal(answer(next, db).items[2][1], "226,297");
+});
+test("offline replay uses the selected PDF page or previous workbook query", () => {
+  const preview = { ...db, excerpts: load("public-excerpts") };
+  const question = "Menurut paparan TLKM bagaimana tahap InfraNexia?";
+  const document = answer(localPlan(question, ctx, preview), preview, question);
+  const [first] = document.citations;
+  assert.match(first.title, /^\[1\]/);
+  const trail = { excel: ctx, pages: [{ file: first.file, page: first.page }] };
+  const replay = answerFromTrail("Buka sumber [1]", trail, preview);
+  assert.equal(replay.citations[0].file, first.file);
+  assert.equal(replay.citations[0].page, first.page);
+  assert.equal(replay.citations[0].url, first.url);
+  assert.deepEqual(answerFromTrail("Buka sumber [2]", trail, preview).citations, []);
+  assert.deepEqual(answerFromTrail("Kembali ke Excel tadi", trail, preview).items, answer(ctx, preview).items);
 });
 test("issuer comparison, ranked assets, distinct tax line and missing baseline", () => {
   const p = localPlan("Bandingkan pendapatan TLKM dan ISAT", ctx, db);
