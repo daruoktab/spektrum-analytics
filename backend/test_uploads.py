@@ -24,7 +24,7 @@ from pypdf import PdfWriter
 from pypdf.generic import DecodedStreamObject
 
 from . import app as service
-from . import configure, uploads
+from . import configure, prompts, uploads
 from .gemini import ProviderUnavailable
 from .ingest import extract
 from .store import EvidenceStore
@@ -576,7 +576,7 @@ class DecisionFirstEndpointTest(unittest.TestCase):
         self.assertEqual(response.status_code, 200, response.text)
         return response.json()["doc"]
 
-    def pick(self, action, *, column="", followup=False, llm=None):
+    def pick(self, action, *, column="", followup=False, llm=None, lang=None):
         def route(**kwargs):
             choices = kwargs["questions"]
             selected = (
@@ -601,6 +601,8 @@ class DecisionFirstEndpointTest(unittest.TestCase):
                 selected["context"] = "followup" if followup else "current"
             if llm is not None and "llm" in choices:
                 selected["llm"] = llm
+            if lang is not None and "lang" in choices:
+                selected["lang"] = lang
             return SimpleNamespace(
                 answers={
                     k: ChoiceAnswer(choice=v, confidence=1, probabilities={v: 1.0})
@@ -1089,3 +1091,147 @@ class DecisionFirstEndpointTest(unittest.TestCase):
                 self.assertEqual(
                     result["routing"]["generative_model"], expected_model
                 )
+
+    def test_bilingual_language_routing_and_english_verification(self):
+        # 1. Decision 1 includes the "lang" question and defaults to "id" when omitted.
+        self.pick("greet")
+        id_greet = self.ask(question="Halo", documents=[])
+        self.assertIn("lang", self.api.decisions.create.call_args.kwargs["questions"])
+        self.assertEqual(id_greet["routing"]["language"], "id")
+        self.assertEqual(id_greet["text"], "Halo! Dokumen apa yang ingin Anda bahas?")
+
+        # 2. English deterministic conversation actions.
+        for action, prompt_q, expected_sub in (
+            ("greet", "Hello!", "Hello! Which document"),
+            ("help", "How do I use this?", "Upload files or paste"),
+            ("outside_documents", "Tell me a joke.", "I help analyze documents."),
+            ("needs_documents", "Summarize the Q3 memo.", "Sources panel"),
+            ("catalog", "Which files are selected?", "No files are currently selected."),
+        ):
+            with self.subTest(action=action):
+                self.pick(action, lang="en")
+                rsp = self.ask(question=prompt_q, documents=[])
+                self.assertEqual(rsp["routing"]["language"], "en")
+                self.assertIn(expected_sub, rsp["text"])
+
+        # 3. English conversation_prompt and synthesis_prompt selection.
+        self.pick("clarify", lang="en")
+        self.api.models.generate_content.return_value.text = (
+            "Which metric would you like to compare?"
+        )
+        clarify = self.ask(question="Which one grew most?", documents=[])
+        self.assertEqual(
+            self.api.models.generate_content.call_args.kwargs["config"].system_instruction,
+            prompts.conversation_prompt("clarify", "en"),
+        )
+        self.assertEqual(clarify["routing"]["language"], "en")
+
+        doc = self.uploaded("notes.txt", "QRIS escalation requires supervisor approval.")
+        self.pick("search", lang="en")
+        self.api.models.generate_content.return_value.text = json.dumps(
+            {
+                "commentary": "Supervisor approval is required for QRIS escalation [1].",
+                "evidence_ids": [1],
+            }
+        )
+        search_en = self.ask(question="What is the QRIS rule?", documents=[doc])
+        self.assertEqual(search_en["routing"]["language"], "en")
+        self.assertEqual(
+            self.api.models.generate_content.call_args.kwargs["config"].system_instruction,
+            prompts.synthesis_prompt("search", can_search=True, lang="en"),
+        )
+
+        # 4. English annual_investigate + check_synthesis with US numbers and English locators.
+        table = self.uploaded(
+            "revenue.csv", "Year,Revenue\n2024,1000\n2025,1234.56"
+        )
+        narrative = self.uploaded(
+            "report.txt", "Page 4 notes revenue grew in Quarter 3 due to higher demand."
+        )
+        self.pick("annual_investigate", column="Revenue", lang="en")
+        self.api.models.generate_content.return_value.text = json.dumps(
+            {
+                "commentary": (
+                    "As shown on Page 4, Table 2, Fig. 1, and Quarter 3 (Appendix 1), "
+                    "revenue rose by 234.56 from 1,000 to 1,234.56 [2]."
+                ),
+                "evidence_ids": [2],
+            }
+        )
+        mixed_en = self.ask(
+            question="How did revenue change and why?", documents=[table, narrative]
+        )
+        self.assertEqual(mixed_en["routing"]["language"], "en")
+        self.assertIn("From 2024 to 2025, Revenue rose by 234.56 (23.46%)", mixed_en["text"])
+        self.assertIn("from 1,000 to 1,234.56", mixed_en["text"])
+
+        # Ungrounded number "97%" must still be rejected in English mode.
+        self.api.models.generate_content.return_value.text = json.dumps(
+            {
+                "commentary": "On Page 4, revenue jumped 97% [2].",
+                "evidence_ids": [2],
+            }
+        )
+        rejected_en = self.ask(
+            question="How did revenue change and why?",
+            documents=[table, narrative],
+            expected_status=502,
+        )
+        self.assertNotIn("97%", rejected_en["detail"])
+
+        # 5. Direct numeric_forms & check_synthesis unit checks for English formatting.
+        from decimal import Decimal
+
+        self.assertIn((Decimal(1234), "number"), uploads.numeric_forms("1,234", english=True))
+        self.assertIn(
+            (Decimal("1234.56"), "number"),
+            uploads.numeric_forms("1,234.56", english=True),
+        )
+        ev = [
+            {
+                "doc": "t",
+                "ordinal": 0,
+                "location": "Table 2 · rows 2-3",
+                "body": "2024: 1000\n2025: 1234.56",
+                "tabular": True,
+            },
+            {
+                "doc": "n",
+                "ordinal": 1,
+                "location": "Page 4",
+                "body": "Growth in Quarter 3.",
+                "tabular": False,
+            },
+        ]
+        verified = {
+            "text": "From 2024 to 2025, Revenue rose by 234.56, from 1,000 to 1,234.56.",
+            "chart": {"points": [{"label": "2024"}, {"label": "2025"}]},
+        }
+        ok = uploads.check_synthesis(
+            SimpleNamespace(
+                commentary=(
+                    "Page 4 (p. 4), Table 2, Row 3, Section 1, Chapter 2, Sheet 1, "
+                    "Part 1, Chart 2, Figure 1, Appendix 1, Quarter 3, Q3: "
+                    "revenue reached 1,234.56 over 2 years [2]."
+                ),
+                evidence_ids=[2],
+                evidence_gap=False,
+            ),
+            ev,
+            verified,
+            True,
+            lang="en",
+        )
+        self.assertIsNotNone(ok)
+        bad = uploads.check_synthesis(
+            SimpleNamespace(
+                commentary="On Page 4, growth was 97% [2].",
+                evidence_ids=[2],
+                evidence_gap=False,
+            ),
+            ev,
+            verified,
+            True,
+            lang="en",
+        )
+        self.assertIsNone(bad)

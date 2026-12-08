@@ -10,7 +10,7 @@ from google import genai
 from google.genai import types
 from google.genai.decisions import ChoiceAnswer
 
-from . import configure
+from . import configure, prompts
 from .agent import run
 from .build import DOCS, INDEX, fiscal_columns
 from .gemini import DecisionAgent, ProviderUnavailable
@@ -116,6 +116,9 @@ class EngineTest(unittest.TestCase):
                 client.call_args.kwargs["http_options"].retry_options.attempts, 2
             )
             self.assertIn("llm", sdk.decisions.create.call_args.kwargs["questions"])
+            self.assertIn("lang", sdk.decisions.create.call_args.kwargs["questions"])
+            self.assertEqual(agent.language, "id")
+            self.assertEqual(agent.routing["language"], "id")
             sdk.models.generate_content.return_value.text = Interpretation(
                 commentary="Penjelasan [1].", evidence_ids=[1]
             ).model_dump_json()
@@ -124,34 +127,55 @@ class EngineTest(unittest.TestCase):
                 sdk.models.generate_content.call_args.kwargs["model"],
                 configure.SYNTHESIS_MODEL,
             )
-            # Dynamic LLM tier selection driven by Decision 1 ("fast" vs "hydrogen").
+            # Dynamic LLM tier and language selection driven by Decision 1.
             for tier, expected_model in (
                 ("fast", configure.FAST_MODEL),
                 ("hydrogen", configure.HYDROGEN_MODEL),
             ):
-                sdk.decisions.create.return_value.answers = {
-                    "route": ChoiceAnswer(
-                        choice="overview", confidence=0.96, probabilities={"overview": 0.96}
-                    ),
-                    "llm": ChoiceAnswer(
-                        choice=tier, confidence=0.92, probabilities={tier: 0.92}
-                    ),
-                }
-                sdk.models.generate_content.return_value.text = plan.model_dump_json()
-                self.assertEqual(agent.decide(ask), plan)
-                self.assertEqual(
-                    sdk.models.generate_content.call_args.kwargs["model"],
-                    expected_model,
-                )
-                self.assertEqual(agent.routing["generative_model"], expected_model)
-                sdk.models.generate_content.return_value.text = Interpretation(
-                    commentary="Penjelasan [1].", evidence_ids=[1]
-                ).model_dump_json()
-                agent.explain("{}")
-                self.assertEqual(
-                    sdk.models.generate_content.call_args.kwargs["model"],
-                    expected_model,
-                )
+                for lang in ("id", "en"):
+                    sdk.decisions.create.return_value.answers = {
+                        "route": ChoiceAnswer(
+                            choice="overview", confidence=0.96, probabilities={"overview": 0.96}
+                        ),
+                        "llm": ChoiceAnswer(
+                            choice=tier, confidence=0.92, probabilities={tier: 0.92}
+                        ),
+                        "lang": ChoiceAnswer(
+                            choice=lang, confidence=0.95, probabilities={lang: 0.95}
+                        ),
+                    }
+                    sdk.models.generate_content.return_value.text = plan.model_dump_json()
+                    self.assertEqual(agent.decide(ask), plan)
+                    self.assertEqual(
+                        sdk.models.generate_content.call_args.kwargs["model"],
+                        expected_model,
+                    )
+                    self.assertEqual(
+                        sdk.models.generate_content.call_args.kwargs["config"].system_instruction,
+                        prompts.corpus_router_prompt(lang),
+                    )
+                    self.assertEqual(agent.language, lang)
+                    self.assertEqual(agent.routing["language"], lang)
+                    self.assertEqual(agent.routing["generative_model"], expected_model)
+                    sdk.models.generate_content.return_value.text = Interpretation(
+                        commentary="Explanation [1]." if lang == "en" else "Penjelasan [1].",
+                        evidence_ids=[1],
+                    ).model_dump_json()
+                    agent.explain("{}")
+                    self.assertEqual(
+                        sdk.models.generate_content.call_args.kwargs["model"],
+                        expected_model,
+                    )
+                    self.assertEqual(
+                        sdk.models.generate_content.call_args.kwargs["config"].system_instruction,
+                        prompts.corpus_explain_prompt(lang),
+                    )
+            sdk.decisions.create.return_value.answers = {
+                "route": decision,
+                "lang": ChoiceAnswer(choice="fr", confidence=0.9, probabilities={"fr": 0.9}),
+            }
+            with self.assertRaises(ProviderUnavailable):
+                agent.decide(ask)
             sdk.decisions.create.return_value.answers = {"route": decision}
             decision.choice = "unknown"
             self.assertEqual(agent.decide(ask).intent, "unknown")

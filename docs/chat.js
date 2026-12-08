@@ -386,11 +386,16 @@ const toolStatuses = {
 function operationDetails(trace, chart) {
   const view = details("Lihat operasi dan kueri");
   const selection = [trace.table ?? chart?.table, trace.column, chart?.x, chart?.y].filter(Boolean);
-  if (trace.action || trace.model || trace.generative_model) {
+  if (trace.action || trace.language || trace.model || trace.generative_model) {
     view.append(
       node(
         "p",
-        [actionNames[trace.action] ?? trace.action, trace.model, trace.generative_model]
+        [
+          actionNames[trace.action] ?? trace.action,
+          trace.language?.toUpperCase(),
+          trace.model,
+          trace.generative_model,
+        ]
           .filter(Boolean)
           .join(" · "),
       ),

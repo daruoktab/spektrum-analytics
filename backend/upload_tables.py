@@ -4,6 +4,8 @@ import re
 from collections import defaultdict
 from decimal import Decimal, InvalidOperation, localcontext
 
+from . import prompts
+
 _SUMMARY_LABEL = re.compile(
     r"^(?:sub[\s-]*total|grand[\s-]+total|total|jumlah|rata[\s-]+rata)\b",
     re.IGNORECASE,
@@ -108,7 +110,7 @@ def _cell_value(cell, kind):
 def _calculate(operation, values):
     if operation == "minimum":
         return min(values)
-    if operation == "maksimum":
+    if operation in {"maksimum", "maximum"}:
         return max(values)
     with localcontext() as context:
         # Keep the sum exact even when inputs have different numbers of decimal digits.
@@ -117,7 +119,11 @@ def _calculate(operation, values):
         )
         context.prec = max(context.prec, width + 1 + len(str(len(values))))
         total = sum(values, Decimal(0))
-        return total / len(values) if operation.startswith("rata") else total
+        return (
+            total / len(values)
+            if (operation.startswith("rata") or operation == "average")
+            else total
+        )
 
 
 def _format_result(value, unit):
@@ -127,9 +133,9 @@ def _format_result(value, unit):
     return _DISPLAY_UNITS[unit].format(formatted)
 
 
-def _problem(name, table, row, message):
+def _problem(name, table, row, problem_key, lang=prompts.DEFAULT_LANGUAGE):
     return {
-        "text": f"{name} · {table} · baris {row}. {message}",
+        "text": prompts.table_problem_text(name, table, row, problem_key, lang),
         "used": [],
         "evidence": [],
     }
@@ -147,7 +153,8 @@ def aggregate(question, blocks, names):
     return aggregate_column(op, label, blocks, names)
 
 
-def aggregate_column(op, label, blocks, names):
+def aggregate_column(op, label, blocks, names, lang=prompts.DEFAULT_LANGUAGE):
+    lang = prompts.normalize_language(lang)
     operation = op.casefold()
     label = label.strip().strip("'\x22").casefold()
     tables = defaultdict(list)
@@ -186,7 +193,8 @@ def aggregate_column(op, label, blocks, names):
                         names[doc],
                         table,
                         row_number,
-                        "Rumus Excel belum memiliki hasil tersimpan. Buka berkas di Excel, hitung ulang rumus, lalu simpan dan unggah kembali.",
+                        "unavailable_formula",
+                        lang,
                     )
                 if not cell and kind is None:
                     skipped_empty += 1
@@ -197,7 +205,8 @@ def aggregate_column(op, label, blocks, names):
                         names[doc],
                         table,
                         row_number,
-                        "Kolom mengandung nilai nonnumerik atau format angka ambigu. Gunakan satuan dan pemisah desimal yang jelas pada sumber.",
+                        "ambiguous_number",
+                        lang,
                     )
                 number, current_unit = parsed
                 if unit is not None and current_unit != unit:
@@ -205,44 +214,45 @@ def aggregate_column(op, label, blocks, names):
                         names[doc],
                         table,
                         row_number,
-                        "Kolom berisi satuan campuran. Samakan satuan pada sumber agar nilai dapat dihitung.",
+                        "mixed_units",
+                        lang,
                     )
                 unit = current_unit
                 values.append(number)
         if not values and not skipped_summary:
             continue
         n = len(evidence) + 1
-        counts = (
-            f"{len(values)} nilai numerik pada kolom {label}, "
-            f"{skipped_summary} baris ringkasan dan {skipped_empty} sel kosong dilewati."
+        formatted = (
+            _format_result(_calculate(operation, values), unit) if values else None
         )
-        if values:
-            formatted = _format_result(_calculate(operation, values), unit)
-            body = f"{counts} {op.capitalize()} = {formatted}."
-        else:
-            formatted = "tidak ada nilai pada baris detail"
-            body = f"{counts} Tidak ada nilai pada baris detail."
-        first_grid, _, first_ordinal = ordered_parts[0]
-        first = first_grid["first"]
-        last = max(g["first"] + len(g["rows"]) - 1 for g, _, _ in parts)
+        texts = prompts.table_aggregation_texts(
+            op=op,
+            label=label,
+            doc_name=names[doc],
+            table=table,
+            first=ordered_parts[0][0]["first"],
+            last=max(g["first"] + len(g["rows"]) - 1 for g, _, _ in parts),
+            value_count=len(values),
+            skipped_summary=skipped_summary,
+            skipped_empty=skipped_empty,
+            formatted=formatted,
+            evidence_id=n,
+            lang=lang,
+        )
         evidence.append(
             {
                 "id": n,
                 "doc": doc,
                 "name": names[doc],
-                "location": f"{table} · baris {first}–{last}",
-                "method": "agregasi tabel",
-                **({"ordinal": first_ordinal} if first_ordinal is not None else {}),
-                "body": body,
+                "location": texts["location"],
+                "method": texts["method"],
+                **({"ordinal": ordered_parts[0][2]} if ordered_parts[0][2] is not None else {}),
+                "body": texts["body"],
             }
         )
-        results.append(
-            f"{names[doc]} · {table}: {formatted} [{n}] "
-            f"({len(values)} nilai dihitung, {skipped_summary} baris ringkasan dilewati)"
-        )
+        results.append(texts["result"])
     return {
-        "text": "\n".join(results)
-        or "Kolom angka yang diminta belum ditemukan. Periksa berkas yang dipilih dan gunakan nama kolom yang tertera di tabel.",
+        "text": "\n".join(results) or prompts.table_column_not_found_text(lang),
         "used": list(range(1, len(evidence) + 1)),
         "evidence": evidence,
     }

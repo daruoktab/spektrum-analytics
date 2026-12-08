@@ -5,7 +5,7 @@ from unittest.mock import patch
 
 from google.genai.decisions import ChoiceAnswer
 
-from . import configure, upload_charts, uploads
+from . import configure, prompts, upload_charts, upload_tables, uploads
 from .store import EvidenceStore
 from .upload_charts import PlotColumns
 
@@ -171,9 +171,62 @@ class ChartToolTest(unittest.TestCase):
                 "",
                 [{"table_id": "T1", "columns": ["Area", "Unit"]}],
                 [],
+                lang="en",
             )
         self.assertIsNone(result)
         self.assertEqual(
             sdk.models.generate_content.call_args.kwargs["model"],
             configure.FAST_MODEL,
         )
+        self.assertEqual(
+            sdk.models.generate_content.call_args.kwargs["config"].system_instruction,
+            prompts.plot_prompt("en"),
+        )
+
+    def test_english_annual_result_and_aggregate_column(self):
+        doc = uploads.save(
+            self.store,
+            "mine",
+            "sales.csv",
+            b"Year,Sales\n2023,1000\n2024,1000\n2025,1234.56\nTotal,3234.56",
+            False,
+        )["doc"]
+        names = {doc: "sales.csv"}
+        params = {"scope": "mine", "docs": [doc]}
+        schema = upload_charts.table_schemas(self.store, params)[0]
+        annual_en = upload_charts.annual_result(
+            self.store, params, names, schema, "Year", "Sales", None, False, lang="en"
+        )
+        self.assertIn("From 2024 to 2025, Sales rose by 234.56 (23.46%)", annual_en["text"])
+        self.assertIn("from 1,000 to 1,234.56", annual_en["text"])
+        self.assertIn("peak was recorded in 2025 (1,234.56)", annual_en["text"])
+
+        blocks = self.store.query(
+            "SELECT grid,doc,ordinal FROM passage WHERE scope=$scope AND doc=$doc AND grid IS NOT NONE",
+            {"scope": "mine", "doc": doc},
+        )
+        agg_en = upload_tables.aggregate_column(
+            "rata-rata", "sales", blocks, names, lang="en"
+        )
+        self.assertIn("3 values calculated, 1 summary rows skipped", agg_en["text"])
+        self.assertEqual(agg_en["evidence"][0]["method"], "table aggregation")
+        self.assertIn("rows 2–5", agg_en["evidence"][0]["location"])
+        self.assertIn("Average =", agg_en["evidence"][0]["body"])
+
+        missing_col = upload_tables.aggregate_column(
+            "total", "unknown_col", blocks, names, lang="en"
+        )
+        self.assertIn("was not found", missing_col["text"])
+
+        ambig = uploads.save(
+            self.store, "mine", "ambig.csv", b"Item,Amount\nA,Rp 1.234", False
+        )["doc"]
+        ambig_blocks = self.store.query(
+            "SELECT grid,doc,ordinal FROM passage WHERE scope=$scope AND doc=$doc AND grid IS NOT NONE",
+            {"scope": "mine", "doc": ambig},
+        )
+        err = upload_tables.aggregate_column(
+            "total", "amount", ambig_blocks, {ambig: "ambig.csv"}, lang="en"
+        )
+        self.assertIn("row 2.", err["text"])
+        self.assertIn("ambiguous number format", err["text"])
