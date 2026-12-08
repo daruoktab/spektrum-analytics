@@ -10,6 +10,8 @@ import subprocess
 import tempfile
 from codecs import BOM_UTF8, BOM_UTF16_BE, BOM_UTF16_LE
 from functools import lru_cache
+from html import unescape
+from html.parser import HTMLParser
 from itertools import islice
 from pathlib import Path
 from typing import Any
@@ -444,6 +446,119 @@ def decode_text(data, tabular, warnings):
     if tabular and re.search(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]", text):
         raise ValueError("Tabel mengandung karakter kontrol yang tidak didukung.")
     return text
+
+
+_UUENCODE_BLOCK = re.compile(
+    r"(?ms)^begin\s+[0-7]{3,4}\s+[^\r\n]+\r?\n.*?(?:^end[ \t]*$|\Z)"
+)
+_DATA_URI_BASE64 = re.compile(
+    r"data:[a-z0-9.+-]+/[a-z0-9.+-]+;base64,[A-Za-z0-9+/=\s]{120,}",
+    re.IGNORECASE,
+)
+_BASE64_LINE_RUN = re.compile(
+    r"(?m)(?:^[A-Za-z0-9+/=]{60,}\r?\n){5,}[A-Za-z0-9+/=]{20,}=*\r?$"
+)
+_SGML_ENVELOPE = re.compile(
+    r"(?is)<(?:sec-document|sec-header|document|text)\b"
+)
+_SGML_TAG = re.compile(
+    r"(?im)</?(?:sec-document|sec-header|document|text|type|sequence|filename|description)[^>]*>"
+)
+_HTML_CLOSE_TAG = re.compile(
+    r"(?is)</(?:p|div|table|tr|td|th|font|span|h[1-6]|li|ul|ol|section|article|head|style|script)\s*>"
+)
+_HTML_ROOT_TAG = re.compile(r"(?is)<\s*(?:!doctype|html|body)\b")
+_ZERO_WIDTH = re.compile(r"[\u200b\u200c\u200d\ufeff\u00ad]")
+
+
+class _PlainTextHTMLParser(HTMLParser):
+    """Extract readable lines from raw HTML payloads embedded in plain-text uploads."""
+
+    _SKIP_TAGS = frozenset({"script", "style", "head", "title"})
+    _BLOCK_TAGS = frozenset(
+        {
+            "p",
+            "div",
+            "br",
+            "hr",
+            "tr",
+            "li",
+            "h1",
+            "h2",
+            "h3",
+            "h4",
+            "h5",
+            "h6",
+            "section",
+            "article",
+            "blockquote",
+            "header",
+            "footer",
+        }
+    )
+    _CELL_TAGS = frozenset({"td", "th"})
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self._parts: list[str] = []
+        self._skip_depth = 0
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        name = tag.lower()
+        if name in self._SKIP_TAGS:
+            self._skip_depth += 1
+        elif self._skip_depth == 0 and name in self._BLOCK_TAGS:
+            self._parts.append("\n")
+
+    def handle_endtag(self, tag: str) -> None:
+        name = tag.lower()
+        if name in self._SKIP_TAGS and self._skip_depth > 0:
+            self._skip_depth -= 1
+        elif self._skip_depth == 0:
+            if name in self._BLOCK_TAGS:
+                self._parts.append("\n")
+            elif name in self._CELL_TAGS:
+                self._parts.append("\t")
+
+    def handle_data(self, data: str) -> None:
+        if self._skip_depth == 0 and data:
+            self._parts.append(data)
+
+    def handle_comment(self, data: str) -> None:
+        return
+
+    def text(self) -> str:
+        return "".join(self._parts)
+
+
+def sanitize_plain_text(text: str, warnings: list[str]) -> str:
+    """Strip uuencoded/base64 binary blobs and raw HTML/SGML wrappers from `.txt` inputs."""
+    cleaned = text
+    binary_removed = False
+    for pattern in (_UUENCODE_BLOCK, _DATA_URI_BASE64, _BASE64_LINE_RUN):
+        cleaned, count = pattern.subn("", cleaned)
+        if count:
+            binary_removed = True
+    if binary_removed:
+        warnings.append(
+            "Blok biner (uuencode/base64) pada berkas teks dilewati agar indeks tetap bersih."
+        )
+
+    has_sgml = bool(_SGML_ENVELOPE.search(cleaned))
+    has_html = bool(_HTML_ROOT_TAG.search(cleaned)) or len(_HTML_CLOSE_TAG.findall(cleaned)) >= 3
+    if has_sgml or has_html:
+        cleaned = _SGML_TAG.sub("", cleaned)
+        parser = _PlainTextHTMLParser()
+        parser.feed(cleaned)
+        parser.close()
+        cleaned = unescape(parser.text())
+        cleaned = cleaned.replace("\xa0", " ")
+        cleaned = _ZERO_WIDTH.sub("", cleaned)
+        cleaned = "\n".join(line.strip() for line in cleaned.splitlines())
+        cleaned = re.sub(r"\n{3,}", "\n\n", cleaned).strip()
+        warnings.append("Markup HTML/SGML pada berkas teks dibersihkan menjadi teks biasa.")
+
+    return cleaned
 
 
 def extract(name, data, ocr=None, *, markdown_sections=None, pdf_info=None):
@@ -1125,11 +1240,13 @@ def extract(name, data, ocr=None, *, markdown_sections=None, pdf_info=None):
         image("Gambar 1", data, "image/png" if suffix == ".png" else "image/jpeg")
     else:
         tabular = suffix in {".csv", ".tsv"}
-        text = decode_text(data, tabular, warnings)
+        plain_text = decode_text(data, tabular, warnings)
         if tabular:
 
             def csv_rows(delimiter):
-                return csv.reader(io.StringIO(text, newline=""), delimiter=delimiter)
+                return csv.reader(
+                    io.StringIO(plain_text, newline=""), delimiter=delimiter
+                )
 
             def header_width(delimiter):
                 return len(
@@ -1154,7 +1271,9 @@ def extract(name, data, ocr=None, *, markdown_sections=None, pdf_info=None):
                     "Baris tabel terlalu panjang atau tidak dapat dibaca."
                 ) from error
         else:
-            for n, section in enumerate(re.split(r"(?m)(?=^#{1,6} )", text), 1):
+            if suffix == ".txt":
+                plain_text = sanitize_plain_text(plain_text, warnings)
+            for n, section in enumerate(re.split(r"(?m)(?=^#{1,6} )", plain_text), 1):
                 markdown(
                     section.splitlines()[0][:90]
                     if section.startswith("#")

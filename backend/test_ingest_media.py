@@ -285,3 +285,61 @@ class MediaIngestTest(unittest.TestCase):
             ocr=lambda _blob, _mime: "| Kolom |\n| --- |\n",
         )
         self.assertEqual(len(chunks_two_line), 1)
+
+    def test_plain_text_passes_through_unchanged(self):
+        plain = (
+            "# Ringkasan Operasional\n\n"
+            "Kinerja 2024 -> 2025 meningkat saat nilai x < 10 tetap terjaga.\n"
+            "Total keluhan turun dari 120 menjadi 85 kasus."
+        )
+        chunks, warnings = extract("ringkasan.txt", plain.encode("utf-8"))
+        self.assertEqual(warnings, [])
+        self.assertEqual(len(chunks), 1)
+        self.assertEqual(chunks[0]["body"], plain)
+
+    def test_plain_text_strips_uuencoded_binary_and_html_markup(self):
+        noisy = (
+            "<SEC-DOCUMENT>0001001807-26-000028.txt : 20260515\n"
+            "<SEC-HEADER>\n"
+            "FORM TYPE:\t6-K\n"
+            "</SEC-HEADER>\n"
+            "<DOCUMENT>\n"
+            "<TYPE>6-K\n"
+            "<TEXT>\n"
+            "<html><head><style>.x{color:red}</style></head><body>"
+            "<p style=\"font-size:11pt;\">&#8203;PT&#160;Telkom Indonesia Tbk</p>"
+            "<div><p>Laporan Form 20-F telah disampaikan.</p></div>"
+            "</body></html>\n"
+            "</TEXT>\n"
+            "</DOCUMENT>\n"
+            "<DOCUMENT>\n"
+            "<TYPE>GRAPHIC\n"
+            "<TEXT>\n"
+            "begin 644 img.jpg\n"
+            "M_]C_X  02D9)1@ ! @   0 !  #_VP!#  ,\" @,\" @,# P,$ P,$!0@%!00$\n"
+            "M!0H'!P8(# H,# L*" + "A" * 50 + "\n"
+            "`\n"
+            "end\n"
+            "</TEXT>\n"
+            "</DOCUMENT>\n"
+            "</SEC-DOCUMENT>\n"
+        )
+        chunks, warnings = extract("filing.txt", noisy.encode("utf-8"))
+        combined = "\n".join(c["body"] for c in chunks)
+        self.assertIn("PT Telkom Indonesia Tbk", combined)
+        self.assertIn("Laporan Form 20-F telah disampaikan.", combined)
+        self.assertNotIn("<p style", combined)
+        self.assertNotIn("M_]C_X", combined)
+        self.assertEqual(len(warnings), 2)
+        self.assertIn("Blok biner", warnings[0])
+        self.assertIn("Markup HTML/SGML", warnings[1])
+
+    def test_plain_text_only_uuencoded_binary_raises_value_error(self):
+        binary_only = (
+            "begin 644 photo.jpg\n"
+            "M_]C_X  02D9)1@ ! @   0 !  #_VP!#  ,\" @,\" @,# P,$ P,$!0@%!00$\n"
+            "`\n"
+            "end\n"
+        )
+        with self.assertRaises(ValueError):
+            extract("binary.txt", binary_only.encode("utf-8"))
