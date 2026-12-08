@@ -1,0 +1,185 @@
+[
+  {
+    "group": "Dokumen penerbit",
+    "original": true,
+    "title": "Workbook keuangan tahunan",
+    "file": "FinancialStatement-2025-Tahunan-TLKM.xlsx",
+    "description": "Laporan BEI FY2025 dan pembanding FY2024. Profil unggahan menelusuri tujuh pos hingga alamat sel.",
+    "url": "https://www.idx.co.id/StaticData/NewsAndAnnouncement/ANNOUNCEMENTSTOCK/From_EREP/202505/20260512070304-60343-0/FinancialStatement-2025-Tahunan-TLKM.xlsx",
+    "sha256": "309f544d9c035c24b7d3cb193ff8445ac7efa950586f86f72edf375bab3badf3"
+  },
+  {
+    "group": "Dokumen penerbit",
+    "original": true,
+    "title": "Paparan publik TLKM 2026",
+    "file": "aireport_20260904_tlkm_public_expose_32145229_lamp1.pdf",
+    "description": "Grafik ARPU seluler ada di halaman 10. Tautan penerbit menuju berita acara Public Expose.",
+    "url": "https://www.telkom.co.id/sites/berita/id_ID/news/strategi-telkom-jaga-momentum-pertumbuhan-tingkatkan-nilai-tambah-dari-bisnis-infrastruktur-digital-3926",
+    "sha256": "35b69ed08c4033d484dc04d2d95eba66083744076fec029c127b848877a2be98"
+  },
+  {
+    "group": "Dokumen penerbit",
+    "original": true,
+    "title": "Presentasi korporat FY2025",
+    "file": "TLKM-FY25-Corporate-Presentation.pdf",
+    "description": "62 halaman. Untuk uji unggah, gunakan petikan halaman 11 dan 43 di bawah.",
+    "url": "https://www.telkom.co.id/minio/show/data/lampiran/1780929942193_original_TLKM-FY25-Corporate-Presentation.pdf",
+    "referenceOnly": true,
+    "sha256": "6f5df8fafad20754ee257c7ed7af209c0971407711c0e7c98d62e372fcab8532"
+  },
+  {
+    "group": "Dokumen penerbit",
+    "original": true,
+    "title": "Grafik operasional · halaman 11 dan 43",
+    "file": "TLKM-FY25-hlm-11-43.pdf",
+    "description": "Petikan dua halaman dari PDF penerbit, urut sesuai halaman asli. Bandingkan seri operasi dan definisinya.",
+    "url": "https://www.telkom.co.id/minio/show/data/lampiran/1780929942193_original_TLKM-FY25-Corporate-Presentation.pdf#page=11",
+    "excerpt": true,
+    "sha256": "19f26433ebcfb3aa5e60871f39ba965949f25ecaa9fb0c0f4b19193e6f5b4e72"
+  },
+  {
+    "group": "Dokumen penerbit",
+    "original": true,
+    "excerpt": true,
+    "image": true,
+    "file": "TLKM-FY25-Awards-4Q25-Embedded.png",
+    "title": "Tabel penghargaan Telkom · Q4 2025",
+    "description": "Gambar tabel 16 penghargaan yang diekstrak dari halaman 52 PDF penerbit. Uji OCR pada tanggal dan nama penyelenggara.",
+    "url": "https://www.telkom.co.id/minio/show/data/lampiran/1780929942193_original_TLKM-FY25-Corporate-Presentation.pdf#page=52",
+    "sha256": "b9841ada0de11d87c33c15850389058d625fac1c55be75f828a6c3ebfbcdaf59"
+  },
+  {
+    "group": "Dokumen penerbit",
+    "original": true,
+    "title": "Pengumuman pengajuan laporan ke SEC",
+    "file": "SEC-6K-2026-05-15-TLKM.txt",
+    "description": "Submission TXT asli Form 6-K tanggal 15 Mei 2026. Memuat pengumuman pengajuan laporan FY2025 beserta markup EDGAR.",
+    "url": "https://www.sec.gov/Archives/edgar/data/1001807/000100180726000028/0001001807-26-000028.txt",
+    "sha256": "c6f5caca10c66390702690a9b501530f816e8de72f00d3b4e1578a0e8cd4ab57"
+  },
+  {
+    "group": "Ekstrak sumber publik",
+    "title": "Pendapatan dan EBITDA 2018–2025",
+    "file": "ikhtisar-2018-2025.csv",
+    "description": "Delapan tahun data konsolidasian dari tabel Ikhtisar Keuangan Telkom, dengan satuan miliar rupiah.",
+    "url": "https://www.telkom.co.id/sites/hubungan-investor/id_ID/page/ikhtisar-keuangan-540",
+    "path": "./data/telkom-publik/ikhtisar-2018-2025.csv",
+    "default": true
+  },
+  {
+    "group": "Ekstrak sumber publik",
+    "title": "Kinerja seluler per kuartal",
+    "file": "telkomsel-operasional.csv",
+    "description": "Dua belas kuartal dari presentasi FY2025 halaman 11. Memuat pelanggan, payload, RpMB, dan ARPU.",
+    "url": "https://www.telkom.co.id/minio/show/data/lampiran/1780929942193_original_TLKM-FY25-Corporate-Presentation.pdf#page=11",
+    "path": "./data/telkom-publik/telkomsel-operasional.csv"
+  },
+  {
+    "group": "Ekstrak sumber publik",
+    "title": "Keputusan dividen FY2025",
+    "file": "rupst-fy2025.md",
+    "description": "Ringkasan Spektrum dari rilis RUPST. Telusuri jumlah dividen, asal dana, dan jadwal pembayaran.",
+    "url": "https://www.telkom.co.id/sites/berita/id_ID/news/gelar-rupst-tahun-buku-2025-telkom-bagikan-dividen-rp219-triliun-3803",
+    "path": "./data/telkom-publik/rupst-fy2025.md",
+    "default": true
+  },
+  {
+    "group": "Materi latihan Spektrum",
+    "title": "Tabel kerja · angka audit",
+    "file": "telkom-financials.xlsx",
+    "description": "Tujuh pos konsolidasian, dua tahun, serta referensi sel BEI.",
+    "url": "https://www.idx.co.id/StaticData/NewsAndAnnouncement/ANNOUNCEMENTSTOCK/From_EREP/202505/20260512070304-60343-0/FinancialStatement-2025-Tahunan-TLKM.xlsx",
+    "path": "./data/telkom/telkom-financials.xlsx",
+    "default": true
+  },
+  {
+    "group": "Materi latihan Spektrum",
+    "title": "Slide · ARPU Telkomsel",
+    "file": "telkomsel-arpu.pptx",
+    "description": "Slide 1 menyajikan lima kuartal. Slide 2 memuat satuan dan rujukan sumber.",
+    "url": "https://www.telkom.co.id/sites/berita/id_ID/news/strategi-telkom-jaga-momentum-pertumbuhan-tingkatkan-nilai-tambah-dari-bisnis-infrastruktur-digital-3926",
+    "path": "./data/telkom/telkomsel-arpu.pptx"
+  },
+  {
+    "group": "Materi latihan Spektrum",
+    "title": "Memo analis · hasil FY2025",
+    "file": "telkom-brief.docx",
+    "description": "Ringkasan angka konsolidasian dan perbedaan cakupan pengukuran.",
+    "url": "https://www.idx.co.id/StaticData/NewsAndAnnouncement/ANNOUNCEMENTSTOCK/From_EREP/202505/20260512070304-60343-0/FinancialStatement-2025-Tahunan-TLKM.xlsx",
+    "path": "./data/telkom/telkom-brief.docx"
+  },
+  {
+    "group": "Materi latihan Spektrum",
+    "title": "Memo analis · versi PDF",
+    "file": "telkom-brief.pdf",
+    "description": "Uji apakah ekstraksi PDF mempertahankan angka dan paragraf memo.",
+    "url": "https://www.idx.co.id/StaticData/NewsAndAnnouncement/ANNOUNCEMENTSTOCK/From_EREP/202505/20260512070304-60343-0/FinancialStatement-2025-Tahunan-TLKM.xlsx",
+    "path": "./data/telkom/telkom-brief.pdf"
+  },
+  {
+    "group": "Materi latihan Spektrum",
+    "title": "Catatan konteks · Markdown",
+    "file": "telkom-context.md",
+    "description": "Definisi indikator, periode, dan lokasi bukti.",
+    "url": "https://www.telkom.co.id/sites/berita/id_ID/news/strategi-telkom-jaga-momentum-pertumbuhan-tingkatkan-nilai-tambah-dari-bisnis-infrastruktur-digital-3926",
+    "path": "./data/telkom/telkom-context.md"
+  },
+  {
+    "group": "Materi latihan Spektrum",
+    "title": "Catatan konteks · teks biasa",
+    "file": "telkom-context.txt",
+    "description": "Dokumen naratif untuk pencarian istilah dan unit.",
+    "url": "https://www.telkom.co.id/sites/berita/id_ID/news/strategi-telkom-jaga-momentum-pertumbuhan-tingkatkan-nilai-tambah-dari-bisnis-infrastruktur-digital-3926",
+    "path": "./data/telkom/telkom-context.txt"
+  },
+  {
+    "group": "Materi latihan Spektrum",
+    "title": "Ekspor keuangan · CSV",
+    "file": "telkom-financials.csv",
+    "description": "Baris fiskal dengan nilai dan koordinat sumber.",
+    "url": "https://www.idx.co.id/StaticData/NewsAndAnnouncement/ANNOUNCEMENTSTOCK/From_EREP/202505/20260512070304-60343-0/FinancialStatement-2025-Tahunan-TLKM.xlsx",
+    "path": "./data/telkom/telkom-financials.csv"
+  },
+  {
+    "group": "Materi latihan Spektrum",
+    "title": "Ekspor keuangan · TSV",
+    "file": "telkom-financials.tsv",
+    "description": "Isi tabel fiskal dengan pemisah tab.",
+    "url": "https://www.idx.co.id/StaticData/NewsAndAnnouncement/ANNOUNCEMENTSTOCK/From_EREP/202505/20260512070304-60343-0/FinancialStatement-2025-Tahunan-TLKM.xlsx",
+    "path": "./data/telkom/telkom-financials.tsv"
+  },
+  {
+    "group": "Materi latihan Spektrum",
+    "title": "Grafik ARPU · PNG",
+    "file": "telkomsel-arpu.png",
+    "description": "Baca periode, nilai, dan satuan dari gambar.",
+    "url": "https://www.telkom.co.id/sites/berita/id_ID/news/strategi-telkom-jaga-momentum-pertumbuhan-tingkatkan-nilai-tambah-dari-bisnis-infrastruktur-digital-3926",
+    "path": "./data/telkom/telkomsel-arpu.png",
+    "image": true
+  },
+  {
+    "group": "Materi latihan Spektrum",
+    "title": "Grafik ARPU · JPEG",
+    "file": "telkomsel-arpu.jpeg",
+    "description": "Uji transkripsi angka setelah kompresi gambar.",
+    "url": "https://www.telkom.co.id/sites/berita/id_ID/news/strategi-telkom-jaga-momentum-pertumbuhan-tingkatkan-nilai-tambah-dari-bisnis-infrastruktur-digital-3926",
+    "path": "./data/telkom/telkomsel-arpu.jpeg",
+    "image": true
+  },
+  {
+    "group": "Materi latihan Spektrum",
+    "title": "Memo Word 97–2003",
+    "file": "telkom-brief.doc",
+    "description": "Versi biner memo analis. Unggahan memerlukan LibreOffice di server.",
+    "url": "https://www.idx.co.id/StaticData/NewsAndAnnouncement/ANNOUNCEMENTSTOCK/From_EREP/202505/20260512070304-60343-0/FinancialStatement-2025-Tahunan-TLKM.xlsx",
+    "path": "./data/telkom/telkom-brief.doc"
+  },
+  {
+    "group": "Materi latihan Spektrum",
+    "title": "Slide PowerPoint 97–2003",
+    "file": "telkomsel-arpu.ppt",
+    "description": "Versi biner presentasi. Unggahan memerlukan LibreOffice di server.",
+    "url": "https://www.telkom.co.id/sites/berita/id_ID/news/strategi-telkom-jaga-momentum-pertumbuhan-tingkatkan-nilai-tambah-dari-bisnis-infrastruktur-digital-3926",
+    "path": "./data/telkom/telkomsel-arpu.ppt"
+  }
+]

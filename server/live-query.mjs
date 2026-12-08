@@ -21,13 +21,13 @@ export async function liveQuery(
   if (!["unknown", "document"].includes(plan.intent)) {
     const condition =
       plan.intent === "ranking"
-        ? "year=? AND metric=?"
+        ? (plan.ranking_basis === "change" ? "year IN (?,?) AND metric=?" : "year=? AND metric=?")
         : plan.intent === "peer"
           ? "ticker IN (?,?) AND year=? AND metric=?"
           : "ticker=? AND year IN (?,?) AND metric=?";
     const params =
       plan.intent === "ranking"
-        ? [plan.year, plan.metric]
+        ? (plan.ranking_basis === "change" ? [plan.year-1,plan.year,plan.metric] : [plan.year, plan.metric])
         : plan.intent === "peer"
           ? [plan.ticker, plan.peer, plan.year, plan.metric]
           : [plan.ticker, plan.year, plan.year - 1, plan.metric];

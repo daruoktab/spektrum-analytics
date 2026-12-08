@@ -1,0 +1,285 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1920" height="1080" viewBox="0 0 1920 1080" role="img" aria-labelledby="title desc">
+<title id="title">Spektrum — arsitektur agen dokumen Telkom</title><desc id="desc">Investigasi pendapatan TLKM dari rencana hingga sitasi. Diagram menunjukkan ingest korpus dan relasi SurrealDB, kueri ARPU kuartalan, unggahan lintas format, serta batas antara browser, VPS dan layanan Google.</desc>
+<defs>
+<marker id="a-navy" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0 0L9 5L0 10L2.5 5Z" fill="#142e3f"/></marker>
+<marker id="a-teal" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0 0L9 5L0 10L2.5 5Z" fill="#006855"/></marker>
+<marker id="a-blue" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0 0L9 5L0 10L2.5 5Z" fill="#28528a"/></marker>
+<marker id="a-orange" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0 0L9 5L0 10L2.5 5Z" fill="#94411e"/></marker>
+<marker id="a-plum" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0 0L9 5L0 10L2.5 5Z" fill="#755179"/></marker>
+<symbol id="i-chat" viewBox="0 0 24 24"><path d="M3 4h18v13H9l-5 4v-4H3z M7 8h10 M7 12h6" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="i-sheet" viewBox="0 0 24 24"><path d="M3 3h18v18H3z M3 9h18 M3 15h18 M10 9v12" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="i-page" viewBox="0 0 24 24"><path d="M5 2h10l5 5v15H5z M14 2v6h6 M8 12h9 M8 16h7" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="i-route" viewBox="0 0 24 24"><path d="M3 12h5m0 0 6-7h6M8 12l6 7h6m-3-17 3 3-3 3m0 8 3 3-3 3" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="i-cloud" viewBox="0 0 24 24"><path d="M6 18a4 4 0 0 1-1-8 6 6 0 0 1 12-1 4.5 4.5 0 0 1 1 9z" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="i-sum" viewBox="0 0 24 24"><path d="M18 3H5l8 9-8 9h13" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24"><path d="M16 16l5 5 M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0z" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="i-stack" viewBox="0 0 24 24"><path d="M2 8l10-5 10 5-10 5z M2 12l10 5 10-5 M2 16l10 5 10-5" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="i-server" viewBox="0 0 24 24"><path d="M2 3h20v7H2z M2 14h20v7H2z M5 6h2 M5 17h2" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="i-file" viewBox="0 0 24 24"><path d="M4 3h10l5 5v13H4z M14 3v6h5" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="i-window" viewBox="0 0 24 24"><path d="M2 3h20v18H2z M2 8h20 M5 5.5h1" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="M3 12l6 6L21 5" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+</defs>
+<rect x="0" y="0" width="1920" height="1080" rx="0" fill="#f9f8f3" stroke="none" stroke-width="1.3"/>
+<rect x="0" y="0" width="1920" height="86" rx="0" fill="#142e3f" stroke="none" stroke-width="1.3"/>
+<rect x="31" y="16" width="4" height="54" rx="0" fill="#75d3aa" stroke="none" stroke-width="1.3"/>
+<text x="49" y="32" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="700" fill="#a9dfcc" text-anchor="start" letter-spacing="1.05">SPEKTRUM   /   ARSITEKTUR SISTEM</text>
+<text x="48" y="66" font-family="Segoe UI, Arial, sans-serif" font-size="35" font-weight="650" fill="#ffffff" text-anchor="start" letter-spacing="0">Dari pertanyaan analis ke bukti Telkom</text>
+<text x="1002" y="32" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="700" fill="#c0d6dc" text-anchor="start" letter-spacing="1.05">LEGENDA</text>
+<path d="M1101 28h34" stroke="#ffffff" stroke-width="2" fill="none" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M1128 24l7 4-7 4" stroke="#ffffff" stroke-width="1.6" fill="none" stroke-linejoin="round" stroke-linecap="round" />
+<text x="1143" y="33" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#ffffff" text-anchor="start" letter-spacing="0">alur data</text>
+<path d="M1244 28h32" stroke="#d8c7db" stroke-width="2" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="5 4"/>
+<text x="1287" y="33" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#ffffff" text-anchor="start" letter-spacing="0">jalur kondisional</text>
+<path d="M1454 28l10-7 10 7-10 7z" stroke="#ffffff" stroke-width="1.6" fill="none" stroke-linejoin="round" stroke-linecap="round" />
+<text x="1485" y="33" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#ffffff" text-anchor="start" letter-spacing="0">keputusan</text>
+<use xlink:href="#i-stack" x="1619" y="17" width="22" height="22" color="#ffffff"/>
+<text x="1650" y="33" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#ffffff" text-anchor="start" letter-spacing="0">penyimpanan</text>
+<path d="M1002 59h22" stroke="#9ddcc2" stroke-width="3" fill="none" stroke-linejoin="round" stroke-linecap="round" />
+<text x="1032" y="64" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#9ddcc2" text-anchor="start" letter-spacing="0">Angka / tabel</text>
+<path d="M1244 59h22" stroke="#b1cff2" stroke-width="3" fill="none" stroke-linejoin="round" stroke-linecap="round" />
+<text x="1274" y="64" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#b1cff2" text-anchor="start" letter-spacing="0">Teks / halaman</text>
+<path d="M1454 59h22" stroke="#dec9e0" stroke-width="3" fill="none" stroke-linejoin="round" stroke-linecap="round" />
+<text x="1484" y="64" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#dec9e0" text-anchor="start" letter-spacing="0">Konteks percakapan</text>
+<path d="M1712 59h22" stroke="#f1c09e" stroke-width="3" fill="none" stroke-linejoin="round" stroke-linecap="round" />
+<text x="1742" y="64" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#f1c09e" text-anchor="start" letter-spacing="0">Lampiran</text>
+<g id="runtime"><title>Investigasi TLKM dan pertanyaan lanjutan</title>
+<text x="32" y="122" font-family="Segoe UI, Arial, sans-serif" font-size="25" font-weight="690" fill="#142e3f" text-anchor="start" letter-spacing="0">Investigasi pendapatan TLKM</text>
+<text x="32" y="144" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#415965" text-anchor="start" letter-spacing="0">Contoh permintaan live dari chat laporan emiten</text>
+<text x="1617" y="122" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="700" fill="#415965" text-anchor="start" letter-spacing="1.05">FASTAPI   /   POST /api/ask</text>
+<text x="744" y="122" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#415965" text-anchor="start" letter-spacing="0">Operasi: lookup · antarperiode · antaremiten · peringkat · dokumen · investigasi · klarifikasi</text>
+<path d="M246 239H277" stroke="#142e3f" stroke-width="2.2" fill="none" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#a-navy)" />
+<path d="M550 239H588" stroke="#142e3f" stroke-width="2.2" fill="none" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#a-navy)" />
+<path d="M590 239l51 -33 51 33 -51 33Z" stroke="#142e3f" stroke-width="1.6" fill="#ffffff" stroke-linejoin="round" stroke-linecap="round" />
+<text x="641" y="244" font-family="Consolas, monospace" font-size="15" font-weight="650" fill="#142e3f" text-anchor="middle" letter-spacing="0">intent</text>
+<path d="M692 239h18" stroke="#142e3f" stroke-width="2.2" fill="none" stroke-linejoin="round" stroke-linecap="round" />
+<circle cx="710" cy="239" r="3.5" fill="#142e3f" stroke="none" stroke-width="2"/>
+<path d="M710 239V185H741" stroke="#006855" stroke-width="2.2" fill="none" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#a-teal)" />
+<path d="M710 239V292H741" stroke="#28528a" stroke-width="2.2" fill="none" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#a-blue)" />
+<path d="M1010 185H1044" stroke="#006855" stroke-width="2.2" fill="none" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#a-teal)" />
+<path d="M1010 292H1044" stroke="#28528a" stroke-width="2.2" fill="none" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#a-blue)" />
+<text x="1370" y="232" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#415965" text-anchor="start" letter-spacing="0">gabung</text>
+<path d="M1318 185h43v54" stroke="#006855" stroke-width="2.2" fill="none" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M1318 292h43v-53" stroke="#28528a" stroke-width="2.2" fill="none" stroke-linejoin="round" stroke-linecap="round" />
+<circle cx="1361" cy="239" r="4" fill="#142e3f" stroke="none" stroke-width="2"/>
+<path d="M1361 239H1431" stroke="#142e3f" stroke-width="2.2" fill="none" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#a-navy)" />
+<rect x="32" y="192" width="214" height="94" rx="8" fill="#ffffff" stroke="#142e3f" stroke-width="1.3"/>
+<use xlink:href="#i-chat" x="44" y="202" width="21" height="21" color="#142e3f"/>
+<text x="74" y="218" font-family="Segoe UI, Arial, sans-serif" font-size="18" font-weight="670" fill="#142e3f" text-anchor="start" letter-spacing="0">Analis</text>
+<text x="46" y="241" font-family="Segoe UI, Arial, sans-serif" font-size="17" font-weight="400" fill="#415965" text-anchor="start" letter-spacing="0">“Mengapa pendapatan</text>
+<text x="46" y="260" font-family="Segoe UI, Arial, sans-serif" font-size="17" font-weight="400" fill="#415965" text-anchor="start" letter-spacing="0">TLKM berubah?”</text>
+<rect x="278" y="186" width="272" height="106" rx="8" fill="#ffffff" stroke="#142e3f" stroke-width="1.3"/>
+<use xlink:href="#i-route" x="290" y="196" width="21" height="21" color="#142e3f"/>
+<text x="320" y="212" font-family="Segoe UI, Arial, sans-serif" font-size="18" font-weight="670" fill="#142e3f" text-anchor="start" letter-spacing="0">Rencana tervalidasi</text>
+<text x="292" y="235" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#415965" text-anchor="start" letter-spacing="0">Decision 1 memilih operasi.</text>
+<text x="292" y="254" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#415965" text-anchor="start" letter-spacing="0">Hydrogen mengisi parameter.</text>
+<text x="292" y="273" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#415965" text-anchor="start" letter-spacing="0">Pydantic memeriksa rencana.</text>
+<text x="280" y="315" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="400" fill="#415965" text-anchor="start" letter-spacing="0">Tanpa model: aturan di browser.</text>
+<path d="M641 205V168H577" stroke="#755179" stroke-width="2.2" fill="none" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#a-plum)" stroke-dasharray="5 5"/>
+<text x="405" y="173" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="650" fill="#755179" text-anchor="start" letter-spacing="0">Intent kabur → klarifikasi</text>
+<rect x="742" y="147" width="268" height="81" rx="8" fill="#e5f3ed" stroke="#006855" stroke-width="1.3"/>
+<use xlink:href="#i-sum" x="754" y="157" width="21" height="21" color="#006855"/>
+<text x="784" y="173" font-family="Segoe UI, Arial, sans-serif" font-size="18" font-weight="670" fill="#006855" text-anchor="start" letter-spacing="0">Hitung perubahan FY</text>
+<text x="756" y="196" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#415965" text-anchor="start" letter-spacing="0">SurrealQL memilih 2 fakta.</text>
+<text x="756" y="215" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#415965" text-anchor="start" letter-spacing="0">Python menghitung Δ dan %.</text>
+<rect x="742" y="253" width="268" height="81" rx="8" fill="#e9eff8" stroke="#28528a" stroke-width="1.3"/>
+<use xlink:href="#i-search" x="754" y="263" width="21" height="21" color="#28528a"/>
+<text x="784" y="279" font-family="Segoe UI, Arial, sans-serif" font-size="18" font-weight="670" fill="#28528a" text-anchor="start" letter-spacing="0">Cari konteks manajemen</text>
+<text x="756" y="302" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#415965" text-anchor="start" letter-spacing="0">Graf membatasi emiten dan tahun.</text>
+<text x="756" y="321" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#415965" text-anchor="start" letter-spacing="0">BM25 + HNSW → fusi peringkat.</text>
+<rect x="1045" y="147" width="273" height="81" rx="6" fill="#ffffff" stroke="#006855" stroke-width="1.3"/>
+<text x="1058" y="167" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="650" fill="#006855" text-anchor="start" letter-spacing="0">Sheet 3312000 · Rp miliar</text>
+<path d="M1045 174h273 M1045 202h273 M1176 174v54" stroke="#cbd4d0" stroke-width="1" fill="none" stroke-linejoin="round" stroke-linecap="round" />
+<text x="1058" y="194" font-family="Consolas, monospace" font-size="15" font-weight="400" fill="#142e3f" text-anchor="start" letter-spacing="0">FY2024   C6</text>
+<text x="1190" y="194" font-family="Consolas, monospace" font-size="16" font-weight="400" fill="#142e3f" text-anchor="start" letter-spacing="0">149.967</text>
+<text x="1058" y="221" font-family="Consolas, monospace" font-size="15" font-weight="400" fill="#142e3f" text-anchor="start" letter-spacing="0">FY2025   B6</text>
+<text x="1190" y="221" font-family="Consolas, monospace" font-size="16" font-weight="400" fill="#142e3f" text-anchor="start" letter-spacing="0">146.742</text>
+<rect x="1045" y="253" width="273" height="81" rx="8" fill="#ffffff" stroke="#28528a" stroke-width="1.3"/>
+<use xlink:href="#i-page" x="1057" y="263" width="21" height="21" color="#28528a"/>
+<text x="1087" y="279" font-family="Segoe UI, Arial, sans-serif" font-size="18" font-weight="670" fill="#28528a" text-anchor="start" letter-spacing="0">Paparan publik TLKM</text>
+<text x="1059" y="302" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#415965" text-anchor="start" letter-spacing="0">Contoh: hlm. 9, tahap pertama</text>
+<text x="1059" y="321" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#415965" text-anchor="start" letter-spacing="0">pemisahan jaringan ke InfraNexia.</text>
+<rect x="1432" y="145" width="456" height="189" rx="12" fill="#142e3f" stroke="none" stroke-width="1.3"/>
+<text x="1453" y="170" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="700" fill="#a4e2c8" text-anchor="start" letter-spacing="1.05">JAWABAN INVESTIGASI</text>
+<text x="1451" y="213" font-family="Segoe UI, Arial, sans-serif" font-size="39" font-weight="690" fill="#ffffff" text-anchor="start" letter-spacing="0">−2,15%</text>
+<text x="1614" y="206" font-family="Segoe UI, Arial, sans-serif" font-size="23" font-weight="650" fill="#ffffff" text-anchor="start" letter-spacing="0">Rp3.225 miliar</text>
+<text x="1615" y="226" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="400" fill="#d0dde1" text-anchor="start" letter-spacing="0">penurunan dari FY2024</text>
+<path d="M1452 237h415" stroke="#56707c" stroke-width="1" fill="none" stroke-linejoin="round" stroke-linecap="round" />
+<text x="1453" y="259" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="400" fill="#b4e1cc" text-anchor="start" letter-spacing="0">Excel  /  nilai dan sitasi sel B6, C6</text>
+<text x="1453" y="282" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="400" fill="#c9ddf7" text-anchor="start" letter-spacing="0">PDF    /  kutipan, nomor halaman, metode ekstraksi</text>
+<text x="1453" y="312" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#ffffff" text-anchor="start" letter-spacing="0">Sintesis opsional: cek ID bukti sebelum tampil.</text>
+<path d="M1660 335V353H139V288" stroke="#755179" stroke-width="2.2" fill="none" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#a-plum)" stroke-dasharray="5 5"/>
+<rect x="331" y="339" width="841" height="26" rx="0" fill="#f9f8f3" stroke="none" stroke-width="1.3"/>
+<text x="344" y="358" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="600" fill="#755179" text-anchor="start" letter-spacing="0">Referensi lanjutan   “Buka sumber [1]” membuka halaman tersimpan. “Kembali ke Excel tadi” mengulang kueri.</text>
+</g>
+<path d="M32 377H1888" stroke="#cbd4d0" stroke-width="1.4" fill="none" stroke-linejoin="round" stroke-linecap="round" />
+<g id="korpus"><title>Sumber dan indeks korpus</title>
+<text x="32" y="412" font-family="Segoe UI, Arial, sans-serif" font-size="25" font-weight="690" fill="#142e3f" text-anchor="start" letter-spacing="0">Impor korpus emiten</text>
+<text x="32" y="434" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#415965" text-anchor="start" letter-spacing="0">TLKM dan empat emiten pembanding. Snapshot lengkap memuat dua jenis sumber.</text>
+<path d="M222 486H253" stroke="#006855" stroke-width="2.2" fill="none" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#a-teal)" />
+<path d="M222 591H253" stroke="#28528a" stroke-width="2.2" fill="none" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#a-blue)" />
+<rect x="32" y="449" width="190" height="82" rx="8" fill="#ffffff" stroke="#006855" stroke-width="1.3"/>
+<use xlink:href="#i-sheet" x="44" y="459" width="21" height="21" color="#006855"/>
+<text x="74" y="475" font-family="Segoe UI, Arial, sans-serif" font-size="18" font-weight="670" fill="#006855" text-anchor="start" letter-spacing="0">Workbook BEI</text>
+<text x="46" y="498" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#415965" text-anchor="start" letter-spacing="0">5 workbook audit</text>
+<text x="46" y="517" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#415965" text-anchor="start" letter-spacing="0">FY2024 dan FY2025</text>
+<rect x="254" y="449" width="389" height="82" rx="8" fill="#e5f3ed" stroke="#006855" stroke-width="1.3"/>
+<text x="268" y="475" font-family="Segoe UI, Arial, sans-serif" font-size="18" font-weight="670" fill="#006855" text-anchor="start" letter-spacing="0">Normalisasi fakta keuangan</text>
+<text x="268" y="498" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#415965" text-anchor="start" letter-spacing="0">SHA-256 → metadata periode, mata uang dan satuan.</text>
+<text x="268" y="517" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#415965" text-anchor="start" letter-spacing="0">Cocokkan label pos, simpan nilai mentah + alamat sel.</text>
+<rect x="32" y="554" width="190" height="82" rx="8" fill="#ffffff" stroke="#28528a" stroke-width="1.3"/>
+<use xlink:href="#i-page" x="44" y="564" width="21" height="21" color="#28528a"/>
+<text x="74" y="580" font-family="Segoe UI, Arial, sans-serif" font-size="18" font-weight="670" fill="#28528a" text-anchor="start" letter-spacing="0">Paparan publik</text>
+<text x="46" y="603" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#415965" text-anchor="start" letter-spacing="0">5 PDF sumber</text>
+<text x="46" y="622" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#415965" text-anchor="start" letter-spacing="0">54 halaman fisik</text>
+<rect x="254" y="554" width="389" height="82" rx="8" fill="#e9eff8" stroke="#28528a" stroke-width="1.3"/>
+<text x="268" y="580" font-family="Segoe UI, Arial, sans-serif" font-size="18" font-weight="670" fill="#28528a" text-anchor="start" letter-spacing="0">Indeks halaman</text>
+<text x="268" y="603" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#415965" text-anchor="start" letter-spacing="0">Ekstraksi teks; OCR untuk halaman minim teks.</text>
+<text x="268" y="622" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#415965" text-anchor="start" letter-spacing="0">BM25 dan vektor hash leksikal 192D, jarak kosinus.</text>
+<text x="33" y="663" font-family="Segoe UI, Arial, sans-serif" font-size="18" font-weight="680" fill="#006855" text-anchor="start" letter-spacing="0">70 fakta</text>
+<text x="114" y="663" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#415965" text-anchor="start" letter-spacing="0">7 metrik × 2 tahun × 5 emiten</text>
+<text x="348" y="663" font-family="Segoe UI, Arial, sans-serif" font-size="18" font-weight="680" fill="#28528a" text-anchor="start" letter-spacing="0">68 potongan</text>
+<text x="465" y="663" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#415965" text-anchor="start" letter-spacing="0">dengan lokasi halaman</text>
+</g>
+<g id="graf"><title>Graf bukti di SurrealDB</title>
+<rect x="675" y="392" width="697" height="279" rx="11" fill="#eff3ef" stroke="#a5b6ad" stroke-width="1.3"/>
+<use xlink:href="#i-stack" x="694" y="403" width="25" height="25" color="#142e3f"/>
+<text x="731" y="423" font-family="Segoe UI, Arial, sans-serif" font-size="23" font-weight="680" fill="#142e3f" text-anchor="start" letter-spacing="0">Graf bukti di SurrealDB</text>
+<text x="1161" y="420" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="700" fill="#415965" text-anchor="start" letter-spacing="1.05">STORE KORPUS · SCHEMAFULL</text>
+<text x="694" y="448" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#415965" text-anchor="start" letter-spacing="0">Relasi mengikat setiap nilai dan potongan ke dokumen asal.</text>
+<path d="M644 485H695" stroke="#006855" stroke-width="2.2" fill="none" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#a-teal)" />
+<path d="M644 592H695" stroke="#28528a" stroke-width="2.2" fill="none" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#a-blue)" />
+<rect x="698" y="473" width="75" height="26" rx="5" fill="#e5f3ed" stroke="none" stroke-width="1.3"/>
+<text x="735.5" y="491" font-family="Consolas, monospace" font-size="14" font-weight="650" fill="#006855" text-anchor="middle" letter-spacing="0">fact</text>
+<rect x="993" y="473" width="136" height="26" rx="5" fill="#e5f3ed" stroke="none" stroke-width="1.3"/>
+<text x="1061" y="491" font-family="Consolas, monospace" font-size="14" font-weight="650" fill="#006855" text-anchor="middle" letter-spacing="0">fact FY lalu</text>
+<path d="M774 486H989" stroke="#006855" stroke-width="2.2" fill="none" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#a-teal)" />
+<text x="820" y="476" font-family="Consolas, monospace" font-size="14" font-weight="400" fill="#006855" text-anchor="start" letter-spacing="0">previous_period</text>
+<rect x="975" y="538" width="121" height="26" rx="5" fill="#ffffff" stroke="none" stroke-width="1.3"/>
+<text x="1035.5" y="556" font-family="Consolas, monospace" font-size="14" font-weight="650" fill="#142e3f" text-anchor="middle" letter-spacing="0">document</text>
+<rect x="1236" y="538" width="100" height="26" rx="5" fill="#ffffff" stroke="none" stroke-width="1.3"/>
+<text x="1286" y="556" font-family="Consolas, monospace" font-size="14" font-weight="650" fill="#142e3f" text-anchor="middle" letter-spacing="0">issuer</text>
+<path d="M773 493L969 545" stroke="#006855" stroke-width="2.2" fill="none" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#a-teal)" />
+<text x="795" y="539" font-family="Consolas, monospace" font-size="14" font-weight="400" fill="#006855" text-anchor="start" letter-spacing="0">sourced_from</text>
+<path d="M1235 550H1100" stroke="#142e3f" stroke-width="2.2" fill="none" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#a-navy)" />
+<text x="1130" y="539" font-family="Consolas, monospace" font-size="14" font-weight="400" fill="#142e3f" text-anchor="start" letter-spacing="0">published</text>
+<rect x="698" y="578" width="76" height="26" rx="5" fill="#e9eff8" stroke="none" stroke-width="1.3"/>
+<text x="736" y="596" font-family="Consolas, monospace" font-size="14" font-weight="650" fill="#28528a" text-anchor="middle" letter-spacing="0">chunk</text>
+<path d="M975 559L779 590" stroke="#28528a" stroke-width="2.2" fill="none" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#a-blue)" />
+<text x="829" y="602" font-family="Consolas, monospace" font-size="14" font-weight="400" fill="#28528a" text-anchor="start" letter-spacing="0">contains_chunk</text>
+<path d="M693 619h658" stroke="#cbd4d0" stroke-width="1" fill="none" stroke-linejoin="round" stroke-linecap="round" />
+<text x="694" y="641" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#415965" text-anchor="start" letter-spacing="0">Peringkat perubahan menelusuri periode sebelumnya dan workbook sumber.</text>
+<text x="694" y="660" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#28528a" text-anchor="start" letter-spacing="0">Pencarian PDF: hingga 12 kandidat per indeks → fusi RRF → maksimal 4 halaman.</text>
+</g>
+<g id="timeseries"><title>Kueri tanggal dan ARPU Telkomsel</title>
+<rect x="1394" y="392" width="494" height="279" rx="11" fill="#ffffff" stroke="#cbd4d0" stroke-width="1.3"/>
+<text x="1414" y="421" font-family="Segoe UI, Arial, sans-serif" font-size="22" font-weight="680" fill="#142e3f" text-anchor="start" letter-spacing="0">Seri waktu ARPU Telkomsel</text>
+<text x="1415" y="444" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#415965" text-anchor="start" letter-spacing="0">Ribu rupiah per pelanggan per bulan, dilaporkan per kuartal.</text>
+<path d="M1436 548h411" stroke="#cbd4d0" stroke-width="1" fill="none" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M1436 539L1539 515L1641 497L1744 496L1847 486" stroke="#006855" stroke-width="2.8" fill="none" stroke-linejoin="round" stroke-linecap="round" />
+<circle cx="1436" cy="539" r="4.7" fill="#ffffff" stroke="#006855" stroke-width="2"/>
+<text x="1436" y="528" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="650" fill="#006855" text-anchor="middle" letter-spacing="0">41,3</text>
+<text x="1436" y="568" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#415965" text-anchor="middle" letter-spacing="0">Q2 25</text>
+<circle cx="1539" cy="515" r="4.7" fill="#ffffff" stroke="#006855" stroke-width="2"/>
+<text x="1539" y="504" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="650" fill="#006855" text-anchor="middle" letter-spacing="0">43,4</text>
+<text x="1539" y="568" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#415965" text-anchor="middle" letter-spacing="0">Q3 25</text>
+<circle cx="1641" cy="497" r="4.7" fill="#ffffff" stroke="#006855" stroke-width="2"/>
+<text x="1641" y="486" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="650" fill="#006855" text-anchor="middle" letter-spacing="0">45,0</text>
+<text x="1641" y="568" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#415965" text-anchor="middle" letter-spacing="0">Q4 25</text>
+<circle cx="1744" cy="496" r="4.7" fill="#ffffff" stroke="#006855" stroke-width="2"/>
+<text x="1744" y="485" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="650" fill="#006855" text-anchor="middle" letter-spacing="0">45,1</text>
+<text x="1744" y="568" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#415965" text-anchor="middle" letter-spacing="0">Q1 26</text>
+<circle cx="1847" cy="486" r="4.7" fill="#ffffff" stroke="#006855" stroke-width="2"/>
+<text x="1847" y="475" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="650" fill="#006855" text-anchor="middle" letter-spacing="0">46,0</text>
+<text x="1847" y="568" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#415965" text-anchor="middle" letter-spacing="0">Q2 26</text>
+<path d="M1414 584h454" stroke="#cbd4d0" stroke-width="1" fill="none" stroke-linejoin="round" stroke-linecap="round" />
+<text x="1415" y="607" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#415965" text-anchor="start" letter-spacing="0">Paparan hlm. 10 → lima observasi bertanggal akhir kuartal.</text>
+<text x="1415" y="630" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#415965" text-anchor="start" letter-spacing="0">Indeks unik (seri, tanggal) → filter awal/akhir inklusif.</text>
+<text x="1415" y="652" font-family="Consolas, monospace" font-size="14" font-weight="650" fill="#006855" text-anchor="start" letter-spacing="0">POST /api/timeseries</text>
+<text x="1600" y="652" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="400" fill="#415965" text-anchor="start" letter-spacing="0">Grafik dan chat memakai seri yang sama.</text>
+</g>
+<path d="M32 689H1888" stroke="#cbd4d0" stroke-width="1.4" fill="none" stroke-linejoin="round" stroke-linecap="round" />
+<g id="unggahan"><title>Pemrosesan lampiran, pengambilan bukti dan sintesis gabungan</title>
+<text x="32" y="725" font-family="Segoe UI, Arial, sans-serif" font-size="25" font-weight="690" fill="#142e3f" text-anchor="start" letter-spacing="0">Unggahan dan arsip dalam satu percakapan</text>
+<text x="32" y="747" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#415965" text-anchor="start" letter-spacing="0">Pilih berkas dari arsip Telkom atau unggah sendiri. Token chat dan daftar dokumen membatasi pencarian.</text>
+<text x="1490" y="723" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="700" fill="#415965" text-anchor="start" letter-spacing="1.05">POST /api/uploads   →   POST /api/uploads/ask</text>
+<rect x="32" y="800" width="210" height="116" rx="8" fill="#fbefe1" stroke="#94411e" stroke-width="1.3"/>
+<use xlink:href="#i-file" x="44" y="810" width="21" height="21" color="#94411e"/>
+<text x="74" y="826" font-family="Segoe UI, Arial, sans-serif" font-size="18" font-weight="670" fill="#94411e" text-anchor="start" letter-spacing="0">Berkas pilihan</text>
+<text x="46" y="849" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#415965" text-anchor="start" letter-spacing="0">Maks. 8 file per chat.</text>
+<text x="46" y="868" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#415965" text-anchor="start" letter-spacing="0">8 MiB per file.</text>
+<text x="46" y="887" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#415965" text-anchor="start" letter-spacing="0">Arsip memuat 21 entri.</text>
+<text x="33" y="937" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="400" fill="#94411e" text-anchor="start" letter-spacing="0">6 sumber &amp; petikan · 3 ekstrak</text>
+<text x="33" y="956" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="400" fill="#94411e" text-anchor="start" letter-spacing="0">12 materi latihan lintas format</text>
+<path d="M243 858h18" stroke="#142e3f" stroke-width="2.2" fill="none" stroke-linejoin="round" stroke-linecap="round" />
+<circle cx="261" cy="858" r="3.5" fill="#142e3f" stroke="none" stroke-width="2"/>
+<path d="M261 858V794H285" stroke="#006855" stroke-width="2.2" fill="none" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#a-teal)" />
+<path d="M261 858H285" stroke="#006855" stroke-width="2.2" fill="none" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#a-teal)" />
+<path d="M261 858V922H285" stroke="#28528a" stroke-width="2.2" fill="none" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#a-blue)" />
+<rect x="286" y="767" width="536" height="58" rx="7" fill="#e5f3ed" stroke="#006855" stroke-width="1.3"/>
+<text x="299" y="788" font-family="Segoe UI, Arial, sans-serif" font-size="17" font-weight="670" fill="#006855" text-anchor="start" letter-spacing="0">XLSX BEI terverifikasi · 7 pos / 14 fakta</text>
+<text x="299" y="811" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#415965" text-anchor="start" letter-spacing="0">Hash cocok → parser profil BEI → periode, nilai mentah, satuan, sheet!sel.</text>
+<rect x="286" y="831" width="536" height="58" rx="7" fill="#e5f3ed" stroke="#006855" stroke-width="1.3"/>
+<text x="299" y="852" font-family="Segoe UI, Arial, sans-serif" font-size="17" font-weight="670" fill="#006855" text-anchor="start" letter-spacing="0">XLSX umum · CSV/TSV · tabel native</text>
+<text x="299" y="875" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#415965" text-anchor="start" letter-spacing="0">Header pertama → grid baris asli + Markdown berheader untuk pencarian.</text>
+<rect x="286" y="895" width="536" height="58" rx="7" fill="#e9eff8" stroke="#28528a" stroke-width="1.3"/>
+<text x="299" y="916" font-family="Segoe UI, Arial, sans-serif" font-size="17" font-weight="670" fill="#28528a" text-anchor="start" letter-spacing="0">PDF · DOCX/PPTX · TXT/MD · PNG/JPEG</text>
+<text x="299" y="939" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#415965" text-anchor="start" letter-spacing="0">Teks per halaman, bagian, atau slide. DOC/PPT lama lewat LibreOffice.</text>
+<path d="M823 795h24v129h-24" stroke="#142e3f" stroke-width="2.1" fill="none" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M823 859h24" stroke="#142e3f" stroke-width="2.1" fill="none" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M847 859H876" stroke="#142e3f" stroke-width="2.2" fill="none" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#a-navy)" />
+<path d="M878 791 C878 776 1112 776 1112 791 V928 C1112 945 878 945 878 928Z" stroke="#142e3f" stroke-width="1.5" fill="#ffffff" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M878 791 C878 806 1112 806 1112 791" stroke="#142e3f" stroke-width="1.3" fill="none" stroke-linejoin="round" stroke-linecap="round" />
+<text x="995" y="824" font-family="Segoe UI, Arial, sans-serif" font-size="19" font-weight="680" fill="#142e3f" text-anchor="middle" letter-spacing="0">SurrealKV lampiran</text>
+<text x="995" y="848" font-family="Consolas, monospace" font-size="15" font-weight="400" fill="#142e3f" text-anchor="middle" letter-spacing="0">attachment · passage</text>
+<text x="995" y="873" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#415965" text-anchor="middle" letter-spacing="0">Teks, grid, lokasi, vektor</text>
+<text x="995" y="896" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#415965" text-anchor="middle" letter-spacing="0">Scope = hash token chat</text>
+<text x="995" y="919" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="400" fill="#415965" text-anchor="middle" letter-spacing="0">SHA-256 mengenali berkas</text>
+<path d="M1113 858H1132" stroke="#142e3f" stroke-width="2.2" fill="none" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#a-navy)" />
+<path d="M1133 858l51 -34 51 34 -51 34Z" stroke="#142e3f" stroke-width="1.6" fill="#ffffff" stroke-linejoin="round" stroke-linecap="round" />
+<text x="1184" y="863" font-family="Consolas, monospace" font-size="15" font-weight="650" fill="#142e3f" text-anchor="middle" letter-spacing="0">jenis?</text>
+<path d="M1235 858h16" stroke="#142e3f" stroke-width="2.2" fill="none" stroke-linejoin="round" stroke-linecap="round" />
+<circle cx="1251" cy="858" r="3.5" fill="#142e3f" stroke="none" stroke-width="2"/>
+<path d="M1251 858V801H1271" stroke="#006855" stroke-width="2.2" fill="none" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#a-teal)" />
+<path d="M1251 858V917H1271" stroke="#28528a" stroke-width="2.2" fill="none" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#a-blue)" />
+<rect x="1272" y="763" width="288" height="84" rx="8" fill="#e5f3ed" stroke="#006855" stroke-width="1.3"/>
+<use xlink:href="#i-sum" x="1284" y="773" width="21" height="21" color="#006855"/>
+<text x="1314" y="789" font-family="Segoe UI, Arial, sans-serif" font-size="18" font-weight="670" fill="#006855" text-anchor="start" letter-spacing="0">Agregasi kolom</text>
+<text x="1286" y="812" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#415965" text-anchor="start" letter-spacing="0">Cocokkan header → semua baris.</text>
+<text x="1286" y="831" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#415965" text-anchor="start" letter-spacing="0">Decimal: total, rata-rata, min, maks.</text>
+<rect x="1272" y="875" width="288" height="84" rx="8" fill="#e9eff8" stroke="#28528a" stroke-width="1.3"/>
+<use xlink:href="#i-search" x="1284" y="885" width="21" height="21" color="#28528a"/>
+<text x="1314" y="901" font-family="Segoe UI, Arial, sans-serif" font-size="18" font-weight="670" fill="#28528a" text-anchor="start" letter-spacing="0">Pencarian potongan</text>
+<text x="1286" y="924" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#415965" text-anchor="start" letter-spacing="0">Fusi istilah + HNSW opsional (k=16).</text>
+<text x="1286" y="943" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#415965" text-anchor="start" letter-spacing="0">Gemini Embedding 2 · 768 dimensi.</text>
+<path d="M1561 801H1591" stroke="#006855" stroke-width="2.2" fill="none" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#a-teal)" />
+<path d="M1561 917H1591" stroke="#28528a" stroke-width="2.2" fill="none" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#a-blue)" />
+<rect x="1592" y="763" width="296" height="84" rx="8" fill="#ffffff" stroke="#006855" stroke-width="1.3"/>
+<use xlink:href="#i-sheet" x="1604" y="773" width="21" height="21" color="#006855"/>
+<text x="1634" y="789" font-family="Segoe UI, Arial, sans-serif" font-size="18" font-weight="670" fill="#006855" text-anchor="start" letter-spacing="0">Jawaban angka</text>
+<text x="1606" y="812" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#415965" text-anchor="start" letter-spacing="0">Nilai, nama kolom, jumlah baris</text>
+<text x="1606" y="831" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#415965" text-anchor="start" letter-spacing="0">numerik dan rentang sumber.</text>
+<rect x="1592" y="875" width="296" height="84" rx="8" fill="#ffffff" stroke="#28528a" stroke-width="1.3"/>
+<use xlink:href="#i-page" x="1604" y="885" width="21" height="21" color="#28528a"/>
+<text x="1634" y="901" font-family="Segoe UI, Arial, sans-serif" font-size="18" font-weight="670" fill="#28528a" text-anchor="start" letter-spacing="0">Jawaban dokumen</text>
+<text x="1606" y="924" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#415965" text-anchor="start" letter-spacing="0">Kutipan + lokasi; cek ID saat sintesis.</text>
+<text x="1606" y="943" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#415965" text-anchor="start" letter-spacing="0">Mode gabungan menambah fakta BEI.</text>
+<text x="285" y="977" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="400" fill="#415965" text-anchor="start" letter-spacing="0">OCR Google atas persetujuan: hingga 6 transkripsi per file. Prosa: 1.800 karakter dengan overlap 120.</text>
+<text x="1066" y="977" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="400" fill="#415965" text-anchor="start" letter-spacing="0">Tabel ≤3.000 baris × 100 kolom · PDF/slide ≤80 halaman/slide · ≤120 potongan per file</text>
+</g>
+<rect x="0" y="994" width="1920" height="86" rx="0" fill="#142e3f" stroke="none" stroke-width="1.3"/>
+<use xlink:href="#i-window" x="32" y="1010" width="26" height="26" color="#ffffff"/>
+<text x="71" y="1031" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="660" fill="#ffffff" text-anchor="start" letter-spacing="0">Browser / GitHub Pages</text>
+<text x="71" y="1056" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#c9d8dc" text-anchor="start" letter-spacing="0">Pratinjau JSON lokal · riwayat dan token di sessionStorage</text>
+<path d="M512 1036h93" stroke="#9ddcc2" stroke-width="2" fill="none" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M598 1031l7 5-7 5" stroke="#9ddcc2" stroke-width="2" fill="none" stroke-linejoin="round" stroke-linecap="round" />
+<text x="529" y="1026" font-family="Consolas, monospace" font-size="13" font-weight="400" fill="#b4e3ce" text-anchor="start" letter-spacing="0">HTTPS</text>
+<use xlink:href="#i-server" x="632" y="1010" width="27" height="27" color="#ffffff"/>
+<text x="672" y="1031" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="660" fill="#ffffff" text-anchor="start" letter-spacing="0">VPS / FastAPI + SurrealKV embedded</text>
+<text x="672" y="1056" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#c9d8dc" text-anchor="start" letter-spacing="0">Satu worker · kode akses di VM · store korpus dan lampiran terpisah</text>
+<path d="M1200 1036h109" stroke="#d9c5de" stroke-width="2" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="5 5"/>
+<path d="M1302 1031l7 5-7 5" stroke="#d9c5de" stroke-width="2" fill="none" stroke-linejoin="round" stroke-linecap="round" />
+<text x="1204" y="1026" font-family="Consolas, monospace" font-size="13" font-weight="400" fill="#e3cfe6" text-anchor="start" letter-spacing="0">opsional</text>
+<use xlink:href="#i-cloud" x="1334" y="1010" width="28" height="28" color="#ffffff"/>
+<text x="1374" y="1031" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="660" fill="#ffffff" text-anchor="start" letter-spacing="0">Google Gen AI</text>
+<text x="1374" y="1056" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#c9d8dc" text-anchor="start" letter-spacing="0">Decision 1 · Hydrogen · Embedding 2   /   kunci di server</text>
+</svg>

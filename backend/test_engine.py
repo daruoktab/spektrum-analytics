@@ -1,18 +1,22 @@
 """Offline checks against the portable database, without Gemini calls."""
 
 import json
-import sqlite3
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from .agent import run
-from .build import DOCS, INDEX
+from .build import DOCS, INDEX, fiscal_columns
 from .gemini import DecisionAgent
 from .schema import Ask, Interpretation, Plan
+from .store import EvidenceStore
 
 
 class EngineTest(unittest.TestCase):
-    path = INDEX / "spektrum.sqlite"
+    @classmethod
+    def setUpClass(cls):
+        cls.path = EvidenceStore(None)
+        cls.addClassCleanup(cls.path.close)
+        cls.path.load(INDEX / "evidence.json")
 
     def ask(self, intent, question="pendapatan EBITDA menurut paparan", **kw):
         scope = {"ticker": "EXCL", "metric": "revenue", "year": 2025}
@@ -31,12 +35,12 @@ class EngineTest(unittest.TestCase):
 
     def test_workbooks(self):
         expected = json.loads((DOCS / "financials.json").read_text())
-        with sqlite3.connect(self.path) as conn:
-            conn.row_factory = sqlite3.Row
-            rows = {
-                (r["ticker"], r["year"], r["metric"]): dict(r)
-                for r in conn.execute("SELECT * FROM facts")
-            }
+        rows = {
+            (r["ticker"], r["year"], r["metric"]): r
+            for r in self.path.query(
+                "SELECT ticker,year,metric,value,raw,sheet,cell,label,sourceUnit FROM fact"
+            )
+        }
         self.assertEqual(len(rows), len(expected))
         for f in expected:
             for name, v in rows[f["ticker"], f["year"], f["metric"]].items():
@@ -49,7 +53,7 @@ class EngineTest(unittest.TestCase):
                     intent, **({"peer": "MTEL"} if intent == "peer" else {})
                 )
                 m.explain.assert_not_called()
-                self.assertIn("?", out["trace"][0]["sql"])
+                self.assertIn("$", out["trace"][0]["sql"])
                 self.assertTrue(out["result"]["citations"])
         self.assertEqual(self.ask("compare")[0]["result"]["items"][2][1], "8.054,363")
 
@@ -74,13 +78,85 @@ class EngineTest(unittest.TestCase):
             out, m = self.ask(intent, **kw)
             m.explain.assert_not_called()
         out, m = self.ask("investigate")
-        self.assertEqual(len(out["trace"]), 2)
+        self.assertEqual(len(out["trace"]), 3)
         self.assertIn(10, [c.get("page") for c in out["result"]["citations"]])
         m.explain.assert_called_once()
-        agent = object.__new__(DecisionAgent)
-        agent.router = "example"
-        agent.generate = Mock(return_value=out["plan"])
-        agent.decide(
-            Ask(context=Plan.model_validate(out["plan"]), question="Kalau MTEL?")
+
+    def test_decisions_and_hydrogen(self):
+        plan = Plan(intent="overview", ticker="MTEL", metric="revenue", year=2025)
+        ask = Ask(context=plan, question="Berapa pendapatan MTEL?")
+        with (
+            patch.dict(
+                "os.environ", GEMINI_API_KEY="offline", MODEL_ID="gemini-4-hydrogen"
+            ),
+            patch("backend.gemini.genai.Client") as client,
+        ):
+            agent = DecisionAgent()
+            sdk = client.return_value.__enter__.return_value
+            decision = Mock(choice="overview", confidence=0.96)
+            sdk.decisions.create.return_value.answers = {"route": decision}
+            sdk.models.generate_content.return_value.text = plan.model_dump_json()
+            self.assertEqual(agent.decide(ask), plan)
+            self.assertEqual(
+                sdk.decisions.create.call_args.kwargs["model"], "gemini-decision-1"
+            )
+            self.assertEqual(
+                sdk.models.generate_content.call_args.kwargs["model"],
+                "gemini-4-hydrogen",
+            )
+            decision.choice = "unknown"
+            self.assertEqual(agent.decide(ask).intent, "unknown")
+            sdk.models.generate_content.assert_called_once()
+
+    def test_header_periods(self):
+        self.assertEqual(
+            fiscal_columns(
+                ["PriorYearDuration", "CurrentYearDuration"], [2025, 2024], "3312000"
+            ),
+            [(1, 2024), (2, 2025)],
         )
-        self.assertEqual(len(agent.generate.call_args.args), 4)
+        with self.assertRaises(ValueError):
+            fiscal_columns(["CurrentYearDuration"] * 2, [2025, 2024], "3312000")
+
+    def test_excel_pdf_followup(self):
+        out, model = self.ask("compare")
+
+        def follow(question, previous):
+            return run(
+                Ask(
+                    question=question, context=previous["plan"], trail=previous["trail"]
+                ),
+                model,
+                self.path,
+            )
+
+        model.decide.return_value = Plan(**(out["plan"] | {"intent": "document"}))
+        pdf = follow("Apa kata paparan soal angka tadi?", out)
+        self.assertTrue(pdf["trail"]["pages"])
+        self.assertEqual(pdf["result"]["items"], out["result"]["items"])
+        page = follow("Buka sumber [1]", pdf)
+        self.assertEqual(page["trail"]["pages"][0], pdf["trail"]["pages"][0])
+        excel = follow("Kembali ke Excel tadi", page)
+        self.assertEqual(excel["result"], out["result"])
+        self.assertEqual(model.decide.call_count, 2)
+        self.assertEqual(model.explain.call_count, 1)
+        self.assertEqual(follow("Buka sumber [99]", pdf)["plan"]["intent"], "unknown")
+
+    def test_ranking_followup(self):
+        ranking, model = self.ask("ranking")
+        plan = Plan(**(ranking["plan"] | {"intent": "document"}))
+        model.decide.return_value = plan
+
+        def follow(q):
+            return run(
+                Ask(question=q, context=ranking["plan"], trail=ranking["trail"]),
+                model,
+                self.path,
+            )
+
+        self.assertEqual(
+            follow("Apa isi paparan emiten tadi?")["plan"]["intent"], "unknown"
+        )
+        winner = follow("Cari pendapatan di paparan emiten tertinggi tadi")
+        self.assertEqual(winner["plan"]["ticker"], ranking["result"]["items"][0][0])
+        self.assertEqual(winner["trail"]["excel"], ranking["trail"]["excel"])

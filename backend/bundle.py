@@ -6,7 +6,7 @@ from .build import INDEX, ROOT
 
 
 def bundle():
-    if not (INDEX / "spektrum.sqlite").is_file():
+    if not (INDEX / "evidence.json").is_file():
         raise SystemExit("Build the database first: python -m backend.build")
     paths = [
         ROOT / "backend",
@@ -14,7 +14,7 @@ def bundle():
         ROOT / "scripts/ocr-page.ps1",
         ROOT / "INTERVIEW.md",
         ROOT / ".env.example",
-        INDEX / "spektrum.sqlite",
+        INDEX / "evidence.json",
     ]
     out = ROOT / "dist" / "spektrum-vm.zip"
     out.parent.mkdir(exist_ok=True)

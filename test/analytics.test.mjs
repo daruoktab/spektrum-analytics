@@ -49,6 +49,14 @@ test("TLKM decline and EXCL loss agree with workbook cells", () => {
   assert.equal(f.raw, -4414102);
   assert.equal(f.value, -4414.102);
 });
+test("nominal change ranking uses both fiscal years and ten cells", () => {
+  const plan = localPlan("Urutkan emiten menurut kenaikan nominal pendapatan",ctx,db);
+  assert.equal(plan.ranking_basis,"change");
+  const result = answer(plan,db);
+  assert.deepEqual(result.items[0],["EXCL","8.054,363"]);
+  assert.deepEqual(result.items.at(-1),["TLKM","-3.225"]);
+  assert.equal(result.citations.length,10);
+});
 test("follow-up retains metric and year and switches issuer", () => {
   const p = localPlan("Bagaimana perubahan pendapatan TLKM?", ctx, db);
   const next = localPlan("Kalau MTEL?", p, db);

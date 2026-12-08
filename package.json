@@ -6,7 +6,7 @@
     "node": ">=22"
   },
   "scripts": {
-    "start": "node server.mjs",
+    "start": "node scripts/start-python.mjs",
     "test": "node --test"
   }
 }

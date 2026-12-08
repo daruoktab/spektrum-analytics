@@ -2,75 +2,250 @@
 <html lang="id">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <meta name="theme-color" content="#123d39" />
-    <title>Spektrum · Analitik emiten Indonesia</title>
-    <link rel="stylesheet" href="./style.css" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#f7f8f7" />
+    <meta name="description" content="Telusuri laporan dan arsip Telkom Indonesia, ajukan pertanyaan, dan periksa bukti hingga sel Excel atau halaman PDF." />
+    <title>Spektrum · Riset Telkom Indonesia</title>
+    <link rel="stylesheet" href="./chat.css" />
   </head>
   <body>
-    <header>
-      <div class="brand">
-        <span class="mark" aria-hidden="true">≋</span> Spektrum
-      </div>
-      <a href="./studi-kasus.html">Studi kasus &amp; arsitektur</a>
-      <a
-        href="https://www.idx.co.id/id/perusahaan-tercatat/laporan-keuangan-dan-tahunan"
-        target="_blank"
-        rel="noreferrer"
-        >Laporan BEI ↗</a
-      >
+    <header class="site-header" id="beranda">
+      <a class="brand" href="#beranda"><span class="logo" aria-hidden="true">≋</span>Spektrum</a>
+      <nav class="site-nav" aria-label="Navigasi utama">
+        <a href="#percakapan">Chat</a>
+        <a href="#arsip-telkom">Arsip Telkom</a>
+        <a href="#analitik">Analitik</a>
+        <a href="#studi-kasus">Studi kasus</a>
+        <a href="#arsitektur">Arsitektur</a>
+      </nav>
     </header>
-    <main>
-      <section class="intro">
-        <div class="eyebrow">RISET EMITEN / TELEKOMUNIKASI INDONESIA</div>
-        <h1>Membaca kinerja emiten.</h1>
-        <p>
-          Bandingkan angka laporan keuangan dan telusuri penjelasan manajemen
-          hingga ke sel Excel atau halaman paparan publik.
-        </p>
+    <main class="site-main">
+      <section class="hero" aria-labelledby="hero-title">
+        <div>
+          <p class="eyebrow">Riset emiten telekomunikasi Indonesia</p>
+          <h1 id="hero-title">Telusuri laporan<br />Telkom Indonesia.</h1>
+          <p>Periksa angka dan penjelasan manajemen PT Telkom Indonesia (Persero) Tbk dari workbook, laporan, dan paparan publik.</p>
+          <div class="hero-actions">
+            <a class="action" href="#percakapan">Mulai percakapan <span aria-hidden="true">↘</span></a>
+            <a class="text-link" href="#arsip-telkom">Buka arsip Telkom</a>
+          </div>
+        </div>
+        <dl class="coverage">
+          <div><dt>Emiten utama</dt><dd>Telkom Indonesia · TLKM</dd></div>
+          <div><dt>Periode laporan keuangan</dt><dd>FY2024–FY2025</dd></div>
+          <div><dt>Sumber</dt><dd>Laporan keuangan dan paparan publik</dd></div>
+        </dl>
       </section>
-      <div class="layout">
-        <aside>
-          <h2>Lingkup analisis</h2>
-          <label for="ticker">Emiten</label
-          ><select id="ticker"></select
-          ><label for="year">Tahun fiskal</label
-          ><select id="year"></select>
-          <div class="metric">
-            <small>Pendapatan · Rp miliar</small><strong id="revenue">—</strong>
-            <div id="comparison"></div>
+      <section class="presentation-section telkom-archive" id="arsip-telkom" aria-labelledby="archive-title">
+        <div class="section-copy">
+          <h2 id="archive-title">Arsip Telkom Indonesia</h2>
+          <p>Unduh dokumen satu per satu atau pilih hingga delapan untuk percakapan baru.</p>
+          <a class="text-link" href="./data/telkom-kit.zip" download>Unduh paket uji lintas format (ZIP) ↓</a>
+        </div>
+        <div class="archive-content">
+          <div id="archive-files"></div>
+          <div class="archive-actions">
+            <label id="archive-cloud-label" hidden><input id="archive-cloud" type="checkbox" /> Izinkan Google AI untuk OCR gambar yang dipilih</label>
+            <button id="archive-chat" class="action" type="button" disabled>Mulai chat dengan pilihan</button>
+            <p id="archive-status" role="status">Memuat arsip…</p>
           </div>
-          <p class="mode" id="mode">Memuat laporan…</p>
-          <div id="live-access" hidden><label for="interview-code">Kode live demo</label><input type="password" id="interview-code" autocomplete="off" placeholder="Kode dari presenter"></div>
-        </aside>
-        <section class="chat">
-          <div class="chathead">
-            <h2>Ruang investigasi</h2>
-            <button type="button" id="clear">Mulai ulang</button>
+        </div>
+      </section>
+      <section class="workspace" id="percakapan" aria-labelledby="workspace-title">
+        <h2 id="workspace-title">Ruang percakapan</h2>
+        <div class="chat-shell">
+          <button id="nav-toggle" aria-label="Riwayat percakapan" aria-controls="sidebar" aria-expanded="false">☰</button>
+          <nav id="sidebar" aria-label="Ruang kerja">
+            <button class="new" id="new">＋ &nbsp; Percakapan baru</button>
+            <h2>Percakapan</h2>
+            <div id="threads"></div>
+          </nav>
+          <div class="chat-main">
+            <header class="chat-header">
+              <div>
+                <small>Ruang kerja</small>
+                <strong id="heading">Percakapan baru</strong>
+              </div>
+              <button id="sources-toggle" aria-expanded="false" aria-controls="sources">
+                Sumber <b id="count">0</b>
+              </button>
+            </header>
+            <div id="scroll">
+              <section id="welcome">
+                <span class="symbol" aria-hidden="true">≋</span>
+                <h3>Apa yang ingin kamu telusuri?</h3>
+                <p>
+                  Ajukan pertanyaan tentang laporan emiten atau lampirkan dokumen
+                  untuk dianalisis bersama.
+                </p>
+                <div id="suggest">
+                  <button>Bandingkan pendapatan TLKM dari 2024 ke 2025</button>
+                  <button>Bagaimana tren ARPU Telkomsel?</button>
+                </div>
+              </section>
+              <section
+                id="messages"
+                aria-label="Pesan"
+                role="log"
+                aria-live="polite"
+              ></section>
+            </div>
+            <div class="composer-wrap">
+              <div id="status" role="status"></div>
+              <form id="composer">
+                <div id="attached"></div>
+                <textarea
+                  id="question"
+                  rows="2"
+                  maxlength="800"
+                  placeholder="Tulis pertanyaan atau tambahkan dokumen…"
+                  aria-label="Pertanyaan"
+                ></textarea>
+                <div class="compose-tools">
+                  <button
+                    type="button"
+                    id="attach"
+                    title="Lampirkan file"
+                    aria-label="Lampirkan file"
+                  >
+                    ＋
+                  </button>
+                  <select id="mode" aria-label="Sumber pertanyaan">
+                    <option value="corpus">Laporan emiten</option>
+                    <option value="upload">Dokumen percakapan</option>
+                    <option value="both">Laporan + dokumen</option>
+                  </select>
+                  <button type="submit" id="send" aria-label="Kirim pesan">↑</button>
+                </div>
+              </form>
+              <p id="connection"></p>
+            </div>
           </div>
-          <div class="prompts" aria-label="Contoh pertanyaan">
-            <button>Bagaimana perubahan pendapatan TLKM?</button
-            ><button>Urutkan emiten berdasarkan total aset</button
-            ><button>Apa penjelasan manajemen dalam paparan publik?</button
-            ><button>Kalau MTEL?</button>
+          <aside id="sources" hidden>
+            <div class="panel-heading">
+              <h2>Sumber percakapan</h2>
+              <button id="close" aria-label="Tutup panel">×</button>
+            </div>
+            <p id="source-help">
+              Pilih dokumen yang ingin disertakan pada pertanyaan berikutnya.
+            </p>
+            <div id="library"></div>
+            <label class="cloud">
+              <input id="cloud" type="checkbox" /> Gunakan Google AI untuk dokumen
+            </label>
+            <p>
+              Teks terpilih dan gambar untuk OCR akan dikirim ke Google. Mode lokal
+              menelusuri teks di server.
+            </p>
+            <button id="panel-attach" class="new">＋ Lampirkan dokumen</button>
+            <label id="code-label" hidden>
+              Kode interview<input id="code" type="password" autocomplete="off" />
+            </label>
+            <button id="delete" class="delete">Hapus percakapan dan lampiran</button>
+          </aside>
+        </div>
+      </section>
+      <section class="presentation-section" id="analitik" aria-labelledby="analytics-title">
+        <div class="section-copy">
+          <h2 id="analytics-title">Analitik dan pembanding</h2>
+          <p>Pilih emiten, tahun fiskal, dan pos laporan untuk membandingkan angka keuangan dalam miliar rupiah.</p>
+          <button class="action" id="ask-analytics" type="button" disabled>Bahas di chat <span aria-hidden="true">↗</span></button>
+        </div>
+        <div class="analytics-card">
+          <div class="analytics-controls">
+            <label for="analytics-ticker">Emiten<select id="analytics-ticker"></select></label>
+            <label for="analytics-year">Tahun fiskal<select id="analytics-year"></select></label>
+            <label for="analytics-metric">Pos laporan<select id="analytics-metric"></select></label>
           </div>
-          <div id="history" role="log" aria-live="polite"></div>
-          <form>
-            <label class="sr" for="question">Pertanyaan</label
-            ><input
-              required
-              maxlength="800"
-              id="question"
-              placeholder="Tanyakan tentang kinerja emiten…"
-              autocomplete="off"
-            /><button type="submit">Kirim ↗</button>
-          </form>
-        </section>
-      </div>
+          <div class="analytics-readout" role="status">
+            <strong id="analytics-value">—</strong>
+            <span>Rp miliar</span>
+            <small id="analytics-cell"></small>
+          </div>
+          <ul id="analytics-comparison" aria-label="Perbandingan antar tahun"></ul>
+          <a id="analytics-source" class="text-link" target="_blank" rel="noreferrer" hidden>Buka laporan sumber ↗</a>
+        </div>
+        <div class="section-copy">
+          <h3>ARPU seluler Telkomsel</h3>
+          <p>Rata-rata pendapatan per pelanggan per bulan, seperti dilaporkan Telkomsel untuk setiap kuartal.</p>
+          <button class="action" id="ask-arpu" type="button" disabled>Bahas tren di chat <span aria-hidden="true">↗</span></button>
+        </div>
+        <figure class="analytics-card series-card" aria-labelledby="arpu-title">
+          <figcaption class="series-controls">
+            <span id="arpu-title">Ribu rupiah per pelanggan per bulan</span>
+            <label>Periode
+              <select id="arpu-period">
+                <option value="all">Seluruh periode</option>
+                <option value="2025">2025</option>
+                <option value="2026">2026</option>
+              </select>
+            </label>
+          </figcaption>
+          <ol id="arpu-chart" aria-label="ARPU menurut kuartal"></ol>
+          <p id="arpu-status" role="status">Memuat seri kuartalan…</p>
+          <button class="text-link" id="arpu-retry" type="button" hidden>Muat ulang seri</button>
+          <a id="arpu-source" class="text-link" target="_blank" rel="noreferrer" hidden></a>
+        </figure>
+      </section>
+      <section class="presentation-section narrative" id="studi-kasus" aria-labelledby="case-title">
+        <div class="section-copy">
+          <h2 id="case-title">Mencocokkan pendapatan Telkom</h2>
+          <p>Studi kasus TLKM, FY2025</p>
+        </div>
+        <div>
+          <div class="case-figures">
+            <div><strong>Rp146.742 miliar</strong><span>Pendapatan konsolidasian FY2025 di workbook BEI</span></div>
+            <div><strong>Rp146,74 triliun</strong><span>Pendapatan FY2025 di siaran pers RUPST Telkom</span></div>
+          </div>
+          <p>Workbook mencatat Rp149.967 miliar pada FY2024. Pendapatan turun Rp3.225 miliar (2,15%). Nilai FY2025 setara dengan Rp146,742 triliun dan dibulatkan menjadi Rp146,74 triliun pada siaran pers.</p>
+          <p><a class="text-link" href="https://www.telkom.co.id/sites/berita/id_ID/news/gelar-rupst-tahun-buku-2025-telkom-bagikan-dividen-rp219-triliun-3803" target="_blank" rel="noreferrer">Baca siaran pers RUPST Telkom ↗</a></p>
+          <button class="text-link" id="ask-case" type="button" disabled>Telusuri perubahan pendapatan TLKM di chat ↗</button>
+          <details class="excel-method">
+            <summary>Bagaimana Excel dihitung?</summary>
+            <p><strong>Workbook BEI.</strong> Sheet 3312000 memuat pendapatan FY2025 di B6 dan FY2024 di C6. Kedua kolom menggunakan satuan miliar rupiah.</p>
+            <p><strong>Workbook unggahan.</strong> Baris pertama yang terisi di setiap sheet menjadi header. Saat ditanya “Berapa total kolom Volume?”, sistem menjumlahkan semua nilai numerik dalam kolom itu dan menunjukkan rentang barisnya. Untuk pertanyaan isi dokumen, pencarian memakai potongan tabel yang masing-masing menyertakan header.</p>
+            <p>Agregasi unggahan cocok untuk satu tabel per sheet dengan satu baris header. Jika subtotal tersimpan di antara baris transaksi, subtotal itu juga akan ikut terhitung.</p>
+          </details>
+        </div>
+      </section>
+      <section class="presentation-section architecture" id="arsitektur" aria-labelledby="architecture-title">
+        <div class="section-copy">
+          <h2 id="architecture-title">Arsitektur Spektrum</h2>
+        </div>
+        <figure class="poster">
+          <div class="poster-toolbar">
+            <fieldset class="poster-scale">
+              <legend class="visually-hidden">Ukuran diagram arsitektur</legend>
+              <label><input type="radio" name="diagram-scale" aria-controls="diagram-canvas" checked /><span>Pas layar</span></label>
+              <label><input id="diagram-detail" type="radio" name="diagram-scale" aria-controls="diagram-canvas" /><span>Perbesar detail</span></label>
+            </fieldset>
+            <div class="poster-links">
+              <a class="text-link" id="diagram-present" href="./arsitektur.svg" target="_blank" rel="noreferrer">Layar penuh ⛶</a>
+              <a class="text-link" href="./arsitektur.svg" target="_blank" rel="noreferrer">Buka SVG ↗</a>
+              <a class="text-link" href="./arsitektur.png" download>Unduh PNG Full HD ↓</a>
+              <a class="text-link" href="./arsitektur.pdf" download>Unduh PDF 16:9 ↓</a>
+            </div>
+          </div>
+          <div class="poster-image" id="diagram-canvas" tabindex="0" role="region" aria-label="Diagram arsitektur Spektrum">
+            <img src="./arsitektur.svg" width="1920" height="1080" alt="Alur investigasi pendapatan Telkom dari dua sel Excel dan halaman paparan ke jawaban bersitasi. Diagram merinci graf SurrealDB, seri waktu ARPU, pemrosesan arsip per percakapan, serta hubungan browser, VPS, dan Google." loading="lazy" />
+          </div>
+          <figcaption>Dalam tampilan detail, geser diagram atau fokuskan diagram lalu gunakan tombol panah.</figcaption>
+        </figure>
+        <dialog id="diagram-screen" aria-label="Presentasi arsitektur Spektrum">
+          <div id="diagram-stage">
+            <img src="./arsitektur.svg" width="1920" height="1080" alt="Poster lengkap arsitektur Spektrum" loading="lazy" />
+            <button id="diagram-exit" type="button">Keluar layar penuh</button>
+          </div>
+        </dialog>
+      </section>
     </main>
-    <footer>
-      Spektrum <span>Laporan tahunan & paparan publik emiten</span>
-    </footer>
-    <script type="module" src="./app.js"></script>
+    <input
+      type="file"
+      multiple
+      hidden
+      id="files"
+      accept=".pdf,.ppt,.pptx,.doc,.docx,.xlsx,.csv,.tsv,.md,.txt,.png,.jpg,.jpeg"
+    />
+    <script type="module" src="./chat.js"></script>
   </body>
 </html>

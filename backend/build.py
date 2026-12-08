@@ -1,10 +1,10 @@
-"""Build a portable read-only SQLite database from IDX workbooks and PDF chunks."""
+"""Build a portable SurrealDB seed from IDX workbooks and PDF chunks."""
 
 import argparse
 import hashlib
+import io
 import json
 import os
-import sqlite3
 import tempfile
 from datetime import date
 from decimal import Decimal
@@ -27,14 +27,27 @@ LABELS = {
 }
 
 
+def fiscal_columns(headers, periods, sheet):
+    names = (
+        ("CurrentYearInstant", "PriorEndYearInstant")
+        if sheet == "3210000"
+        else ("CurrentYearDuration", "PriorYearDuration")
+    )
+    if set(headers) != set(names):
+        raise ValueError(f"Unknown fiscal columns on sheet {sheet}: {headers}")
+    return [(col, periods[names.index(name)]) for col, name in enumerate(headers, 1)]
+
+
 def extract(source, raw):
     path = raw / source["filename"]
-    if (
-        hashlib.sha256(path.read_bytes()).hexdigest().lower()
-        != source["sha256"].lower()
-    ):
+    data = path.read_bytes()
+    if hashlib.sha256(data).hexdigest() != source["sha256"].lower():
         raise ValueError(f"Unexpected workbook revision: {path.name}")
-    book = load_workbook(path, read_only=True, data_only=True)
+    return extract_facts(source, io.BytesIO(data))
+
+
+def extract_facts(source, stream):
+    book = load_workbook(stream, read_only=True, data_only=True)
     try:
         meta = {r[0]: r[1] for r in book["1000000"].values if len(r) > 1}
         if "IDR" not in str(meta["Mata uang pelaporan"]):
@@ -57,11 +70,15 @@ def extract(source, raw):
         for sheet in ("3210000", "3311000", "3312000"):
             if sheet not in book:
                 continue
-            for rn, row in enumerate(book[sheet].values, 1):
+            rows = iter(book[sheet].values)
+            for _ in range(4):
+                header = next(rows)
+            columns = fiscal_columns(header[1:3], periods, sheet)
+            for rn, row in enumerate(rows, 5):
                 if len(row) < 4 or row[3] not in LABELS:
                     continue
                 label = row[3]
-                for col, year in enumerate(periods, 1):
+                for col, year in columns:
                     value = row[col]
                     if not isinstance(value, (int, float)):
                         continue
@@ -81,60 +98,101 @@ def extract(source, raw):
                     )
         if len(facts) != 14:
             raise ValueError(
-                f"{path.name}: expected 14 unique facts, found {len(facts)}"
+                f"{source['filename']}: expected 14 unique facts, found {len(facts)}"
             )
         return facts.values()
     finally:
         book.close()
 
 
-def build(raw, chunk_file, output):
+def build(raw, chunk_file, output, public=False):
     output.parent.mkdir(parents=True, exist_ok=True)
-    index = json.loads(chunk_file.read_text(encoding="utf8"))
-    sources = json.loads((DOCS / "sources.json").read_text())
+    sources = json.loads((DOCS / "sources.json").read_bytes())
     documents = {
-        d["filename"]: d for d in json.loads((DOCS / "passages.json").read_text())
+        d["filename"]: d for d in json.loads((DOCS / "passages.json").read_bytes())
     }
-    fd, name = tempfile.mkstemp(dir=output.parent, suffix=".sqlite")
-    os.close(fd)
-    tmp = Path(name)
+    fields = (
+        "ticker",
+        "year",
+        "metric",
+        "value",
+        "raw",
+        "sheet",
+        "cell",
+        "label",
+        "sourceUnit",
+    )
+    if public:
+        facts = [
+            dict({k: r[k] for k in fields}, file=r["sourceFile"])
+            for r in json.loads((DOCS / "financials.json").read_bytes())
+        ]
+        excerpts = json.loads((DOCS / "public-excerpts.json").read_bytes())
+        passages = [
+            {
+                "ticker": r["ticker"],
+                "file": r["filename"],
+                "page": r["page"],
+                "body": r["excerpt"],
+                "extraction": r["extraction"],
+            }
+            for r in excerpts
+        ]
+    else:
+        facts = [
+            dict(zip(fields, row, strict=True), file=s["filename"])
+            for s in sources
+            for row in extract(s, raw)
+        ]
+        passages = json.loads(chunk_file.read_bytes())["chunks"]
+    records = [
+        {"file": s["filename"], "ticker": s["ticker"], "kind": "xlsx", "url": s["url"]}
+        for s in sources
+    ]
+    records.extend(
+        {
+            "file": d["filename"],
+            "ticker": d["ticker"],
+            "kind": "pdf",
+            "url": d["url"],
+            "publicationYear": d["publicationYear"],
+        }
+        for d in documents.values()
+    )
+    chunks = []
+    for ordinal, row in enumerate(passages):
+        doc = documents[row["file"]]
+        if row["ticker"] != doc["ticker"] or row["page"] < 1 or not row["body"].strip():
+            raise ValueError("Invalid PDF chunk")
+        chunks.append(
+            dict(row, ordinal=ordinal, publicationYear=doc["publicationYear"])
+        )
+    seed = {
+        "edition": "public-excerpts" if public else "full",
+        "issuers": [{"ticker": s["ticker"], "company": s["company"]} for s in sources],
+        "documents": records,
+        "facts": facts,
+        "chunks": chunks,
+    }
+    fd, name = tempfile.mkstemp(dir=output.parent, suffix=".json")
     try:
-        db = sqlite3.connect(tmp)
-        try:
-            db.executescript("""CREATE TABLE facts(ticker TEXT,year INTEGER,metric TEXT,value REAL,raw REAL,sheet TEXT,cell TEXT,label TEXT,sourceUnit TEXT,PRIMARY KEY(ticker,year,metric));
-            CREATE VIRTUAL TABLE pages USING fts5(body,ticker UNINDEXED,file UNINDEXED,page UNINDEXED,extraction UNINDEXED,publicationYear UNINDEXED);""")
-            for source in sources:
-                db.executemany(
-                    "INSERT INTO facts VALUES(?,?,?,?,?,?,?,?,?)", extract(source, raw)
-                )
-            for chunk in index["chunks"]:
-                doc = documents[chunk["file"]]
-                if chunk["ticker"] != doc["ticker"] or chunk["page"] < 1:
-                    raise ValueError("Invalid PDF identity")
-                db.execute(
-                    "INSERT INTO pages VALUES(?,?,?,?,?,?)",
-                    (
-                        chunk["body"],
-                        doc["ticker"],
-                        doc["filename"],
-                        chunk["page"],
-                        chunk["extraction"],
-                        doc["publicationYear"],
-                    ),
-                )
-            db.commit()
-        finally:
-            db.close()
-        os.replace(tmp, output)
+        with os.fdopen(fd, "w", encoding="utf8") as file:
+            json.dump(seed, file, ensure_ascii=False, separators=(",", ":"))
+        os.replace(name, output)
     finally:
-        tmp.unlink(missing_ok=True)
+        Path(name).unlink(missing_ok=True)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--raw", type=Path, default=RAW)
     parser.add_argument("--chunks", type=Path, default=INDEX / "pages.json")
-    parser.add_argument("--output", type=Path, default=INDEX / "spektrum.sqlite")
+    parser.add_argument("--output", type=Path, default=INDEX / "evidence.json")
+    parser.add_argument(
+        "--public",
+        action="store_true",
+        help="Use the published facts and shortened PDF excerpts in this checkout.",
+    )
     args = parser.parse_args()
-    build(args.raw, args.chunks, args.output)
+    build(args.raw, args.chunks, args.output, args.public)
     print(args.output)

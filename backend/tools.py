@@ -1,8 +1,8 @@
 import json
 import re
-import sqlite3
 from pathlib import Path
 
+from .retrieval import fuse, lexical_vector
 from .schema import METRICS, Ask, Plan
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -58,47 +58,66 @@ def fmt(n):
 
 
 class EvidenceTools:
-    def __init__(self, path):
-        self.connection = sqlite3.connect(
-            path.resolve().as_uri() + "?mode=ro", uri=True
-        )
-        self.connection.row_factory = sqlite3.Row
-        self.connection.execute("PRAGMA query_only=ON")
+    def __init__(self, store):
+        self.store = store
         self.trace = []
 
     def select(self, sql, params):
-        rows = list(map(dict, self.connection.execute(sql, params)))
-        self.trace.append({"sql": sql, "params": params, "rows": len(rows)})
+        rows = self.store.query(sql, params)
+        display = {k: v for k, v in params.items() if k != "vector"}
+        self.trace.append({"sql": sql, "params": display, "rows": len(rows)})
         return rows
 
     def financial(self, p: Plan):
+        if p.intent == "ranking" and p.ranking_basis == "change":
+            return self.select(
+                "SELECT ticker,year,value,raw,sheet,cell,label,sourceUnit, ->sourced_from->document.file AS files, "
+                "array::first(->previous_period->fact.{year,value,raw,sheet,cell,label,sourceUnit,ticker,files: ->sourced_from->document.file}) AS prior, "
+                "value - array::first(->previous_period->fact.value) AS delta FROM fact "
+                "WHERE year=$year AND metric=$metric AND array::len(->previous_period->fact)>0 ORDER BY delta DESC, ticker",
+                {"year": p.year, "metric": p.metric},
+            )
+        filters = ["year IN $years", "metric=$metric"]
+        years = [p.year]
+        params = {"metric": p.metric}
+        order = "year"
         if p.intent == "ranking":
-            clause, params = (
-                "year=? AND metric=? ORDER BY value DESC,ticker",
-                [p.year, p.metric],
-            )
-        elif p.intent == "peer":
-            clause, params = (
-                "ticker IN (?,?) AND year=? AND metric=? ORDER BY ticker",
-                [p.ticker, p.peer, p.year, p.metric],
-            )
-        elif p.intent == "overview":
-            clause, params = (
-                "ticker=? AND year=? AND metric=?",
-                [p.ticker, p.year, p.metric],
-            )
+            order = "value DESC, ticker"
         else:
-            clause, params = (
-                "ticker=? AND year IN (?,?) AND metric=? ORDER BY year",
-                [p.ticker, p.year - 1, p.year, p.metric],
-            )
-        return self.select("SELECT * FROM facts WHERE " + clause, params)
+            filters.append("ticker IN $issuers")
+            params["issuers"] = [p.ticker, p.peer] if p.intent == "peer" else [p.ticker]
+            if p.intent == "peer":
+                order = "ticker"
+            if p.intent in {"compare", "investigate"}:
+                years.append(p.year - 1)
+        params["years"] = years
+        fields = "ticker,metric,year,value,raw,sheet,cell,label,sourceUnit, ->sourced_from->document.file AS files"
+        return self.select(
+            f"SELECT {fields} FROM fact WHERE "
+            + " AND ".join(filters)
+            + " ORDER BY "
+            + order,
+            params,
+        )
 
-    def search(self, ask: Ask, p: Plan):
+    def catalog(self, ticker):
+        params = {"ticker": ticker}
+        files = self.select(
+            "SELECT file, array::len(array::distinct(->contains_chunk->chunk.page)) AS n FROM (SELECT VALUE ->published->document FROM ONLY type::record('issuer',$ticker)) WHERE kind='pdf'",
+            params,
+        )
+        metrics = self.select(
+            "SELECT metric,math::min(year) AS first,math::max(year) AS last FROM fact WHERE ticker=$ticker GROUP BY metric ORDER BY metric",
+            params,
+        )
+        return files, metrics
+
+    def search(self, ask: Ask, p: Plan, file=None):
+        fields = "file,page,body,extraction,publicationYear,ordinal"
         if p.document_tool == "page":
             return self.select(
-                "SELECT file,page,body,extraction,publicationYear FROM pages WHERE ticker=? AND page=? ORDER BY rowid LIMIT 4",
-                [p.ticker, p.page],
+                f"SELECT {fields} FROM chunk WHERE ticker=$ticker AND page=$page AND ($file = '' OR file=$file) ORDER BY ordinal LIMIT 4",
+                {"ticker": p.ticker, "page": p.page, "file": file or ""},
             )
         query = ask.question
         if re.match(r"^(kalau|untuk|bagaimana dengan)\b", query, re.IGNORECASE):
@@ -108,32 +127,60 @@ class EvidenceTools:
             for w in re.findall(r"[a-z0-9]+", query.lower())
             if len(w) > 2 and w not in STOP and w.upper() not in SOURCES
         ]
-        if p.intent == "investigate":
+        financial_context = p.intent == "investigate" or (
+            ask.trail.excel
+            and re.search(r"\b(tadi|itu|tersebut|angkanya)\b", ask.question.lower())
+        )
+        if financial_context:
             terms += METRICS[p.metric].lower().split()
         words = list(dict.fromkeys(t for w in terms for t in (w, ALIASES.get(w)) if t))[
             :18
         ]
         if not words:
             return []
-        expr = " OR ".join('"' + w + '"' for w in words)
-        sql = "SELECT file,page,body,extraction,publicationYear FROM pages WHERE pages MATCH ? AND ticker=?"
-        params = [expr, p.ticker]
-        if p.intent == "investigate":
-            sql += " AND publicationYear>=?"
-            params.append(p.year)
-        rows = self.select(sql + " ORDER BY bm25(pages) LIMIT 12", params)
-        hits = {}
-        for row in rows:
-            hits.setdefault((row["file"], row["page"]), row)
-            if len(hits) == 4:
-                break
-        return list(hits.values())
+        # Traverse the issuer's documents before ranking excerpts. A document link
+        # establishes provenance, never a causal link between a KPI and a passage.
+        prefix = "LET $files = (SELECT VALUE ->published->document.file FROM ONLY type::record('issuer',$ticker)); "
+        scope = "file IN $files AND publicationYear >= $earliest"
+        params = {"ticker": p.ticker, "earliest": p.year if financial_context else 0}
+        conditions, scores = [], []
+        for i, word in enumerate(words):
+            conditions.append(f"body @{i}@ $w{i}")
+            scores.append(f"search::score({i})")
+            params[f"w{i}"] = word
+        lexical = self.select(
+            prefix
+            + f"SELECT {fields}, "
+            + " + ".join(scores)
+            + " AS score FROM chunk WHERE "
+            + scope
+            + " AND ("
+            + " OR ".join(conditions)
+            + ") ORDER BY score DESC, ordinal LIMIT 12",
+            params,
+        )
+        vector = lexical_vector(" ".join(words))
+        vector_rows = self.select(
+            prefix
+            + f"SELECT {fields}, vector::distance::knn() AS distance FROM chunk WHERE "
+            + scope
+            + " AND features <|12,64|> $vector ORDER BY distance, ordinal LIMIT 12",
+            {"ticker": p.ticker, "earliest": params["earliest"], "vector": vector},
+        )
+        return fuse(lexical, vector_rows, words)
 
 
 def financial_answer(p, rows, result):
     label = METRICS[p.metric]
-    for r in rows:
+    citations = (
+        [fact for row in rows for fact in (row["prior"], row)]
+        if p.ranking_basis == "change"
+        else rows
+    )
+    for r in citations:
         s = SOURCES[r["ticker"]]
+        if r["files"] != [s["filename"]]:
+            raise ValueError("Workbook lineage does not match issuer manifest")
         result["citations"].append(
             {
                 "title": f"{r['ticker']} · FY{r['year']} · {r['sheet']}!{r['cell']}",
@@ -142,7 +189,14 @@ def financial_answer(p, rows, result):
                 "body": f"{r['label']} · {fmt(r['raw'])} {r['sourceUnit']}",
             }
         )
-    if p.intent in {"ranking", "peer", "overview"}:
+    if p.ranking_basis == "change":
+        result["text"] = (
+            f"Perubahan nominal {label.lower()} FY{p.year - 1}–FY{p.year}, dari kenaikan terbesar ke penurunan terbesar (Rp miliar)."
+            if rows
+            else "Data periode pembanding belum tersedia."
+        )
+        result["items"] = [[r["ticker"], fmt(r["delta"])] for r in rows]
+    elif p.intent in {"ranking", "peer", "overview"}:
         result["text"] = f"{label} FY{p.year} (Rp miliar)."
         result["items"] = [[r["ticker"], fmt(r["value"])] for r in rows]
     elif len(rows) == 2:

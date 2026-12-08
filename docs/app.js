@@ -28,6 +28,7 @@ async function boot() {
   let context,
     remote = false,
     indexed = false,
+    engine = "",
     busy = false,
     originals = new Set();
   function sync() {
@@ -52,8 +53,10 @@ async function boot() {
     );
   }
   let previousQuestion = "";
+  let trail = {};
   function reset() {
     previousQuestion = "";
+    trail = {};
     context = {
       ticker: "TLKM",
       year: db.years.at(-1),
@@ -71,10 +74,16 @@ async function boot() {
   reset();
   el("clear").onclick = reset;
   el("ticker").onchange = () => {
+    previousQuestion = "";
+    trail = {};
+    context = {intent: "overview", year: context.year, metric: context.metric};
     context.ticker = el("ticker").value;
     sync();
   };
   el("year").onchange = () => {
+    previousQuestion = "";
+    trail = {};
+    context = {intent: "overview", ticker: context.ticker, metric: context.metric};
     context.year = Number(el("year").value);
     sync();
   };
@@ -103,19 +112,22 @@ async function boot() {
           body: JSON.stringify({
             question: q,
             context,
+            ...(engine && !remote && !hosted ? {preview_plan:localPlan(q,context,db,true)} : {}),
             previousQuestion: previousQuestion.slice(-800),
+            ...(trail.excel || trail.pages ? {trail} : {}),
           }),
         });
         const payload = await res.json();
         if (!res.ok) throw Error(payload.error || (typeof payload.detail==="string" && payload.detail) || "Live demo tidak tersedia.");
         plan = payload.plan;
         liveResult = payload.result;
+        trail = payload.trail ?? {};
         const details = element("details", "");
         details.append(
-          element("summary", "Operasi dan SQL yang dijalankan"),
+          element("summary", "Operasi, sumber data, dan kueri yang dijalankan"),
           element(
             "pre",
-            JSON.stringify({ plan, trace: payload.trace }, null, 2),
+            JSON.stringify({ routing: payload.routing, plan, trace: payload.trace }, null, 2),
           ),
         );
         box.append(details);
@@ -170,6 +182,13 @@ async function boot() {
                 : c.body,
             ),
           );
+          if (c.retrieval) {
+            const ranks = [];
+            if (c.retrieval.bm25) ranks.push("BM25 #" + c.retrieval.bm25);
+            if (c.retrieval.vector) ranks.push("vektor #" + c.retrieval.vector);
+            if (c.retrieval.matched.length) ranks.push("istilah cocok: " + c.retrieval.matched.join(", "));
+            d.append(element("small", ranks.join(" · ")));
+          }
         }
         box.append(d);
       }
@@ -192,6 +211,7 @@ async function boot() {
       const status = await (await fetch("./api/status")).json();
       remote = status.model === true;
       if (status.requiresCode) el("live-access").hidden=false;
+      engine = status.engine ?? "";
       indexed = status.indexed === true;
       originals = new Set(status.files ?? []);
     } catch {}
@@ -204,8 +224,8 @@ async function boot() {
       "Pratinjau statis · isi kode untuk mengaktifkan Gemini dan pencarian PDF";
   else if (indexed)
     el("mode").textContent = remote
-      ? "SQL dan pencarian PDF · model API aktif"
-      : "SQL dan pencarian PDF · interpretasi berbasis aturan";
+      ? (engine || "SQL") + " dan pencarian PDF · model API aktif"
+      : (engine || "SQL") + " dan pencarian PDF · interpretasi berbasis aturan";
   for (const b of document.querySelectorAll(".prompts button"))
     b.onclick = () => ask(b.textContent);
   form.onsubmit = (e) => {

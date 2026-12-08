@@ -29,6 +29,16 @@ export function answer(p, db, question = "") {
     return out(metric + " FY" + p.year + " dalam Rp miliar.");
   }
   if (p.intent === "ranking") {
+    if (p.ranking_basis === "change") {
+      const changes = [];
+      for (const ticker of db.tickers) {
+        if (!db.fact(ticker,p.year-1,p.metric) || !db.fact(ticker,p.year,p.metric)) continue;
+        changes.push([ticker,value(ticker,p.year,p.metric)-value(ticker,p.year-1,p.metric)]);
+      }
+      changes.sort((a,b) => b[1]-a[1] || a[0].localeCompare(b[0]));
+      items.push(...changes.map(([ticker,delta]) => [ticker,fmt(delta)]));
+      return out(changes.length ? `Perubahan nominal ${metric.toLowerCase()} FY${p.year-1}–FY${p.year} (Rp miliar).` : "Data periode pembanding belum tersedia.");
+    }
     const rows = db.tickers
       .map((t) => [t, value(t, p.year, p.metric)])
       .filter(([, n]) => n != null)

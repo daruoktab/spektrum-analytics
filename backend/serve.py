@@ -8,6 +8,8 @@ from pathlib import Path
 import uvicorn
 from dotenv import load_dotenv
 
+from .build import INDEX, build
+
 
 def main():
     parser = argparse.ArgumentParser()
@@ -24,6 +26,9 @@ def main():
         "INTERVIEW_CODE"
     ):
         parser.error("Set INTERVIEW_CODE before exposing the API.")
+    if not (INDEX / "evidence.json").is_file():
+        print("Membangun snapshot dari fakta dan kutipan publik di repo.")
+        build(None, None, INDEX / "evidence.json", public=True)
     uvicorn.run("backend.app:app", host=args.host, port=args.port, proxy_headers=False)
 
 

@@ -1,0 +1,13 @@
+kuartal,tanggal_akhir_kuartal,entitas,basis_pelanggan_juta,payload_pb,rpmb_rp,arpu_ribu_rp,bulan_terbit_sumber,halaman_sumber,url_sumber
+1Q23,2023-03-31,Telkomsel,151.1,4119,4.1,45.3,2026-05,11,https://www.telkom.co.id/minio/show/data/lampiran/1780929942193_original_TLKM-FY25-Corporate-Presentation.pdf#page=11
+2Q23,2023-06-30,Telkomsel,153.3,4406,4.1,49.7,2026-05,11,https://www.telkom.co.id/minio/show/data/lampiran/1780929942193_original_TLKM-FY25-Corporate-Presentation.pdf#page=11
+3Q23,2023-09-30,Telkomsel,158.3,4419,3.9,48.6,2026-05,11,https://www.telkom.co.id/minio/show/data/lampiran/1780929942193_original_TLKM-FY25-Corporate-Presentation.pdf#page=11
+4Q23,2023-12-31,Telkomsel,159.3,4538,3.9,46.5,2026-05,11,https://www.telkom.co.id/minio/show/data/lampiran/1780929942193_original_TLKM-FY25-Corporate-Presentation.pdf#page=11
+1Q24,2024-03-31,Telkomsel,159.7,4711,3.7,45.3,2026-05,11,https://www.telkom.co.id/minio/show/data/lampiran/1780929942193_original_TLKM-FY25-Corporate-Presentation.pdf#page=11
+2Q24,2024-06-30,Telkomsel,159.9,4814,3.6,45.0,2026-05,11,https://www.telkom.co.id/minio/show/data/lampiran/1780929942193_original_TLKM-FY25-Corporate-Presentation.pdf#page=11
+3Q24,2024-09-30,Telkomsel,158.4,5028,3.3,43.1,2026-05,11,https://www.telkom.co.id/minio/show/data/lampiran/1780929942193_original_TLKM-FY25-Corporate-Presentation.pdf#page=11
+4Q24,2024-12-31,Telkomsel,159.4,5355,3.2,44.0,2026-05,11,https://www.telkom.co.id/minio/show/data/lampiran/1780929942193_original_TLKM-FY25-Corporate-Presentation.pdf#page=11
+1Q25,2025-03-31,Telkomsel,158.8,5643,2.9,42.4,2026-05,11,https://www.telkom.co.id/minio/show/data/lampiran/1780929942193_original_TLKM-FY25-Corporate-Presentation.pdf#page=11
+2Q25,2025-06-30,Telkomsel,158.4,5798,2.7,41.2,2026-05,11,https://www.telkom.co.id/minio/show/data/lampiran/1780929942193_original_TLKM-FY25-Corporate-Presentation.pdf#page=11
+3Q25,2025-09-30,Telkomsel,157.6,5622,3.1,43.4,2026-05,11,https://www.telkom.co.id/minio/show/data/lampiran/1780929942193_original_TLKM-FY25-Corporate-Presentation.pdf#page=11
+4Q25,2025-12-31,Telkomsel,156.1,5832,3.1,45.0,2026-05,11,https://www.telkom.co.id/minio/show/data/lampiran/1780929942193_original_TLKM-FY25-Corporate-Presentation.pdf#page=11

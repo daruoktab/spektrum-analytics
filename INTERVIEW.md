@@ -2,42 +2,46 @@
 
 ## Masalah yang diselesaikan
 
-Seorang analis melihat pendapatan EXCL naik. Ia ingin memeriksa sel pada laporan audit, membandingkannya dengan angka di paparan manajemen, lalu bertanya apakah kedua sumber memakai definisi yang sama. Jawaban yang hanya menyebut persentase menyembunyikan pekerjaan terpenting: memilih laporan konsolidasian, membaca tahun pembanding, dan menyamakan satuan.
+Seorang analis Telkom ingin mencocokkan pendapatan konsolidasian FY2025 pada workbook audit dengan angka pada rilis RUPST. Workbook menunjukkan Rp146.742 miliar. Rilis membulatkannya menjadi Rp146,74 triliun. Pilih tiga dokumen bawaan di **Arsip Telkom**, lalu klik **Mulai chat dengan pilihan**. Uji “Maksimum kolom Pendapatan miliar Rp” pada ikhtisar delapan tahun. Lanjutkan dengan “Berapa dividen yang disetujui RUPST dan kapan batas pembayarannya?” untuk beralih dari bukti tabel ke bukti naratif.
+
+Untuk menguji penelusuran silang, pilih CSV operasional dan slide ARPU. Pada Q2 2025, halaman 11 presentasi FY2025 melaporkan 41,2 ribu rupiah, sedangkan halaman 43 dan halaman 10 Public Expose 2026 menampilkan 41,3 ribu rupiah. Minta aplikasi menunjukkan nilai pada masing-masing dokumen berikut lokasinya. Sumber yang diperiksa belum menjelaskan penyebab selisih. [Ekstrak 12 kuartal](docs/data/telkom-publik/telkomsel-operasional.csv) · [Presentasi penerbit, hlm. 11](https://www.telkom.co.id/minio/show/data/lampiran/1780929942193_original_TLKM-FY25-Corporate-Presentation.pdf#page=11)
 
 Pengalaman JDS memberi tiga titik pembahasan yang bisa kamu demonstrasikan. Proyek JDS mempunyai jalur bukti Excel, pencarian dokumen, serta pengujian untuk pemilihan sheet dan header bertingkat. Di Spektrum, profil input sengaja dibatasi pada lima workbook BEI. Tunjukkan sheet 3312000 pada TLKM dan 3311000 pada MTEL. Sebutkan pengalaman dan tanggung jawab pribadimu sendiri ketika menjelaskan JDS; artefak pengujian tidak membuktikan siapa yang mengimplementasikan setiap bagian.
 
-## Arsitektur publik
+## Arsitektur yang dipresentasikan
+
+Buka **Arsitektur** di beranda. Telusuri percabangan investigasi TLKM sampai kedua jalur bertemu di kartu jawaban. Garis hijau membawa angka dari dua sel audit. Garis biru membawa konteks dari halaman paparan. Untuk melihat nilai mentahnya, pilih TLKM di **Analitik**, klik **Bahas di chat**, lalu buka sitasinya. [Poster PDF](docs/arsitektur.pdf) · [Poster SVG](docs/arsitektur.svg) · [Metode tabular dan contoh hitungan](backend/TABULAR.md)
 
 ```mermaid
 flowchart LR
-  X[Workbook BEI] --> I[Metadata satuan dan tahun]
-  I --> F[(Tabel facts)]
-  P[Paparan PDF] --> E[Teks native atau OCR]
-  E --> C[(Indeks halaman FTS5)]
-  U[Pertanyaan dan konteks] --> M[Gemini memilih rencana]
-  M --> V[Validasi metrik, emiten, tahun dan operasi]
-  V --> S[SQL dengan parameter]
-  V --> R[Pencarian BM25]
-  S --> F
-  R --> C
-  F --> A[Hitung nilai dan selisih]
-  C --> G[Gemini menyusun konteks dari halaman]
-  A --> H[Jawaban, bukti dan jejak SQL]
-  G --> H
+  X[Workbook BEI] --> F[Fakta dan sel]
+  P[Paparan PDF dan OCR] --> C[Potongan per halaman]
+  F --> DB[(SurrealDB embedded)]
+  C --> DB
+  U[Pertanyaan dan konteks] --> D[Gemini Decision 1]
+  D --> H[Hydrogen dan validasi Pydantic]
+  H --> Q[SurrealQL berparameter]
+  Q --> DB
+  DB --> A[Angka dan sumber Excel]
+  DB --> R[Graf dokumen dan retrieval BM25 + vektor]
+  R --> G[Hydrogen merangkum kutipan]
+  G --> UI[Jawaban dan jejak kueri]
+  A --> UI
 ```
 
-Untuk membaca implementasinya secara berurutan, mulai di [perencana model](server/model.mjs), lanjut ke [eksekusi kueri dan pencarian PDF](server/live-query.mjs), lalu [perhitungan dan rujukan sel](docs/lib/analysis.js) serta [pemeriksaan sintesis](server/grounding.mjs). Jalur Pages tanpa Worker memuat kutipan pendek yang berasal dari dokumen fisik; hasilnya dilabeli sebagai pratinjau. Ketiadaan API key tidak mengubah kutipan menjadi hasil generasi.
+GitHub Pages menyajikan pratinjau publik. Untuk demo live, FastAPI menerima pertanyaan melalui HTTPS pada VPS atau langsung pada laptop. Satu proses membuka SurrealKV persisten. Backend memegang kunci Gemini. Sumber angka, tanggal, unit, dan identitas dokumen dapat diperiksa lewat panel operasi dan sitasi. [Kode agen](backend/agent.py) · [Skema dan relasi](backend/store.py) · [Kueri dan retrieval](backend/tools.py)
 
-GitHub Pages memuat HTML, JavaScript, angka turunan dan rujukan publik. Tanpa kode interview, pengunjung menggunakan pratinjau lokal. Setelah presenter memasukkan kode, browser mengirim pertanyaan, konteks dan kode ke Worker HTTPS. Secret Gemini berada di binding Worker. Kode interview memberi akses demo dan bisa dicabut setelah presentasi. Ia tidak memberikan akses langsung ke Gemini.
-
-1. **Ingest Excel.** Importer membaca mata uang, pembulatan, sheet dan label, menormalisasi nilai menjadi Rp miliar, dan mempertahankan nilai mentah serta sel asal. Dua tahun dan tujuh metrik per emiten menghasilkan 70 fakta.
-2. **Ingest PDF.** Poppler mengekstrak teks per halaman fisik. Setiap bagian memuat maksimal 165 kata, dengan tumpang tindih hingga 25 kata. Indeks mencatat halaman yang tidak menghasilkan cukup teks. Insight yang ditulis tangan untuk pratinjau tidak menjadi konteks generasi live.
-3. **Rencana.** Gemini menerima pertanyaan dan lingkup aktif, lalu memilih operasi, emiten, tahun dan metrik dari katalog. Server memeriksa hasilnya. Ini alur alat yang dibatasi, bukan agen yang bebas membangun dan menjalankan program.
-4. **SQL.** Server memilih pola SELECT dan mengikat parameter. Peringkat membaca semua emiten untuk satu tahun dan metrik; perbandingan membaca satu emiten untuk dua tahun. Perhitungan selisih, normalisasi tampilan dan rujukan sel dijalankan program. Panel jejak menampilkan SQL aktual, parameter, serta keputusan model.
-5. **Retrieval dan generasi.** Pertanyaan dokumen atau investigasi memicu SQLite FTS5/BM25 pada D1. Filter emiten diterapkan sebelum hasil dikirim ke Gemini. Model menerima potongan PDF beserta halaman dan menyusun jawaban dengan nomor sumber. Nomor sitasi diperiksa terhadap daftar hasil. Tautan penerbit untuk beberapa dokumen menuju berita terkait, sehingga nama berkas dan halaman tetap disertakan untuk audit.
-6. **Riwayat.** Browser menyimpan konteks dalam memori tab. Pergantian emiten dapat mempertahankan metrik atau jenis analisis. Tidak ada memori lintas sesi.
+| Bagian technical test | Pertanyaan demo | Bukti yang dapat dibuka |
+| --- | --- | --- |
+| Eksplorasi | Berapa total aset MTEL FY2025? | Sheet dan sel neraca |
+| Tren dan perbandingan | Urutkan emiten menurut kenaikan nominal pendapatan dari FY2024 ke FY2025. | Relasi periode, sepuluh sel audit, peringkat perubahan |
+| Investigasi | Hitung perubahan pendapatan EXCL dan cari konteks dari paparan manajemen. | Sel konsolidasian, tahun terbit paparan dan kutipan |
+| Pertanyaan dokumen | Menurut paparan MTEL, bagaimana PaaS membantu biaya energi? | Kutipan OCR dari halaman 3 |
+| Follow-up | Buka sumber [1]. Lalu kembali ke Excel tadi. | File dan halaman terakhir, serta perhitungan Excel yang dijalankan ulang |
 
 ## Skenario live
+
+Di **Analitik → ARPU seluler Telkomsel**, pilih **2026** dan klik **Bahas tren di chat**. Q1 dan Q2 menampilkan 45,1 dan 46,0 ribu rupiah per pelanggan per bulan. Di jejak kueri, tunjukkan bagaimana SurrealQL memfilter tanggal akhir kuartal pada indeks gabungan seri dan tanggal. Gunakan **Seluruh periode** untuk kelima titik Q2 2025–Q2 2026. Nilai ditranskripsikan dari grafik halaman 10 paparan TLKM. Setiap titik adalah ARPU bulanan yang dilaporkan per kuartal. Selisih dihitung dari nilai tampilan yang dibulatkan. [Seri publik](docs/data/arpu-telkomsel.json) · [Kueri time-series](backend/timeseries.py) · [Infomemo Telkom, halaman 45](https://www.telkom.co.id/minio/show/data/lampiran/1794908431378_original_9M26-Corpres-Infomemo-261117.pdf#page=45)
 
 Tanyakan “Bagaimana perubahan pendapatan EXCL?” Tunjukkan dua sel Excel, nilai mentah jutaan rupiah dan hasil konversinya. FY2025 sebesar 42.445,960 miliar dan FY2024 sebesar 34.391,597 miliar menghasilkan kenaikan 8.054,363 miliar. Buka jejak SQL.
 
@@ -56,7 +60,7 @@ Untuk menguji PDF pindai, tanyakan strategi energi MTEL. Ekstraksi teks biasa ke
 | Apakah kutipan membuktikan jawaban? | Pemeriksaan ID hanya membuktikan bahwa halaman diambil. Nilai, periode, negasi dan hubungan sebab-akibat masih harus diperiksa pada teks. Paparan tahun 2023 tidak otomatis menjelaskan perubahan FY2025. |
 | Apa bedanya kalkulasi dan interpretasi? | Program menghitung perubahan dua angka; PDF memberikan konteks manajemen. Mengatribusikan besarnya dampak merger memerlukan data rekonsiliasi tambahan. |
 | Apa yang diuji? | Pisahkan akurasi ekstraksi dan satuan, rencana model, relevansi halaman, keterdukungan klaim, dan hasil end-to-end. Bandingkan model pada set pertanyaan yang sama, catat latensi, kegagalan, dan model ID. Jangan sebut angka akurasi API dari tes dengan provider simulasi. |
-| Bagaimana menghadapi biaya? | Gunakan Workers Free, D1 Free, dan proyek Gemini Free Tier dengan model yang tersedia. Batasi live demo dengan kode sementara, rotasi setelah interview. Jika kuota habis, tampilkan kesalahan dan pertahankan pratinjau statis. |
+| Bagaimana menghadapi biaya? | Jalankan engine lokal dan gunakan panggilan model berurutan hanya saat perlu. Batasi live demo dengan kode sementara, rotasi setelah interview. Jika kuota habis, tampilkan kesalahan dan pertahankan pratinjau statis. |
 
 ## Menyiapkan Worker untuk GitHub Pages
 
@@ -67,3 +71,26 @@ Di direktori worker, gunakan Wrangler untuk login, lalu `wrangler d1 create spek
 Workers dan Gemini memiliki kuota terpisah. Konfigurasi ini tidak memerlukan Cloud Run, VM, atau laptop yang selalu hidup. Kode demo bisa diketahui penerimanya dan origin bukan autentikasi. Untuk demo anonim di internet, tambahkan kontrol penyalahgunaan sebelum membuka akses.
 
 [Harga Workers dan D1](https://developers.cloudflare.com/workers/platform/pricing/) · [Secret Worker](https://developers.cloudflare.com/workers/configuration/secrets/) · [Gemini billing](https://ai.google.dev/gemini-api/docs/billing) · [Endpoint Gemini](https://aistudio.google.com/docs/openai)
+
+## Demo unggahan dan RAG
+
+Brief menyebut SQL, Excel/CSV, serta PDF/DOCX/TXT sebagai contoh sumber. Percakapan, investigasi, dan bukti merupakan inti penugasan. Unggahan PowerPoint dan antarmuka percakapan ditambahkan untuk skenario kerja analis.
+
+1. Di beranda buat percakapan. Lampirkan workbook atau CSV dan satu SOP DOCX/PDF. Pilih **Dokumen percakapan**. Tanyakan “Berapa total kolom Volume?” dengan nama kolom persis seperti pada sumber. Buka rentang baris yang mendukung perhitungan.
+2. Tanyakan bagaimana SOP menjelaskan angka tadi. Mode lokal menampilkan kutipan yang dapat diperiksa. Untuk sintesis, buka **Sumber**, aktifkan **Gunakan Google AI untuk dokumen**, dan ajukan pertanyaan. Untuk mengindeks gambar serta membuat embedding Google pada sumber yang sudah diproses lokal, lampirkan kembali filenya dengan opsi Google aktif.
+3. Lampirkan PPTX, pilih dokumen yang ingin dibandingkan, lalu tanyakan topik pada slide tertentu. “Buka sumber [1]” membaca lagi potongan yang telah dirujuk. Panel sumber menampilkan slide, judul bagian, nomor halaman atau rentang baris sesuai format.
+4. Untuk mencocokkan lampiran dengan data emiten, hitung perubahan pendapatan EXCL di **Laporan emiten**, pilih **Laporan + dokumen** lalu tanyakan “Bagaimana penjelasan dokumen untuk angka tadi?”. Kartu jawaban menyertakan angka, kedua sel audit, dan kutipan lampiran. Relevansi narasi tetap perlu diperiksa oleh analis.
+
+### Dari file ke bukti
+
+| Pola pada JDS | Implementasi pada Spektrum |
+| --- | --- |
+| Jalur native dan visual per halaman, serta konversi Office melalui LibreOffice | PDF dibaca per halaman fisik. Halaman minim teks bisa dikirim ke Hydrogen untuk transkripsi visual. DOCX/PPTX dibaca lewat struktur native; gambar yang ditemukan dapat ditranskripsi. DOC/PPT lama dikonversi ke format Office modern. |
+| Normalisasi tabel ke Markdown dan metadata lokasi | Setiap jendela tabel native membawa salinan header, nilai baris, dan lokasi. Potongan Markdown dipakai untuk pencarian. Total, rata-rata, minimum dan maksimum satu kolom memakai seluruh baris asli yang didukung. Sel hasil OCR tetap menjadi kutipan dan perlu dicek. |
+| Potongan pencarian membawa identitas induk | Potongan prosa dibatasi 1.800 karakter dengan overlap 120; parent berupa judul bagian, halaman atau slide. DOCX tidak diberi nomor halaman tebakan. Gambar dalam tabel Word, bentuk visual kompleks dan ordering multikolom PDF belum memiliki cakupan yang setara dengan pipeline layout JDS. |
+| Embedding, retrieval, dan sumber yang bisa diperiksa | Untuk lampiran yang diproses dengan Google, satu embedding 768 dimensi dibuat per chunk menggunakan Gemini Embedding 2. Pertanyaan memperoleh embedding dalam ruang yang sama. HNSW di SurrealDB dan urutan kecocokan kata digabungkan dengan reciprocal rank; percakapan dan pilihan lampiran menyaring kandidat. |
+| Bukti percakapan | Browser menyimpan riwayat dan token percakapan dalam session storage. Server menyimpan hasil ekstraksi dan embedding per percakapan dalam SurrealKV, terpisah dari indeks emiten. Hapus percakapan untuk menghapus lampiran server. Menutup tab saja tidak menghapus indeks. |
+
+**Uji live terbatas.** Transkripsi visual halaman 3 PDF publik MTEL menghasilkan 3.780 karakter dan memuat “PaaS” serta “energi”. Kemiripan kosinus untuk pertanyaan efisiensi energi mencapai 0,7602 terhadap kutipan relevan dan 0,4730 terhadap teks pembanding tentang dividen. Pada uji API terpisah dengan satu SOP sintetis, hasil generasi menjawab bahwa operator memeriksa status settlement sebelum eskalasi dan menyertakan sumber [1]. Ukuran sampel ini belum mendukung klaim akurasi umum.
+
+[Dokumentasi Google Embeddings](https://aistudio.google.com/docs/embeddings) · [Google Document Understanding](https://aistudio.google.com/docs/document-processing)

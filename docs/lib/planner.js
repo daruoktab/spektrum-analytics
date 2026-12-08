@@ -15,14 +15,18 @@ const metricPatterns = {
   profit_before_tax: /sebelum pajak/,
   profit: /laba|rugi|profit/,
 };
-export function localPlan(input, ctx, db) {
+export function localPlan(input, ctx, db, python = false) {
   const q = input.toLowerCase().trim(),
     p = { ...ctx };
-  const unknown = () => ({ ...ctx, intent: "unknown" });
+  delete p.page;
+  delete p.document_tool;
+  delete p.peer;
+  delete p.ranking_basis;
+  const unknown = () => ({ ticker:ctx.ticker, metric:ctx.metric, year:ctx.year, intent: "unknown" });
   const tickers = db.tickers.filter((t) => aliases[t]?.test(q)),
     years = [...q.matchAll(/\b(20\d\d)\b/g)].map((m) => Number(m[1]));
   const wantsDoc =
-    /menurut|paparan|dokumen|strategi|manajemen|merger|segmen/.test(q);
+    /paparan|dokumen|strategi|manajemen|merger|segmen/.test(q);
   if (
     tickers.length > 2 ||
     (!wantsDoc &&
@@ -44,7 +48,10 @@ export function localPlan(input, ctx, db) {
     .map(([key]) => key);
   if (matched.length > 1) return unknown();
   if (matched.length) p.metric = matched[0];
-  if (tickers.length === 2) {
+  if (python && tickers.length === 2 && wantsDoc) {
+    p.intent = "document";
+    p.peer = tickers[1];
+  } else if (tickers.length === 2) {
     p.intent = "peer";
     p.peer = tickers[1];
   } else if (
@@ -52,8 +59,11 @@ export function localPlan(input, ctx, db) {
   )
     p.intent = "investigate";
   else if (wantsDoc) p.intent = "document";
-  else if (/peringkat|tertinggi|terbesar|ranking|urutkan|antar.?emiten/.test(q))
+  else if (/peringkat|tertinggi|terbesar|ranking|urutkan|antar.?emiten/.test(q)) {
     p.intent = "ranking";
+    p.ranking_basis = /kenaikan|penurunan|selisih|perubahan|naik|turun|pertumbuhan/.test(q) ? "change" : "value";
+    if (p.ranking_basis === "change" && /persen|relatif|%/.test(q)) return unknown();
+  }
   else if (
     /banding|berubah|perubahan|tumbuh|pertumbuhan|naik|turun|selisih|tren/.test(
       q,
@@ -70,5 +80,6 @@ export function localPlan(input, ctx, db) {
     if (remainder) return unknown();
     if (tickers.length && ["ranking", "peer"].includes(ctx.intent)) p.intent = "overview";
   }
+  if (p.intent !== "ranking") delete p.ranking_basis;
   return valid(p, db) ? p : unknown();
 }

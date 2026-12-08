@@ -1,24 +1,18 @@
 # Spektrum
 
-**Backend Python untuk presentasi dan VM:** gunakan [panduan VM](backend/VM.md). Paket siap pindah dapat dibuat dengan `python -m backend.bundle` setelah membangun database. UI yang sama bisa disajikan langsung oleh FastAPI atau dipisah ke GitHub Pages. Jalur Python memakai Google Gen AI SDK untuk routing serta sintesis; satu operasi numerik menghabiskan satu panggilan model. Backend Node dan Worker di bawah tetap tersedia sebagai jalur alternatif.
-
-Pratinjau publik menelusuri 68 kutipan pendek hasil ekstraksi/OCR dari lima PDF. Kutipan dibangun dengan `node scripts/export-preview.mjs` setelah membangun indeks lokal. Jalur SQLite dan Worker menggunakan teks potongan yang lebih panjang. Pratinjau tidak menjalankan model generatif.
-
-Untuk demo lokal dengan sumber asli, jalankan `node scripts/index-documents.mjs --windows-ocr`, `node scripts/export-d1.mjs`, lalu `node server.mjs` (Node 22.13+). Mode tanpa key mengeksekusi SQLite dan mengembalikan kutipan PDF. Jalankan `node scripts/evaluate-evidence.mjs` untuk memeriksa tujuh kasus pada indeks tersebut. Selama indeks belum tersedia, UI menggunakan snapshot untuk pratinjau.
-
-Untuk mengaktifkan Gemini lokal, isi `GEMINI_API_KEY` di `.env`. Daftar nama model dengan `node --env-file=.env scripts/list-gemini-models.mjs`, pilih model teks yang tersedia untuk tier proyek, isi `MODEL_ID`, lalu jalankan `node --env-file=.env server.mjs`. Key tetap di server; nama model aman ditampilkan saat presentasi.
-
-[Panduan interview dan arsitektur live](INTERVIEW.md) membahas deployment GitHub Pages + Cloudflare Workers Free + D1, pemisahan kunci Gemini, pengindeksan PDF asli dan pembuktian jawaban. Pada arsitektur live, jalur numerik mengeksekusi SQL dan jalur dokumen memanggil Gemini dengan potongan halaman hasil retrieval. Setelah konfigurasi akun selesai, jalankan `node scripts/evaluate-live.mjs` untuk mengukur lima kasus pada model yang benar-benar dipakai. Snapshot di Pages bisa dibuka tanpa koneksi ke Worker.
-
-Chatbot analitik untuk membaca laporan keuangan dan paparan publik lima emiten telekomunikasi Indonesia. Angka pendapatan, laba, aset, liabilitas, serta ekuitas dapat dilacak ke workbook, sheet, dan sel. Penjelasan manajemen memiliki rujukan ke halaman PDF dan tahun publikasinya.
+**Demo utama memakai FastAPI dan SurrealDB embedded.** Decisions API memilih operasi, Hydrogen mengisi parameter dan menyusun penjelasan dari kutipan. Agen mengambil angka dan jejak sel lewat SurrealQL serta mencari halaman dengan graph, BM25 dan indeks vektor. Untuk menjalankan dari checkout publik, pasang dependensi di venv dan jalankan `python -m backend.build --public` lalu `python -m backend.serve`. Paket VM memuat snapshot lengkap. [Panduan instalasi dan presentasi](backend/VM.md)
 
 ## Menjalankan demo
 
-Jalankan `node server.mjs` dari root proyek dengan Node.js 22 atau lebih baru, kemudian buka **http://127.0.0.1:4173**. Demo publik menggunakan aturan bahasa Indonesia dan snapshot data sehingga dapat berjalan di GitHub Pages tanpa instalasi atau kredensial. Server lokal juga menyajikan berkas Excel dan PDF asli bila tersedia di `data/raw/idx/`.
+Sesudah membuat `.venv` dan memasang lockfile dengan uv, jalankan `npm start` untuk membuka FastAPI di `http://127.0.0.1:4173`. Jika snapshot belum tersedia, launcher menyusunnya dari fakta dan kutipan publik di repo. Jalankan `python -m backend.serve` untuk port 8080. Tambahkan kunci model ke `.env` untuk mode AI. Tanpa kunci, UI mengirim rencana berbasis aturan dan FastAPI tetap menjalankan kueri pada SurrealDB.
 
-Model menerima pertanyaan, lingkup percakapan, dan katalog operasi. Server memvalidasi rencana sebelum mencari bukti. Kunci hanya dibaca di sisi server.
+Demo berpusat pada Telkom Indonesia. Dari **Arsip Telkom**, pilih dokumen untuk memulai satu percakapan, lalu cocokkan angka audit, paparan manajemen, dan keputusan RUPST. Empat emiten lain tersedia di Analitik sebagai pembanding. GitHub Pages menyajikan pratinjau dan unduhan. Untuk percakapan dengan lampiran, hubungkan FastAPI melalui HTTPS. [Paket uji lintas format](docs/data/telkom-kit.zip) · [Katalog sumber](docs/data/telkom-library.json) · [Panduan VM](backend/VM.md) · [Skenario presentasi](INTERVIEW.md)
+
+Implementasi Node/SQLite dan Worker/D1 tersedia sebagai jalur alternatif. Jalankan `node server.mjs` untuk server Node dan `node scripts/evaluate-evidence.mjs` untuk pengujian indeks SQLite pembanding.
 
 ## Alur presentasi
+
+Bagian **Analitik** menampilkan seri ARPU segmen mobile Telkomsel untuk lima kuartal, Q2 2025 hingga Q2 2026. Di backend, SurrealDB menyimpan tanggal akhir kuartal bertipe `datetime`, lalu memfilter observasi dengan indeks unik seri dan tanggal. Pratinjau Pages memakai snapshot angka yang sama. [Data dan sumber](docs/data/arpu-telkomsel.json) · [Panduan demo](INTERVIEW.md#skenario-live)
 
 | Pertanyaan | Yang bisa ditunjukkan |
 | --- | --- |
@@ -33,8 +27,8 @@ Model menerima pertanyaan, lingkup percakapan, dan katalog operasi. Server memva
 
 - **Excel** — lima laporan tahunan FY2025 dari BEI berisi kolom tahun berjalan dan pembanding FY2024. Tujuh pos untuk tiap emiten dan tahun menghasilkan 70 fakta. Laba tahun berjalan mencakup bagian kepentingan nonpengendali. Aset dan liabilitas adalah posisi pada akhir periode. Nilai negatif tetap dipertahankan.
 - **Satuan** — TLKM menyajikan nilai dalam miliar rupiah. ISAT, EXCL, MTEL, dan TBIG menyajikan dalam juta rupiah. Angka jawaban memakai miliar rupiah. Bukti menyimpan nilai dan satuan asli.
-- **PDF** — delapan ringkasan halaman terkurasi dari lima paparan. Pencarian memilih bagian relevan menurut emiten, kata kunci, dan tahun. Pertanyaan investigasi hanya memakai konteks PDF yang menyangkut tahun analisis. Misalnya, paparan ISAT tahun 2023 membahas hasil 2022. Angka tahunan saja tidak menunjukkan besarnya kontribusi merger atau kebijakan tertentu.
-- **Lingkup** — program menangani profil Excel BEI yang digunakan kelima laporan ini. Pembaca mengambil metadata dan pos konsolidasian pada sheet yang sesuai. Penambahan format spreadsheet lain atau pengindeksan PDF baru memerlukan perluasan profil atau korpus. Dua observasi tahunan mendukung perbandingan antarperiode, bukan analisis musiman.
+- **PDF** — 68 potongan dari 54 halaman fisik pada lima paparan, dengan kutipan pendek untuk Pages. Pencarian memilih bagian relevan menurut emiten, kata kunci, dan tahun. Pertanyaan investigasi hanya memakai konteks PDF yang menyangkut tahun analisis. Misalnya, paparan ISAT tahun 2023 membahas hasil 2022. Angka tahunan saja tidak menunjukkan besarnya kontribusi merger atau kebijakan tertentu.
+- **Lingkup** — importer BEI membaca metadata dan pos konsolidasian untuk lima workbook. Dua tahun fiskal mendukung perbandingan tahunan. Untuk file unggahan, agen membaca sheet dan header saat percakapan berlangsung. Pertanyaan agregasi memakai baris tabel, sedangkan pencarian teks memakai potongan dengan salinan header. [Algoritma Excel, contoh, dan batas format](backend/TABULAR.md)
 - **Perbandingan** — peringkat memakai metrik yang sama untuk tiap emiten. Kelompok usaha dapat berkaitan dan emiten menara memiliki model bisnis berbeda dari operator seluler. Aplikasi tidak menjumlahkan nilai kelimanya sebagai total industri.
 
 ## Komponen
@@ -46,10 +40,10 @@ Model menerima pertanyaan, lingkup percakapan, dan katalog operasi. Server memva
 | `docs/lib/planner.js` dan `server/model.mjs` | Dua cara memetakan pertanyaan ke operasi, metrik, emiten, dan tahun. |
 | `docs/lib/analysis.js` | Perhitungan, peringkat, perbandingan dua emiten, dan pengumpulan bukti. |
 | `docs/lib/retrieval.js` | Pemilihan bukti dokumen dan pembatasan periode. |
-| `docs/app.js` | Antarmuka, konteks pertanyaan lanjutan dan tautan bukti. |
+| `docs/index.html` dan `docs/chat.js` | Beranda presentasi, analitik interaktif, percakapan, lampiran dan sitasi. |
 | `server.mjs` | Server lokal, koneksi model serta akses berkas sumber berdasarkan daftar yang diperbolehkan. |
 
-Pendekatan ini membawa pola pemisahan analisis tabel, bukti dokumen, dan percakapan ke implementasi mandiri. Indeks 70 fakta cukup kecil untuk dimuat di browser. Pencarian dokumen bersifat leksikal dan beroperasi pada ringkasan terkurasi. Pertanyaan bebas di luar cakupan bisa memerlukan klarifikasi atau model yang lebih baik.
+Pendekatan ini membawa pola pemisahan analisis tabel, bukti dokumen, dan percakapan ke implementasi mandiri. Indeks 70 fakta cukup kecil untuk dimuat di browser. Pratinjau browser mencari kutipan pendek. Pada FastAPI, SurrealDB menelusuri graf dan menggabungkan hasil pencarian teks dan vektor. Pertanyaan bebas di luar cakupan bisa memerlukan klarifikasi atau model yang lebih baik.
 
 ## Reproduksi dan pengujian
 
@@ -65,3 +59,5 @@ Snapshot dan sitasi disertakan di repo. Salinan dokumen lengkap berada di direkt
 ## GitHub Pages
 
 Pilih **Settings → Pages → Source → GitHub Actions**, lalu jalankan workflow manual **Publish Spektrum**. Workflow menguji kode dan mengunggah `docs/`. Seluruh URL aset memakai path relatif agar demo berjalan di bawah nama repo. Mode model API membutuhkan server lokal atau backend terpisah.
+
+Beranda chat menerima lampiran melalui FastAPI. Unggah PDF, presentasi, Word, spreadsheet atau teks, lalu pilih sumber yang disertakan. Mode Google menggunakan transkripsi visual dan Gemini Embedding 2. [Panduan unggahan dan contoh pertanyaan](INTERVIEW.md#demo-unggahan-dan-rag)
