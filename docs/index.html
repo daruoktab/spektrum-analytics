@@ -43,18 +43,18 @@
         <div class="cap-grid">
           <article>
             <div class="glyph upload-icon" aria-hidden="true">↑</div>
-            <h3>Mulai percakapan</h3>
-            <p>Unggah berkas atau tempelkan kutipan yang ingin Anda bahas. Spektrum membaca teks PDF per halaman dan memisahkan tabel pada lembar Excel. Gambar yang menyertai teks atau tabel dapat dibuka di lokasi asalnya. Di panel Sumber, pilih dokumen untuk pertanyaan berikutnya.</p>
+            <h3>Siapkan sumber</h3>
+            <p>Unggah berkas atau tempel kutipan yang ingin Anda bahas. Di panel <strong>Sumber</strong>, pilih dokumen untuk pertanyaan Anda. Anda bisa membaca PDF per halaman, memeriksa isi lembar Excel, dan membuka visual yang ditemukan saat berkas dibaca.</p>
           </article>
           <article>
             <div class="glyph table-icon" aria-hidden="true">Σ</div>
-            <h3>Tanyakan angka dan konteksnya</h3>
-            <p>Misalnya, tanyakan bagaimana penjualan berubah dan apa yang menjelaskannya. Spektrum dapat menghitung perubahan dari tabel, mencari keterangan pendukung di laporan, dan menjelaskan sejauh mana dokumen mendukung kesimpulan itu.</p>
+            <h3>Tanyakan isi dokumen</h3>
+            <p>Bandingkan dua laporan, minta ringkasan, atau tanyakan bagaimana penjualan berubah. Spektrum menghitung perubahan dari baris tabel, lalu mencari apakah laporan menjelaskan penyebabnya.</p>
           </article>
           <article>
             <div class="glyph quote-icon" aria-hidden="true">“</div>
             <h3>Periksa sumber jawaban</h3>
-            <p>Buka kutipan untuk membaca teks yang mendukung jawaban. Untuk hasil hitungan atau grafik, cocokkan angkanya dengan baris atau sel yang dirujuk. Anda bisa membuka kembali rujukan dalam percakapan dan mengganti pilihan berkas untuk pertanyaan berikutnya. Jika bukti belum cukup, Spektrum menyampaikannya.</p>
+            <p>Klik nomor kutipan untuk membuka halaman, slide, atau tabel yang dirujuk. Pada grafik, Anda bisa menelusuri titik data ke baris asal. Hasil pembacaan PDF dapat diunduh sebagai Markdown, termasuk tabel dan visual yang berhasil dibaca.</p>
           </article>
         </div>
       </section>
@@ -64,7 +64,7 @@
             <h2 id="architecture-title">Arsitektur Spektrum</h2>
             <a class="fullscreen-action" id="diagram-present" href="./arsitektur.svg" target="_blank" rel="noreferrer">Layar penuh <span aria-hidden="true">⛶</span></a>
           </div>
-          <p>Gemini Decision memilih cara menjawab. Menampilkan daftar berkas cukup dengan membaca koleksi percakapan. Untuk menjelaskan perubahan angka, Spektrum dapat menggabungkan perhitungan dari tabel dengan keterangan dalam laporan. Hydrogen menyusun penjelasannya dan Anda dapat membuka sumber yang dirujuk.</p>
+          <p>Spektrum mengolah unggahan sesuai formatnya. Saat Anda bertanya, Gemini Decision menentukan cara mencari bukti, menghitung angka, atau membuka sumber. Jika jawaban perlu disusun oleh model, Decision memilih Flash-Lite atau Hydrogen sesuai permintaan.</p>
         </div>
         <figure class="poster">
           <div class="poster-image" id="diagram-canvas">
@@ -80,19 +80,19 @@
         <dl class="model-roles" aria-label="Peran model Google AI">
           <div>
             <dt>Gemini Embedding 2</dt>
-            <dd>Membantu menemukan bagian yang maknanya mirip dengan pertanyaan meski kata-katanya berbeda. Pencarian ini memakai indeks berkas yang dibuat saat Google AI aktif.</dd>
+            <dd>Membantu menemukan bagian yang relevan berdasarkan makna, misalnya ketika laporan memakai istilah berbeda dari pertanyaan Anda.</dd>
           </div>
           <div>
-            <dt>Gemini Decision</dt>
-            <dd>Membaca maksud pertanyaan dan konteks percakapan, lalu dalam satu panggilan yang sama memilih tindakan serta menentukan apakah pertanyaan memakai Gemini 3.5 Flash-Lite atau Gemini 4 Hydrogen.</dd>
+            <dt>Gemini Decision 1</dt>
+            <dd>Menentukan langkah sesuai pertanyaan dan memilih model bila diperlukan. Decision juga menyeleksi visual saat PDF dibaca dan dapat menilai apakah bukti perlu diperiksa lagi.</dd>
           </div>
           <div>
             <dt>Gemini 3.5 Flash-Lite</dt>
-            <dd>Menangani tugas ringan berlatensi rendah saat dipilih Decision: klarifikasi singkat, olah kutipan yang ditempel, ekstraksi parameter rencana, dan pemetaan kolom grafik.</dd>
+            <dd>Menangani permintaan singkat, seperti menjelaskan kutipan, memperjelas pertanyaan, atau memilih kolom yang sesuai untuk grafik.</dd>
           </div>
           <div>
             <dt>Gemini 4 Hydrogen</dt>
-            <dd>Dipilih Decision untuk sintesis analitis dan penalaran mendalam lintas dokumen memakai kutipan serta hasil hitung dari Spektrum, serta membaca teks pada gambar atau halaman pindai.</dd>
+            <dd>Menyusun analisis yang perlu menggabungkan laporan dan hasil hitung. Hydrogen juga membaca teks dari gambar dan halaman pindai.</dd>
           </div>
         </dl>
       </section>

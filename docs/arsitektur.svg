@@ -1,243 +1,197 @@
-<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1920" height="1080" viewBox="0 0 1920 1080" role="img" aria-labelledby="title desc">
-<title id="title">Spektrum · Dari unggahan hingga jawaban yang dapat ditelusuri</title>
-<desc id="desc">Spektrum memeriksa unggahan dan menyimpan baris tabel serta potongan teks dengan lokasi aslinya. Saat Google AI aktif, Gemini Hydrogen dapat menyalin teks dari gambar dan Gemini Embedding 2 membantu pencarian berdasarkan makna. Google AI aktif di percakapan baru jika koneksinya dikonfigurasi. Dengan atau tanpa berkas, Gemini Decision memilih tindakan sekaligus menentukan apakah permintaan ditangani Gemini 3.5 Flash-Lite (tugas ringan) atau Gemini 4 Hydrogen (analisis mendalam). Spektrum dapat langsung menanggapi permintaan sederhana. Untuk tren beserta penyebabnya, Spektrum menghitung perubahan dari tabel dan mencari bukti di laporan. Jawaban mendahulukan hasil yang terukur, menyertakan sumber, dan menyatakan bila data atau bukti penyebab belum cukup. Pengguna dapat membuka rujukan pada halaman, gambar, atau sel sumber.</desc>
-<defs>
-<marker id="a-navy" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0 0L9 5L0 10L2.5 5Z" fill="#142e3f"/></marker>
-<marker id="a-teal" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0 0L9 5L0 10L2.5 5Z" fill="#006855"/></marker>
-<marker id="a-blue" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0 0L9 5L0 10L2.5 5Z" fill="#28528a"/></marker>
-<marker id="a-orange" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0 0L9 5L0 10L2.5 5Z" fill="#94411e"/></marker>
-<marker id="a-plum" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0 0L9 5L0 10L2.5 5Z" fill="#755179"/></marker>
-<marker id="a-light" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0 0L9 5L0 10L2.5 5Z" fill="#e1eceb"/></marker>
-<marker id="a-lavender" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0 0L9 5L0 10L2.5 5Z" fill="#e7d6eb"/></marker>
-<symbol id="i-chat" viewBox="0 0 24 24"><path d="M3 4h18v13H9l-5 4v-4H3z M7 8h10 M7 12h6" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/></symbol>
-<symbol id="i-sheet" viewBox="0 0 24 24"><path d="M3 3h18v18H3z M3 9h18 M3 15h18 M10 9v12" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/></symbol>
-<symbol id="i-page" viewBox="0 0 24 24"><path d="M5 2h10l5 5v15H5z M14 2v6h6 M8 12h9 M8 16h7" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/></symbol>
-<symbol id="i-route" viewBox="0 0 24 24"><path d="M3 12h5m0 0 6-7h6M8 12l6 7h6m-3-17 3 3-3 3m0 8 3 3-3 3" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/></symbol>
-<symbol id="i-sum" viewBox="0 0 24 24"><path d="M18 3H5l8 9-8 9h13" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/></symbol>
-<symbol id="i-search" viewBox="0 0 24 24"><path d="M16 16l5 5 M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0z" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/></symbol>
-<symbol id="i-stack" viewBox="0 0 24 24"><path d="M2 8l10-5 10 5-10 5z M2 12l10 5 10-5 M2 16l10 5 10-5" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/></symbol>
-<symbol id="i-file" viewBox="0 0 24 24"><path d="M4 3h10l5 5v13H4z M14 3v6h5" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/></symbol>
-<symbol id="i-check" viewBox="0 0 24 24"><path d="M3 12l6 6L21 5" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/></symbol>
-</defs>
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080" role="img" aria-labelledby="title description">
+  <title id="title">Spektrum · Dari berkas ke jawaban bersumber</title>
+  <desc id="description">Unggahan diproses menurut format. PDF digital menjadi Markdown per halaman dan visual terpilih disertakan. Tabel asli menyimpan struktur serta lokasi sumber. Dalam percakapan, Gemini Decision memilih tindakan dan model bila diperlukan. Engine mencari bukti atau menghitung dari tabel. Flash-Lite atau Hydrogen menggunakan hasilnya. Agen dapat meminta pemeriksaan lanjutan sebelum jawaban ditampilkan bersama rujukan.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto">
+      <path d="M0 0l10 5-10 5 3-5z" fill="#376358"/>
+    </marker>
+    <marker id="review-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto">
+      <path d="M0 0l10 5-10 5 3-5z" fill="#705479"/>
+    </marker>
+    <marker id="legend-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto">
+      <path d="M0 0l10 5-10 5 3-5z" fill="#bfdfd2"/>
+    </marker>
+    <style>
+      text { font-family: 'Segoe UI', Arial, sans-serif; font-size: 18px; fill: #314d45; }
+      .title { font-family: Georgia, serif; font-size: 49px; letter-spacing: -1.35px; }
+      .section { font-size: 27px; font-weight: 700; fill: #173a31; }
+      .card-title { font-size: 23px; font-weight: 700; }
+      .label { font-size: 14px; font-weight: 700; letter-spacing: 1px; }
+      .strong { font-size: 18px; font-weight: 700; }
+      .small { font-size: 17px; }
+      .note { font-size: 16px; }
+      .ink { fill: #173a31; }
+      .muted { fill: #516960; }
+      .blue { fill: #274e70; }
+      .purple { fill: #5e4068; }
+      .amber { fill: #784527; }
+      .white { fill: #fff; }
+      .mint { fill: #bce1d1; }
+      .light { fill: #e0eee8; }
+      .line { stroke: #376358; stroke-width: 2; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+      .review { stroke: #705479; stroke-dasharray: 7 5; marker-end: url(#review-arrow); }
+      .card { fill: #fff; stroke: #d0ded5; }
+      .process { fill: #eaf4ee; }
+      .document { fill: #eaf1f8; }
+      .model { fill: #f2edf5; }
+      .input { fill: #fbf0e4; }
+      .subtle { fill: #f1f4ed; }
+    </style>
+  </defs>
 
-<style>
-  text { font-family: 'Segoe UI', Arial, sans-serif; fill: #354d59; font-size: 17px; }
-  .heading { fill: #142e3f; font-size: 26px; font-weight: 670; }
-  .title { font-size: 36px; font-weight: 670; }
-  .card-title { font-size: 22px; font-weight: 670; }
-  .subheading { font-size: 18px; font-weight: 670; }
-  .label { font-size: 13px; font-weight: 700; letter-spacing: 0.65px; }
-  .small { font-size: 16px; }
-  .quiet { fill: #526870; }
-  .navy { fill: #142e3f; }
-  .teal { fill: #006855; }
-  .blue { fill: #28528a; }
-  .orange { fill: #94411e; }
-  .plum { fill: #755179; }
-  .white { fill: #fff; }
-  .light { fill: #e1eceb; }
-  .mint { fill: #b4dfd0; }
-  .lavender { fill: #e7d6eb; }
-  .panel { fill: #fff; stroke: #cbd6d4; }
-  .table { fill: #edf6f0; }
-  .text { fill: #edf2f9; }
-  .model { fill: #f3eef5; }
-  .neutral { fill: #f4f5f0; }
-  .upload { fill: #fbf0e5; }
-  .arrow { fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-  .conditional { stroke-dasharray: 6 4; }
-  .legend-arrow, .return { stroke-width: 2.4; }
-  .swatch { stroke-width: 2.5; }
-</style>
+  <rect width="1920" height="1080" fill="#f8f8f1"/>
+  <rect width="1920" height="108" fill="#15382f"/>
+  <rect x="34" y="24" width="5" height="61" rx="2.5" fill="#88cbb0"/>
+  <text x="54" y="36" class="label mint">SPEKTRUM · ARSITEKTUR AGEN DOKUMEN</text>
+  <text x="52" y="82" class="title white">Dari berkas ke jawaban bersumber</text>
 
-<rect width="1920" height="1080" rx="9" fill="#f9f8f3"/>
-<rect width="1920" height="90" rx="9" fill="#142e3f"/>
-<rect x="32" y="17" width="4" height="55" rx="2" fill="#75d3aa"/>
-<text x="48" y="33" class="label mint">SPEKTRUM / ARSITEKTUR SISTEM</text>
-<text x="46" y="69" class="title white">Dari unggahan hingga jawaban yang dapat ditelusuri</text>
-<g aria-label="Cara membaca diagram">
-  <path d="M1038 16v58" fill="none" stroke="#527079"/>
-  <text x="1070" y="24" class="label mint">CARA MEMBACA DIAGRAM</text>
-  <path d="M1070 44h38" class="arrow legend-arrow" stroke="#e1eceb" marker-end="url(#a-light)"/>
-  <text x="1120" y="50" class="small white">Urutan proses</text>
-  <path d="M1292 44h38" class="arrow legend-arrow conditional" stroke="#e7d6eb" marker-end="url(#a-lavender)"/>
-  <text x="1342" y="50" class="small white">Jika fitur digunakan</text>
-  <path d="M1619 38v11h-36V38" class="arrow legend-arrow" stroke="#e7d6eb" marker-end="url(#a-lavender)"/>
-  <text x="1632" y="50" class="small white">Pertanyaan lanjutan</text>
+  <g aria-label="Legenda">
+    <path d="M1240 21v65" stroke="#507569"/>
+    <path d="M1272 34h37" class="line" style="stroke:#bfdfd2;marker-end:url(#legend-arrow)"/>
+    <text x="1321" y="40" class="small white">Alur proses</text>
+    <path d="M1528 34h37" class="line" style="stroke:#e4cee9;stroke-dasharray:7 5;marker-end:url(#legend-arrow)"/>
+    <text x="1577" y="40" class="small white">Langkah jika diperlukan</text>
+    <rect x="1272" y="63" width="15" height="15" rx="3" class="document"/>
+    <text x="1297" y="77" class="small light">Dokumen</text>
+    <rect x="1400" y="63" width="15" height="15" rx="3" class="process"/>
+    <text x="1425" y="77" class="small light">Data &amp; perhitungan</text>
+    <rect x="1615" y="63" width="15" height="15" rx="3" class="model"/>
+    <text x="1640" y="77" class="small light">Model Gemini</text>
+  </g>
 
-  <rect x="1070" y="64" width="16" height="13" rx="3" class="swatch upload" stroke="#da9e72"/>
-  <text x="1096" y="76" class="small white">Masukan pengguna</text>
-  <rect x="1292" y="64" width="16" height="13" rx="3" class="swatch table" stroke="#75d3aa"/>
-  <text x="1318" y="76" class="small white">Tabel dan angka</text>
-  <rect x="1490" y="64" width="16" height="13" rx="3" class="swatch text" stroke="#9cbce9"/>
-  <text x="1516" y="76" class="small white">Teks dan kutipan</text>
-  <rect x="1691" y="64" width="16" height="13" rx="3" class="swatch model" stroke="#c8a9d2"/>
-  <text x="1717" y="76" class="small white">Google AI</text>
-</g>
+  <g aria-label="Pengolahan berkas">
+    <text x="32" y="148" class="section">Saat berkas diunggah</text>
+    <text x="1888" y="145" text-anchor="end" class="small muted">Setiap percakapan memiliki koleksi sendiri.</text>
 
-<g aria-label="Saat berkas diunggah">
-  <text x="32" y="127" class="heading">Sistem membaca dan mengindeks berkas baru</text>
-  <text x="1888" y="125" text-anchor="end" class="small plum">Google AI pada unggahan membantu menyalin teks dari gambar dan mencari isi berdasarkan makna.</text>
-  <rect x="32" y="146" width="1856" height="277" rx="9" class="panel"/>
+    <rect x="32" y="168" width="272" height="244" rx="13" class="input"/>
+    <text x="51" y="201" class="card-title amber">Unggah dan periksa</text>
+    <text x="51" y="236">PDF, Word, PowerPoint</text>
+    <text x="51" y="261">Excel, CSV, TSV</text>
+    <text x="51" y="286">Markdown, teks, gambar</text>
+    <path d="M51 307h234" stroke="#e3cebc"/>
+    <text x="51" y="333" class="small">Cek format dan ukuran.</text>
+    <text x="51" y="357" class="small">Kenali unggahan duplikat.</text>
+    <text x="51" y="381" class="small">Laporkan bagian yang terlewat.</text>
+    <path d="M306 289h23" class="line" marker-end="url(#arrow)"/>
 
-  <rect x="50" y="163" width="250" height="222" rx="9" class="upload"/>
-  <use xlink:href="#i-file" x="65" y="173" width="25" height="25" color="#94411e"/>
-  <text x="101" y="195" class="card-title orange">Unggah berkas</text>
-  <text x="65" y="228">XLSX · CSV · TSV</text>
-  <text x="65" y="253">PDF · DOCX · PPTX</text>
-  <text x="65" y="278">DOC · PPT · TXT · MD</text>
-  <text x="65" y="303">PNG · JPEG</text>
-  <text x="65" y="340" class="small quiet">Tambahkan berkas baru ke</text>
-  <text x="65" y="361" class="small quiet">percakapan kapan saja.</text>
-  <path d="M301 272H320" class="arrow" stroke="#94411e" marker-end="url(#a-orange)"/>
+    <rect x="334" y="168" width="689" height="244" rx="13" class="card"/>
+    <text x="353" y="201" class="card-title ink">Olah isi menurut format</text>
+    <rect x="350" y="215" width="657" height="61" rx="9" class="document"/>
+    <text x="363" y="238" class="strong blue">PDF digital → Markdown per halaman</text>
+    <text x="363" y="261" class="small">Pertahankan nomor halaman, orientasi, dan tabel yang dikenali dari tata letak.</text>
+    <rect x="350" y="283" width="657" height="61" rx="9" class="model"/>
+    <text x="363" y="306" class="strong purple">Decision memilih visual · Hydrogen membaca teks gambar</text>
+    <text x="363" y="329" class="small">Potong grafik terpilih dengan konteksnya. Transkripsikan halaman pindai.</text>
+    <rect x="350" y="351" width="657" height="48" rx="9" class="process"/>
+    <text x="363" y="381" class="small"><tspan class="strong ink">Tabel asli</tspan><tspan> · Pisahkan tabel dan simpan kolom, baris, serta posisi sel.</tspan></text>
+    <path d="M1025 289h43" class="line" marker-end="url(#arrow)"/>
 
-  <rect x="324" y="163" width="250" height="222" rx="9" class="neutral"/>
-  <use xlink:href="#i-check" x="339" y="173" width="25" height="25" color="#142e3f"/>
-  <text x="375" y="195" class="card-title navy">Periksa berkas</text>
-  <text x="339" y="228">Validasi format dan ukuran.</text>
-  <text x="339" y="253">Cek struktur berkas Office.</text>
-  <text x="339" y="278">Deteksi berkas duplikat.</text>
-  <text x="339" y="340" class="small quiet">Laporkan masalah berkas</text>
-  <text x="339" y="361" class="small quiet">dan bagian yang dilewati.</text>
-  <path d="M574 272H588V212H601" class="arrow" stroke="#006855" marker-end="url(#a-teal)"/>
-  <path d="M588 272V327H601" class="arrow" stroke="#28528a" marker-end="url(#a-blue)"/>
+    <rect x="1074" y="168" width="406" height="244" rx="13" class="card"/>
+    <text x="1093" y="201" class="card-title ink">Berkas dan indeks di SurrealDB</text>
+    <text x="1093" y="237" class="strong blue">Isi dan lokasi sumber</text>
+    <text x="1093" y="261" class="small">Simpan berkas asli, potongan Markdown,</text>
+    <text x="1093" y="283" class="small">visual terpilih, dan struktur tabel.</text>
+    <rect x="1091" y="305" width="372" height="86" rx="9" class="model"/>
+    <text x="1104" y="331" class="strong purple">Gemini Embedding 2</text>
+    <text x="1104" y="354" class="small">Indeks vektor 768 dimensi untuk mencari</text>
+    <text x="1104" y="376" class="small">isi yang maknanya mirip.</text>
+    <path d="M1482 289h44" class="line" marker-end="url(#arrow)"/>
 
-  <rect x="605" y="163" width="561" height="100" rx="9" class="table"/>
-  <use xlink:href="#i-sheet" x="620" y="171" width="25" height="25" color="#006855"/>
-  <text x="656" y="193" class="card-title teal">Pisahkan tabel pada lembar kerja</text>
-  <text x="620" y="222">Simpan tiap tabel dengan header, baris, dan koordinat sel.</text>
-  <text x="620" y="246">Catatan, gambar, dan rujukan grafik tetap terikat ke lembar asal.</text>
+    <rect x="1532" y="168" width="356" height="244" rx="13" class="document"/>
+    <text x="1551" y="201" class="card-title blue">Pembaca dan ekspor</text>
+    <text x="1551" y="238" class="strong blue">Buka sumber pada lokasi aslinya</text>
+    <text x="1551" y="262" class="small">Halaman PDF, slide, atau baris tabel.</text>
+    <text x="1551" y="285" class="small">Lihat tabel dan visual dalam konteks.</text>
+    <path d="M1551 305h318" stroke="#c8d7e5"/>
+    <text x="1551" y="333" class="strong blue">Simpan hasil pembacaan PDF</text>
+    <text x="1551" y="357" class="small">Markdown per halaman atau dokumen.</text>
+    <text x="1551" y="380" class="small">Jika ada gambar, unduh paket ZIP.</text>
+  </g>
 
-  <rect x="605" y="276" width="561" height="109" rx="9" class="text"/>
-  <use xlink:href="#i-page" x="620" y="284" width="25" height="25" color="#28528a"/>
-  <text x="656" y="306" class="card-title blue">Baca isi sesuai format</text>
-  <text x="620" y="329" class="small">PDF → Markdown per halaman. Word dan slide → teks, tabel, gambar.</text>
-  <text x="620" y="352" class="small plum">Gambar atau halaman pindai → transkripsi visual oleh Hydrogen.</text>
-  <text x="620" y="374" class="small quiet">Setiap bagian menyimpan lokasi yang bisa dibuka dari jawaban.</text>
-  <path d="M1166 212H1182V272H1198" class="arrow" stroke="#006855" marker-end="url(#a-teal)"/>
-  <path d="M1166 327H1182V272" class="arrow" stroke="#28528a"/>
+  <g aria-label="Alur penjawaban">
+    <text x="32" y="461" class="section">Saat pengguna bertanya</text>
+    <text x="1888" y="459" text-anchor="end" class="small muted">Contoh · “Bagaimana penjualan berubah, dan apa penyebabnya menurut laporan?”</text>
 
-  <rect x="1202" y="163" width="349" height="222" rx="9" class="neutral"/>
-  <use xlink:href="#i-stack" x="1217" y="173" width="25" height="25" color="#142e3f"/>
-  <text x="1253" y="195" class="card-title navy">Indeks berkas di SurrealDB</text>
-  <text x="1217" y="228">Simpan teks dan baris tabel</text>
-  <text x="1217" y="251">dalam potongan yang bisa dicari.</text>
-  <text x="1217" y="280">Tautkan tiap potongan ke berkas</text>
-  <text x="1217" y="303">dan lokasi aslinya.</text>
-  <text x="1217" y="339" class="small quiet">Istilah dicari di isi, nama berkas,</text>
-  <text x="1217" y="361" class="small quiet">dan lokasi yang tersimpan.</text>
-  <path d="M1552 272H1579" class="arrow conditional" stroke="#755179" marker-end="url(#a-plum)"/>
+    <rect x="32" y="482" width="306" height="302" rx="13" class="card"/>
+    <text x="50" y="516" class="card-title ink">Ajukan pertanyaan</text>
+    <text x="50" y="548" class="small">Pilih berkas, tempel kutipan,</text>
+    <text x="50" y="571" class="small">atau lanjutkan pembahasan.</text>
+    <rect x="48" y="593" width="274" height="172" rx="9" class="model"/>
+    <text x="62" y="623" class="strong purple">Gemini Decision 1</text>
+    <text x="62" y="650" class="small">Tentukan tindakan dan sumber.</text>
+    <text x="62" y="673" class="small">Pilih kolom atau periode.</text>
+    <text x="62" y="707" class="small">Jika perlu menyusun jawaban,</text>
+    <text x="62" y="730" class="small">pilih model yang sesuai.</text>
+    <path d="M340 636h29" class="line" marker-end="url(#arrow)"/>
 
-  <rect x="1584" y="163" width="286" height="222" rx="9" class="model"/>
-  <use xlink:href="#i-search" x="1599" y="173" width="25" height="25" color="#755179"/>
-  <text x="1635" y="195" class="card-title plum">Gemini Embedding 2</text>
-  <text x="1599" y="228">Ubah potongan teks menjadi</text>
-  <text x="1599" y="252">vektor, yaitu deret angka</text>
-  <text x="1599" y="276">yang mewakili makna teks.</text>
-  <text x="1599" y="300">Sistem membandingkannya</text>
-  <text x="1599" y="324">dengan vektor pertanyaan.</text>
-  <text x="1599" y="360" class="small plum">Makna serupa, kata bisa berbeda.</text>
+    <rect x="375" y="482" width="509" height="302" rx="13" class="card"/>
+    <text x="393" y="516" class="card-title ink">Spektrum menyiapkan bukti</text>
+    <rect x="391" y="532" width="477" height="92" rx="9" class="document"/>
+    <text x="405" y="557" class="strong blue">Cari isi dokumen</text>
+    <text x="405" y="581" class="small">Cocokkan kata pada isi dan metadata sumber.</text>
+    <text x="405" y="604" class="small">Jika ada vektor, gabungkan peringkat keduanya.</text>
+    <rect x="391" y="631" width="477" height="69" rx="9" class="process"/>
+    <text x="405" y="656" class="strong ink">Hitung dari baris tabel asli</text>
+    <text x="405" y="681" class="small">Periksa kolom dan satuan. Hitung dengan Decimal.</text>
+    <rect x="391" y="707" width="477" height="60" rx="9" class="subtle"/>
+    <text x="405" y="733" class="strong ink">Tindakan langsung</text>
+    <text x="405" y="754" class="note">Daftar berkas atau buka rujukan tanpa generasi teks.</text>
+    <path d="M886 636h32" class="line" marker-end="url(#arrow)"/>
+    <path d="M922 752h-34" class="line review"/>
 
-  <text x="50" y="406" class="small quiet">Berkas siap dipilih sebagai sumber. Tabel dapat dihitung dari baris aslinya dan kutipan dapat ditelusuri ke lokasinya.</text>
-</g>
+    <rect x="924" y="482" width="510" height="302" rx="13" class="card"/>
+    <text x="942" y="516" class="card-title ink">Model menelaah dan menulis</text>
+    <rect x="940" y="532" width="478" height="95" rx="9" class="model"/>
+    <text x="955" y="557" class="strong purple">Gemini 3.5 Flash-Lite</text>
+    <text x="955" y="581" class="small">Klarifikasi singkat, ringkasan sederhana,</text>
+    <text x="955" y="604" class="small">atau pemilihan kolom untuk grafik.</text>
+    <rect x="940" y="634" width="478" height="96" rx="9" class="model"/>
+    <text x="955" y="659" class="strong purple">Gemini 4 Hydrogen</text>
+    <text x="955" y="683" class="small">Analisis lintas dokumen dan penjelasan tren</text>
+    <text x="955" y="706" class="small">berdasarkan hitungan dan kutipan yang tersedia.</text>
+    <text x="942" y="758" class="small purple">Perlu bukti lagi? Model mengusulkan pemeriksaan.</text>
+    <path d="M1436 636h29" class="line" marker-end="url(#arrow)"/>
 
-<g aria-label="Saat pengguna bertanya">
-  <text x="32" y="460" class="heading">Gemini Decision memilih jalur sesuai pertanyaan</text>
-  <text x="1888" y="458" text-anchor="end" class="small plum">Agen dokumen memakai Gemini Decision untuk memilih tindakan sesuai pertanyaan dan sumber.</text>
-  <rect x="32" y="478" width="302" height="329" rx="9" class="panel"/>
-  <use xlink:href="#i-chat" x="49" y="491" width="25" height="25" color="#142e3f"/>
-  <text x="85" y="513" class="card-title navy">Ajukan pertanyaan</text>
-  <text x="49" y="547">Pilih berkas atau tempel kutipan.</text>
-  <text x="49" y="572">Tanyakan isi yang ingin dibahas.</text>
-  <rect x="49" y="594" width="268" height="172" rx="9" class="upload"/>
-  <text x="62" y="620" class="label orange">CONTOH PERMINTAAN</text>
-  <text x="62" y="648">“Spektrum bisa apa?”</text>
-  <text x="62" y="675">“Ringkas isi kutipan ini.”</text>
-  <text x="62" y="702">“Bagaimana tren penjualan, dan</text>
-  <text x="62" y="726">apa penyebabnya menurut</text>
-  <text x="62" y="750">laporan?”</text>
-  <path d="M335 640H361" class="arrow" stroke="#755179" marker-end="url(#a-plum)"/>
+    <rect x="1471" y="482" width="417" height="302" rx="13" fill="#15382f"/>
+    <text x="1491" y="516" class="card-title white">Jawaban dan rujukan</text>
+    <text x="1491" y="552" class="strong mint">Validasi sebelum ditampilkan</text>
+    <text x="1491" y="576" class="small light">Periksa rujukan dan angka dari jalur hitung.</text>
+    <text x="1491" y="599" class="small light">Jelaskan jika bukti belum cukup.</text>
+    <path d="M1491 620h377" stroke="#55786a"/>
+    <text x="1491" y="648" class="strong mint">Buka kembali bukti</text>
+    <text x="1491" y="672" class="small light">Sitasi membuka halaman atau tabel.</text>
+    <text x="1491" y="695" class="small light">Titik grafik merujuk baris asal.</text>
+    <text x="1491" y="738" class="small light">Lihat model dan alat di rincian jawaban.</text>
+    <text x="1491" y="761" class="small light">Lanjutkan pertanyaan dari konteks sebelumnya.</text>
 
-  <rect x="366" y="478" width="349" height="329" rx="9" class="panel"/>
-  <use xlink:href="#i-route" x="382" y="491" width="25" height="25" color="#755179"/>
-  <text x="418" y="513" class="card-title plum">Gemini Decision</text>
-  <text x="382" y="547">Decision membaca pertanyaan</text>
-  <text x="382" y="572">dan konteks dokumen terpilih.</text>
-  <rect x="382" y="594" width="317" height="160" rx="9" class="model"/>
-  <text x="394" y="621" class="subheading plum">Tindakan dan tingkat model</text>
-  <text x="394" y="649" class="small">Tentukan aksi dan konteks lanjutan.</text>
-  <text x="394" y="675" class="small">Pilih berkas, kolom, atau tahun target.</text>
-  <text x="394" y="701" class="small">Tentukan model dalam 1 panggilan:</text>
-  <text x="394" y="725" class="small">Flash-Lite (ringan) · Hydrogen (dalam).</text>
-  <path d="M716 640H727V568H739" class="arrow" stroke="#142e3f" marker-end="url(#a-navy)"/>
-  <path d="M727 640V651H739" class="arrow" stroke="#142e3f" marker-end="url(#a-navy)"/>
-  <path d="M727 651V745H739" class="arrow" stroke="#142e3f" marker-end="url(#a-navy)"/>
+    <path d="M732 784v18h946v-14" class="line" marker-end="url(#arrow)"/>
+    <rect x="1040" y="789" width="293" height="25" rx="5" fill="#f8f8f1"/>
+    <text x="1186" y="808" text-anchor="middle" class="note ink">Jawaban langsung dari Spektrum</text>
+    <path d="M375 839h39" class="line review"/>
+    <text x="425" y="844" class="small purple">Pemeriksaan tambahan · Model memilih alat → Spektrum membaca sumber → bukti kembali ke model.</text>
+  </g>
 
-  <rect x="744" y="478" width="712" height="329" rx="9" class="panel"/>
-  <use xlink:href="#i-sum" x="760" y="491" width="25" height="25" color="#142e3f"/>
-  <text x="796" y="513" class="card-title navy">Dari tindakan langsung hingga analisis bersumber</text>
-  <rect x="760" y="529" width="680" height="77" rx="9" class="neutral"/>
-  <text x="773" y="552" class="subheading navy">Tanggapi langsung</text>
-  <text x="773" y="575" class="small">Spektrum menangani sapaan, panduan, daftar berkas, atau hitungan satu kolom.</text>
-  <text x="773" y="595" class="small">Jalur ini selesai tanpa pencarian kutipan maupun LLM.</text>
-  <rect x="760" y="612" width="680" height="77" rx="9" class="model"/>
-  <text x="773" y="635" class="subheading plum">Tulis atau klarifikasi (Flash-Lite / Hydrogen)</text>
-  <text x="773" y="658" class="small">Decision memilih Flash-Lite untuk tugas ringan atau Hydrogen untuk narasi rumit.</text>
-  <text x="773" y="678" class="small">Untuk klaim baru tentang berkas, agen perlu memeriksa sumbernya.</text>
-  <rect x="760" y="695" width="680" height="96" rx="9" class="text"/>
-  <text x="773" y="719" class="subheading blue">Analisis dari tabel atau dokumen</text>
-  <rect x="773" y="729" width="276" height="27" rx="5" class="table"/>
-  <text x="781" y="748" class="small teal">Hitung angka dari baris asli.</text>
-  <text x="1065" y="748" class="small blue">Cari kutipan lewat kata dan vektor jika tersedia.</text>
-  <text x="773" y="777" class="small">Decision mengarahkan sintesis ke Flash-Lite (ringkas) atau Hydrogen (mendalam).</text>
-  <path d="M1457 568H1477" class="arrow" stroke="#142e3f" marker-end="url(#a-navy)"/>
-  <path d="M1457 651H1477" class="arrow" stroke="#142e3f" marker-end="url(#a-navy)"/>
-  <path d="M1457 745H1477" class="arrow" stroke="#142e3f" marker-end="url(#a-navy)"/>
+  <g aria-label="Pemeriksaan tambahan dan cakupan">
+    <rect x="32" y="870" width="596" height="148" rx="13" class="model"/>
+    <text x="51" y="903" class="card-title purple">Decision juga menilai bukti PDF</text>
+    <text x="51" y="934">Jika model meminta pemeriksaan tambahan, Decision</text>
+    <text x="51" y="959">dapat menyetujuinya, meminta pencarian ulang,</text>
+    <text x="51" y="984">atau menilai bahwa bukti yang ada sudah cukup.</text>
 
-  <rect x="1482" y="478" width="406" height="329" rx="9" fill="#142e3f"/>
-  <use xlink:href="#i-check" x="1500" y="491" width="25" height="25" color="#fff"/>
-  <text x="1536" y="513" class="card-title white">Jawaban sesuai pertanyaan</text>
-  <text x="1500" y="547" class="subheading lavender">Contoh analisis tren dan penyebab</text>
-  <text x="1500" y="572" class="light">Jawab inti pertanyaan terlebih dahulu.</text>
-  <text x="1500" y="596" class="light">Sebutkan perubahan angka, lalu jelaskan</text>
-  <text x="1500" y="620" class="light">penyebab yang didukung laporan.</text>
-  <path d="M1500 641h370" class="arrow" stroke="#66858d"/>
-  <text x="1500" y="669" class="subheading mint">Batas bukti dan sumber</text>
-  <text x="1500" y="695" class="light">Jika laporan belum cukup menjelaskan</text>
-  <text x="1500" y="719" class="light">penyebabnya, sampaikan keterbatasannya.</text>
-  <text x="1500" y="743" class="light">Sertakan sumber untuk angka dan kutipan.</text>
-  <text x="1500" y="780" class="small mint">Rujukan membuka lokasi bukti.</text>
+    <rect x="644" y="870" width="617" height="148" rx="13" class="card"/>
+    <text x="663" y="903" class="card-title ink">Alat yang dapat dipakai agen</text>
+    <text x="663" y="934">Daftar bagian · Cari kutipan · Buka bagian dan konteksnya</text>
+    <text x="663" y="959">Baca baris tabel, periksa gambar, atau buat grafik.</text>
+    <text x="663" y="984" class="small muted">Setiap panggilan dibatasi ke sumber terpilih.</text>
 
-  <path d="M1684 807V835H176V807" class="arrow return" stroke="#755179" marker-end="url(#a-plum)"/>
-  <rect x="546" y="821" width="828" height="29" rx="9" fill="#f9f8f3"/>
-  <text x="960" y="841" text-anchor="middle" class="small plum" font-weight="670">Pertanyaan lanjutan dapat memakai konteks sebelumnya atau membuka kutipan yang dirujuk.</text>
-</g>
+    <rect x="1277" y="870" width="611" height="148" rx="13" class="process"/>
+    <text x="1296" y="903" class="card-title ink">Pencarian dan penyimpanan</text>
+    <text x="1296" y="934">Metadata mencakup nama berkas, halaman, judul,</text>
+    <text x="1296" y="959">serta keterangan visual. Pencarian kata tetap berjalan</text>
+    <text x="1296" y="984">jika embedding tidak tersedia. Masa simpan bawaan 7 hari.</text>
+  </g>
 
-<g aria-label="Koleksi dan mode pencarian">
-  <rect x="32" y="859" width="580" height="145" rx="9" class="panel"/>
-  <use xlink:href="#i-stack" x="49" y="871" width="25" height="25" color="#006855"/>
-  <text x="85" y="893" class="card-title teal">Koleksi berkas per percakapan</text>
-  <text x="49" y="925" class="small">Percakapan baru dimulai tanpa berkas. Unggah berkas kapan saja.</text>
-  <text x="49" y="951" class="small">Pilih sumber, baca kutipan, atau unduh berkas asli.</text>
-  <text x="49" y="979" class="small quiet">Berkas memiliki masa simpan dan akses terbatas pada percakapan ini.</text>
-
-  <rect x="628" y="859" width="628" height="145" rx="9" class="panel"/>
-  <use xlink:href="#i-check" x="645" y="871" width="25" height="25" color="#006855"/>
-  <text x="681" y="893" class="card-title teal">Alat yang dapat dipanggil agen</text>
-  <text x="645" y="925" class="small">Lihat daftar bagian, buka halaman, atau baca baris tertentu.</text>
-  <text x="645" y="951" class="small">Cari kutipan lain, periksa gambar, atau minta grafik dari tabel.</text>
-  <text x="645" y="979" class="small quiet">Spektrum membatasi pencarian pada berkas terpilih · model tampil di rincian.</text>
-
-  <rect x="1272" y="859" width="616" height="145" rx="9" class="neutral" stroke="#cbd6d4"/>
-  <use xlink:href="#i-search" x="1289" y="871" width="25" height="25" color="#142e3f"/>
-  <text x="1325" y="893" class="card-title navy">Memeriksa sumber jawaban</text>
-  <text x="1289" y="925" class="small">Klik nomor kutipan untuk membuka bagian yang digunakan.</text>
-  <text x="1289" y="951" class="small">Pada grafik, cocokkan titik data dengan baris tabel aslinya.</text>
-  <text x="1289" y="979" class="small quiet">Lihat alat yang dipanggil pada rincian jawaban.</text>
-</g>
-
-<rect x="0" y="1020" width="1920" height="60" rx="9" fill="#142e3f"/>
-<text x="32" y="1044" class="label mint">BATAS UNGGAHAN</text>
-<text x="186" y="1044" class="small white">8 berkas per percakapan · 8 MiB per berkas · 80 halaman atau slide · 120 potongan per berkas</text>
-<text x="32" y="1068" class="small light">Saat unggah, maksimal 6 transkripsi visual per berkas · Model terpilih (Flash-Lite / Hydrogen) tercatat di rincian jawaban.</text>
+  <path d="M32 1036h1856" stroke="#d0ded5"/>
+  <text x="32" y="1062" class="label ink">BATAS UNGGAHAN</text>
+  <text x="202" y="1062" class="small muted">8 berkas per percakapan · 8 MiB per berkas · 80 halaman atau slide · 120 potongan per berkas</text>
 </svg>
