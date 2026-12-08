@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1920" height="1080" viewBox="0 0 1920 1080" role="img" aria-labelledby="title desc">
 <title id="title">Spektrum · Dari unggahan hingga jawaban yang dapat ditelusuri</title>
-<desc id="desc">Spektrum memeriksa unggahan dan menyimpan baris tabel serta potongan teks dengan lokasi aslinya. Saat Google AI aktif, Gemini Hydrogen dapat menyalin teks dari gambar dan Gemini Embedding 2 membantu pencarian berdasarkan makna. Google AI aktif di percakapan baru jika koneksinya dikonfigurasi. Dengan atau tanpa berkas, Gemini Decision terlebih dahulu memilih jalur untuk pertanyaan. Spektrum dapat langsung menanggapi permintaan sederhana. Hydrogen dapat menjelaskan kutipan yang ditempel atau menyampaikan ulang hasil analisis. Untuk tren beserta penyebabnya, Spektrum menghitung perubahan dari tabel dan mencari bukti di laporan. Hydrogen menyusun jawaban dari hasil keduanya. Jawaban mendahulukan hasil yang terukur, menyertakan sumber, dan menyatakan bila data atau bukti penyebab belum cukup. Pengguna dapat membuka rujukan pada halaman, gambar, atau sel sumber.</desc>
+<desc id="desc">Spektrum memeriksa unggahan dan menyimpan baris tabel serta potongan teks dengan lokasi aslinya. Saat Google AI aktif, Gemini Hydrogen dapat menyalin teks dari gambar dan Gemini Embedding 2 membantu pencarian berdasarkan makna. Google AI aktif di percakapan baru jika koneksinya dikonfigurasi. Dengan atau tanpa berkas, Gemini Decision memilih tindakan sekaligus menentukan apakah permintaan ditangani Gemini 3.5 Flash-Lite (tugas ringan) atau Gemini 4 Hydrogen (analisis mendalam). Spektrum dapat langsung menanggapi permintaan sederhana. Untuk tren beserta penyebabnya, Spektrum menghitung perubahan dari tabel dan mencari bukti di laporan. Jawaban mendahulukan hasil yang terukur, menyertakan sumber, dan menyatakan bila data atau bukti penyebab belum cukup. Pengguna dapat membuka rujukan pada halaman, gambar, atau sel sumber.</desc>
 <defs>
 <marker id="a-navy" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0 0L9 5L0 10L2.5 5Z" fill="#142e3f"/></marker>
 <marker id="a-teal" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0 0L9 5L0 10L2.5 5Z" fill="#006855"/></marker>
@@ -164,11 +164,11 @@
   <text x="382" y="547">Decision membaca pertanyaan</text>
   <text x="382" y="572">dan konteks dokumen terpilih.</text>
   <rect x="382" y="594" width="317" height="160" rx="9" class="model"/>
-  <text x="394" y="621" class="subheading plum">Dasar pemilihan tindakan</text>
-  <text x="394" y="649" class="small">Tentukan apa yang diminta pengguna.</text>
-  <text x="394" y="675" class="small">Pakai konteks sebelumnya jika relevan.</text>
-  <text x="394" y="701" class="small">Jika diperlukan, pilih berkas, kolom,</text>
-  <text x="394" y="725" class="small">atau tahun untuk menjawab.</text>
+  <text x="394" y="621" class="subheading plum">Tindakan dan tingkat model</text>
+  <text x="394" y="649" class="small">Tentukan aksi dan konteks lanjutan.</text>
+  <text x="394" y="675" class="small">Pilih berkas, kolom, atau tahun target.</text>
+  <text x="394" y="701" class="small">Tentukan model dalam 1 panggilan:</text>
+  <text x="394" y="725" class="small">Flash-Lite (ringan) · Hydrogen (dalam).</text>
   <path d="M716 640H727V568H739" class="arrow" stroke="#142e3f" marker-end="url(#a-navy)"/>
   <path d="M727 640V651H739" class="arrow" stroke="#142e3f" marker-end="url(#a-navy)"/>
   <path d="M727 651V745H739" class="arrow" stroke="#142e3f" marker-end="url(#a-navy)"/>
@@ -179,17 +179,17 @@
   <rect x="760" y="529" width="680" height="77" rx="9" class="neutral"/>
   <text x="773" y="552" class="subheading navy">Tanggapi langsung</text>
   <text x="773" y="575" class="small">Spektrum menangani sapaan, panduan, daftar berkas, atau hitungan satu kolom.</text>
-  <text x="773" y="595" class="small">Jalur ini dapat selesai tanpa pencarian kutipan atau Hydrogen.</text>
+  <text x="773" y="595" class="small">Jalur ini selesai tanpa pencarian kutipan maupun LLM.</text>
   <rect x="760" y="612" width="680" height="77" rx="9" class="model"/>
-  <text x="773" y="635" class="subheading plum">Tulis atau jelaskan dengan Gemini Hydrogen (LLM)</text>
-  <text x="773" y="658" class="small">Hydrogen dapat menyederhanakan kutipan atau menjelaskan hasil analisis sebelumnya.</text>
+  <text x="773" y="635" class="subheading plum">Tulis atau klarifikasi (Flash-Lite / Hydrogen)</text>
+  <text x="773" y="658" class="small">Decision memilih Flash-Lite untuk tugas ringan atau Hydrogen untuk narasi rumit.</text>
   <text x="773" y="678" class="small">Untuk klaim baru tentang berkas, agen perlu memeriksa sumbernya.</text>
   <rect x="760" y="695" width="680" height="96" rx="9" class="text"/>
   <text x="773" y="719" class="subheading blue">Analisis dari tabel atau dokumen</text>
   <rect x="773" y="729" width="276" height="27" rx="5" class="table"/>
   <text x="781" y="748" class="small teal">Hitung angka dari baris asli.</text>
   <text x="1065" y="748" class="small blue">Cari kutipan lewat kata dan vektor jika tersedia.</text>
-  <text x="773" y="777" class="small">Untuk tren dan penyebabnya, Hydrogen merangkai hasil hitung dan kutipan laporan.</text>
+  <text x="773" y="777" class="small">Decision mengarahkan sintesis ke Flash-Lite (ringkas) atau Hydrogen (mendalam).</text>
   <path d="M1457 568H1477" class="arrow" stroke="#142e3f" marker-end="url(#a-navy)"/>
   <path d="M1457 651H1477" class="arrow" stroke="#142e3f" marker-end="url(#a-navy)"/>
   <path d="M1457 745H1477" class="arrow" stroke="#142e3f" marker-end="url(#a-navy)"/>
@@ -223,10 +223,10 @@
 
   <rect x="628" y="859" width="628" height="145" rx="9" class="panel"/>
   <use xlink:href="#i-check" x="645" y="871" width="25" height="25" color="#006855"/>
-  <text x="681" y="893" class="card-title teal">Alat yang dapat dipanggil Hydrogen</text>
+  <text x="681" y="893" class="card-title teal">Alat yang dapat dipanggil agen</text>
   <text x="645" y="925" class="small">Lihat daftar bagian, buka halaman, atau baca baris tertentu.</text>
   <text x="645" y="951" class="small">Cari kutipan lain, periksa gambar, atau minta grafik dari tabel.</text>
-  <text x="645" y="979" class="small quiet">Spektrum membatasi pencarian pada berkas yang dipilih pengguna.</text>
+  <text x="645" y="979" class="small quiet">Spektrum membatasi pencarian pada berkas terpilih · model tampil di rincian.</text>
 
   <rect x="1272" y="859" width="616" height="145" rx="9" class="neutral" stroke="#cbd6d4"/>
   <use xlink:href="#i-search" x="1289" y="871" width="25" height="25" color="#142e3f"/>
@@ -239,5 +239,5 @@
 <rect x="0" y="1020" width="1920" height="60" rx="9" fill="#142e3f"/>
 <text x="32" y="1044" class="label mint">BATAS UNGGAHAN</text>
 <text x="186" y="1044" class="small white">8 berkas per percakapan · 8 MiB per berkas · 80 halaman atau slide · 120 potongan per berkas</text>
-<text x="32" y="1068" class="small light">Saat unggah, maksimal 6 transkripsi visual per berkas.</text>
+<text x="32" y="1068" class="small light">Saat unggah, maksimal 6 transkripsi visual per berkas · Model terpilih (Flash-Lite / Hydrogen) tercatat di rincian jawaban.</text>
 </svg>
