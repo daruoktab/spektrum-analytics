@@ -1373,3 +1373,48 @@ class DecisionFirstEndpointTest(unittest.TestCase):
         with patch.object(dt, "row_field", return_value=b"png"):
             vis_res = dt.run(DocumentToolRequest(name="inspect_visual", file="f1", ordinal=0))
         self.assertEqual(vis_res.status, "ocr_unreadable")
+
+    def test_clarify_includes_selected_documents_and_annual_without_column_searches(self):
+        doc = self.uploaded(
+            "transaksi-q1.txt",
+            b"Total transaksi Q1 2025 mencapai 1.250 transaksi, naik dibanding Q4 2024.",
+            cloud=True,
+        )
+        self.pick("clarify")
+        self.api.models.generate_content.side_effect = None
+        self.api.models.generate_content.return_value = SimpleNamespace(
+            text="Pada transaksi-q1.txt, bagian transaksi periode mana yang ingin diperiksa?"
+        )
+        clarify_res = self.ask(
+            question="Mana yang perlu dicek?",
+            documents=[doc],
+        )
+        self.assertEqual(clarify_res["routing"]["action"], "clarify")
+        payload = json.loads(
+            self.api.models.generate_content.call_args.kwargs["contents"]
+        )
+        self.assertEqual(payload["dokumen_terpilih"], ["transaksi-q1.txt"])
+
+        csv_doc = self.uploaded(
+            "ringkasan.csv",
+            b"Tahun,Pendapatan\n2024,100\n2025,120\n",
+            cloud=True,
+        )
+        self.pick("annual")
+        self.api.models.generate_content.side_effect = [
+            SimpleNamespace(
+                text=json.dumps(
+                    {
+                        "commentary": "Total transaksi Q1 2025 mencapai 1.250 transaksi [1].",
+                        "evidence_ids": [1],
+                    }
+                )
+            )
+        ]
+        annual_res = self.ask(
+            question="Gimana trend transaksi beberapa waktu ini?",
+            documents=[csv_doc, doc],
+        )
+        self.assertEqual(annual_res["routing"]["action"], "annual")
+        self.assertIn("1.250 transaksi", annual_res["text"])
+        self.assertTrue(annual_res["evidence"])

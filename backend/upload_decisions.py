@@ -318,7 +318,7 @@ def decide_upload(store, params, names, q, client_factory):
                 )
             )
         ):
-            if action != "annual_investigate":
+            if action not in ANNUAL_ACTIONS:
                 plan.action = "clarify"
         else:
             plan.table, plan.column = selected

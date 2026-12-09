@@ -65,6 +65,9 @@ def conversation_prompt(action: str, lang: str = DEFAULT_LANGUAGE) -> str:
             prompt += (
                 " The data request is still ambiguous. Ask for the single most specific missing detail needed to answer "
                 "(such as metric name, subject, source, comparison, period, or scope) using the user's own wording. "
+                "When `dokumen_terpilih` is listed in the input, those files are already uploaded and selected: "
+                "never claim you lack documents or ask the user to upload or share files again; "
+                "briefly acknowledge the relevant selected file(s) and ask which specific metric, table, line item, or period to inspect. "
                 "Do not present unverified options as available data."
             )
         elif action == "write":
@@ -88,6 +91,9 @@ def conversation_prompt(action: str, lang: str = DEFAULT_LANGUAGE) -> str:
         prompt += (
             " Permintaan tentang data masih ambigu. Tanyakan satu hal paling spesifik yang diperlukan untuk menjawabnya. "
             "Ambil nama metrik, subjek, sumber, pembanding, periode, atau ruang lingkup dari kata-kata pengguna. "
+            "Jika `dokumen_terpilih` tersedia pada input, dokumen tersebut SUDAH diunggah dan dipilih oleh pengguna: "
+            "jangan pernah mengatakan Anda belum memiliki dokumen atau meminta pengguna mengunggah/membagikan berkas lagi; "
+            "sebutkan singkat berkas relevan yang sudah ada dan tanyakan metrik, pos/baris, tabel, atau periode mana yang ingin diperiksa di dalamnya. "
             "Jangan menyatakan opsi yang belum terverifikasi sebagai data yang tersedia."
         )
     elif action == "write":

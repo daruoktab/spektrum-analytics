@@ -650,7 +650,7 @@ def local_conversation(question):
     )
 
 
-def conversation_answer(q, decision):
+def conversation_answer(q, decision, names=None):
     action = decision.action
     lang = selected_language(decision)
     if action == "greet":
@@ -669,6 +669,11 @@ def conversation_answer(q, decision):
                 contents=json.dumps(
                     {
                         "pertanyaan": q.question,
+                        **(
+                            {"dokumen_terpilih": list(names.values())}
+                            if action == "clarify" and names
+                            else {}
+                        ),
                         **previous_context(q, decision.followup),
                     },
                     ensure_ascii=False,
@@ -857,7 +862,7 @@ def execute_upload(store, params, q, docs, names, decision, corpus_store, load_c
         "needs_documents",
         "outside_documents",
     }:
-        return conversation_answer(q, decision)
+        return conversation_answer(q, decision, names)
     if not decision and local_conversation(q.question):
         return simple_answer(greeting(q.question, lang))
     if decision and decision.source:
@@ -978,7 +983,7 @@ def search_answer(store, params, q, docs, names, fiscal, corpus_error, decision=
                 decision.related_metric,
                 lang=lang,
             )
-    if action == "annual":
+    if action == "annual" and (decision is None or (decision.table and decision.column)):
         if not verified or not verified["used"]:
             return verified or simple_answer(prompts.message("annual_year_missing", lang))
         return interpret_evidence(
