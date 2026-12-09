@@ -51,11 +51,17 @@ def provider_operation(operation=None):
         JSONDecodeError,
     ) as error:
         if operation:
+            detail = (
+                error.errors(include_url=False)[:3]
+                if isinstance(error, ValidationError)
+                else getattr(error, "code", None)
+                or getattr(error, "status_code", None)
+            )
             logger.warning(
-                "Gemini %s failed (%s, HTTP status %s)",
+                "Gemini %s failed (%s, detail %s)",
                 operation,
                 type(error).__name__,
-                getattr(error, "code", None) or getattr(error, "status_code", None),
+                detail,
             )
         raise ProviderUnavailable(
             "Gemini tidak dapat menyelesaikan permintaan."

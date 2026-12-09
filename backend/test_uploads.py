@@ -654,8 +654,9 @@ class DecisionFirstEndpointTest(unittest.TestCase):
         self.assertEqual(result["used"], [])
         self.assertEqual(
             result["routing"]["workflow"],
-            {"engine": [], "evidence": False, "hydrogen": True},
+            {"engine": [], "evidence": False, "hydrogen": False},
         )
+        self.assertEqual(result["routing"]["generative_model"], configure.FAST_MODEL)
         action = self.api.decisions.create.call_args.kwargs["questions"]["action"]
         criteria = action["criteria"]
         self.assertIn("summarize", criteria["write"])
@@ -702,7 +703,8 @@ class DecisionFirstEndpointTest(unittest.TestCase):
         )
         self.assertIn("sapaan yang hangat", result["text"])
         self.assertEqual(result["evidence"], [])
-        self.assertTrue(result["routing"]["workflow"]["hydrogen"])
+        self.assertFalse(result["routing"]["workflow"]["hydrogen"])
+        self.assertEqual(result["routing"]["generative_model"], configure.FAST_MODEL)
         self.assertFalse(result["routing"]["workflow"]["evidence"])
         payload = self.api.models.generate_content.call_args.kwargs["contents"]
         self.assertIn("Sapaan hangat", payload)
@@ -1235,3 +1237,139 @@ class DecisionFirstEndpointTest(unittest.TestCase):
             lang="en",
         )
         self.assertIsNone(bad)
+
+    def test_schema_resilience_retry_pack_budget_and_unreadable_ocr(self):
+        from .document_tools import DocumentToolRequest, DocumentTools
+
+        # 1. UploadInterpretation accepts >2800-char commentary and deduplicates/clamps bounds.
+        long_text = "Detailed analysis " * 220 + "[1]."
+        parsed = uploads.UploadInterpretation.model_validate(
+            {
+                "commentary": long_text,
+                "evidence_ids": [1, 1, 2, 3],
+                "search_query": "q" * 500,
+                "tool_request": {
+                    "name": "search",
+                    "query": "r" * 500,
+                    "reason": "s" * 500,
+                },
+            }
+        )
+        self.assertGreater(len(parsed.commentary), 2800)
+        self.assertEqual(parsed.evidence_ids, [1, 2, 3])
+        self.assertEqual(len(parsed.search_query), 320)
+        self.assertIsNotNone(parsed.tool_request)
+        assert parsed.tool_request is not None
+        self.assertEqual(len(parsed.tool_request.query), 320)
+        self.assertEqual(len(parsed.tool_request.reason), 400)
+
+        # 2. ask_for_synthesis retries once on invalid/ValidationError output, and Round 2 failure keeps Round 1.
+        doc = self.uploaded("notes.txt", "Kinerja operasional stabil pada 2025.\n\nPenjelasan lanjutan.")
+        self.pick("search", llm="fast")
+        self.api.models.generate_content.side_effect = [
+            SimpleNamespace(text="{not valid json"),
+            SimpleNamespace(
+                text=json.dumps(
+                    {
+                        "commentary": "Kinerja stabil [1].",
+                        "evidence_ids": [1],
+                        "evidence_gap": True,
+                        "search_query": "penjelasan lanjutan",
+                    }
+                )
+            ),
+            ProviderUnavailable("timeout on round 2"),
+            ProviderUnavailable("timeout on round 2 retry"),
+        ]
+        res = self.ask(question="Bagaimana kinerja?", documents=[doc])
+        self.assertIn("Kinerja stabil [1].", res["text"])
+        self.assertFalse(res["routing"]["workflow"]["hydrogen"])
+        self.assertEqual(res["routing"]["generative_model"], configure.FAST_MODEL)
+
+        # 3. pack_evidence allows up to MAX_PACKED_PASSAGES (16) without starving 6+ uploads.
+        by_id = {
+            (f"d{i}", 0): {
+                "doc": f"d{i}",
+                "ordinal": 0,
+                "location": f"Halaman {i + 1}",
+                "body": f"Isi berkas {i}",
+                "method": "teks",
+                "tabular": False,
+            }
+            for i in range(18)
+        }
+        names = {f"d{i}": f"file-{i}.pdf" for i in range(18)}
+        packed = uploads.pack_evidence(list(by_id.keys()), by_id, names)
+        self.assertEqual(len(packed), uploads.MAX_PACKED_PASSAGES)
+
+        # 4. review_pdf_evidence "finish" does NOT abort when evidence_gap=True + tool_request set.
+        pdf_doc = self.uploaded("laporan.pdf", chart_pdf(), cloud=True)
+
+        def decide_finish(**kwargs):
+            choices = kwargs["questions"]
+            if "next_step" in choices:
+                return SimpleNamespace(
+                    answers={
+                        "next_step": ChoiceAnswer(
+                            choice="finish", confidence=0.95, probabilities={"finish": 0.95}
+                        )
+                    }
+                )
+            return SimpleNamespace(
+                answers={
+                    k: ChoiceAnswer(
+                        choice=(
+                            "search"
+                            if k == "action"
+                            else ("id" if k == "lang" else "hydrogen")
+                        ),
+                        confidence=0.95,
+                        probabilities={"search": 0.95}
+                        if k == "action"
+                        else {},
+                    )
+                    for k in choices
+                }
+            )
+
+        self.api.decisions.create.side_effect = decide_finish
+        self.api.models.generate_content.side_effect = [
+            SimpleNamespace(
+                text=json.dumps(
+                    {
+                        "commentary": "Data awal terlihat [1], bagian lain masih kurang.",
+                        "evidence_ids": [1],
+                        "evidence_gap": True,
+                        "tool_request": {"name": "list_parts", "file": "f1", "reason": "Cek halaman lain."},
+                    }
+                )
+            ),
+            SimpleNamespace(
+                text=json.dumps(
+                    {
+                        "commentary": "Data lengkap sudah diperiksa [1].",
+                        "evidence_ids": [1],
+                        "evidence_gap": False,
+                    }
+                )
+            ),
+        ]
+        drill = self.ask(question="Jelaskan semua halaman.", documents=[pdf_doc])
+        self.assertIn("list_parts", [t["tool"] for t in drill["routing"]["tools"]])
+
+        # 5. document_tools.inspect_visual recognizes "[unreadable]" alongside "[tidak terbaca]".
+        vis_rows = {
+            ("d", 0): {
+                "doc": "d",
+                "ordinal": 0,
+                "location": "Page 1",
+                "body": "img",
+                "method": "gambar",
+                "visual": {"mime": "image/png", "label": "Fig 1", "source": 0},
+                "image_bytes": b"png",
+            }
+        }
+        dt = DocumentTools(SimpleNamespace(), "", {"d": "scan.pdf"}, vis_rows, [], lambda _b, _m: "[unreadable]")
+        with patch.object(dt, "row_field", return_value=b"png"):
+            vis_res = dt.run(DocumentToolRequest(name="inspect_visual", file="f1", ordinal=0))
+        self.assertEqual(vis_res.status, "ocr_unreadable")

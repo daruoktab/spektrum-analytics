@@ -377,6 +377,14 @@ _MESSAGES = {
         "id": " Pencarian menggunakan indeks lokal.",
         "en": " Search used the local index.",
     },
+    "agent_unavailable": {
+        "id": "Gemini belum dapat menyelesaikan analisis. Berkas tetap tersedia. Coba kirim lagi.",
+        "en": "Gemini could not complete the analysis yet. Your files remain available. Please try again.",
+    },
+    "agent_unverified": {
+        "id": "Rujukan jawaban belum dapat diverifikasi. Coba ulangi pertanyaan atau pilih sumber yang lebih spesifik.",
+        "en": "Answer citations could not be verified yet. Please rephrase the question or select more specific sources.",
+    },
 }
 
 

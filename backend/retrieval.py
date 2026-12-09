@@ -24,6 +24,17 @@ ALIASES = {
     "penjualan": "sales",
     "tenaga": "power",
     "surya": "solar",
+    "keuangan": "financial",
+    "ekuitas": "equity",
+    "liabilitas": "liabilities",
+    "utang": "debt",
+    "rugi": "loss",
+    "beban": "expense",
+    "kas": "cash",
+    "keterlambatan": "delay",
+    "pembatalan": "cancellation",
+    "kompensasi": "compensation",
+    "klaim": "claims",
 }
 
 

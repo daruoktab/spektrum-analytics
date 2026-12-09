@@ -12,8 +12,10 @@ from collections import Counter
 from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
+from json import JSONDecodeError
 from pathlib import Path
 from subprocess import CalledProcessError, TimeoutExpired
+from threading import Lock
 from urllib.parse import quote, unquote
 from zipfile import ZIP_DEFLATED, BadZipFile, ZipFile
 
@@ -24,7 +26,7 @@ from google.genai import types
 from google.genai.decisions import ChoiceAnswer
 from lxml.etree import XMLSyntaxError  # ty: ignore[import-not-found]
 from openpyxl.utils.exceptions import InvalidFileException
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationError, model_validator
 from pypdf.errors import PdfReadError
 from starlette.concurrency import run_in_threadpool
 
@@ -57,6 +59,7 @@ MODEL = configure.EMBEDDING_MODEL
 DIM = configure.EMBEDDING_DIM
 MAX_BYTES = 8 * 1024 * 1024
 MAX_CHAT_UPLOADS = 8
+MAX_PACKED_PASSAGES = 16
 SYNTHESIS_TIMEOUT_MS = 90_000
 MIN_READABLE_VERSION = dict.fromkeys((".xlsx", ".csv", ".tsv", ".ppt", ".pptx"), 1)
 EXTRACTION_VERSIONS = (
@@ -75,6 +78,7 @@ NUMBER_LITERAL = re.compile(
 
 
 _CLIENTS: dict[tuple[str, int], genai.Client] = {}
+_CLIENTS_LOCK = Lock()
 
 
 def _get_client(timeout_ms: int = 45_000) -> genai.Client:
@@ -82,24 +86,25 @@ def _get_client(timeout_ms: int = 45_000) -> genai.Client:
     if not key:
         raise ProviderUnavailable("GEMINI_API_KEY belum disetel.")
     cache_key = (key, timeout_ms)
-    cached = _CLIENTS.get(cache_key)
-    if cached is None:
-        cached = genai.Client(
-            api_key=key,
-            http_options=types.HttpOptions(
-                api_version="v1",
-                timeout=timeout_ms,
-                retry_options=types.HttpRetryOptions(
-                    attempts=3,
-                    initial_delay=0.35,
-                    max_delay=1.5,
-                    jitter=0.1,
-                    http_status_codes=[408, 429, 500, 502, 503, 504],
+    with _CLIENTS_LOCK:
+        cached = _CLIENTS.get(cache_key)
+        if cached is None:
+            cached = genai.Client(
+                api_key=key,
+                http_options=types.HttpOptions(
+                    api_version="v1",
+                    timeout=timeout_ms,
+                    retry_options=types.HttpRetryOptions(
+                        attempts=3,
+                        initial_delay=0.35,
+                        max_delay=1.5,
+                        jitter=0.1,
+                        http_status_codes=[408, 429, 500, 502, 503, 504],
+                    ),
                 ),
-            ),
-        )
-        _CLIENTS[cache_key] = cached
-    return cached
+            )
+            _CLIENTS[cache_key] = cached
+        return cached
 
 
 @contextmanager
@@ -108,9 +113,10 @@ def client(timeout_ms: int = 45_000):
 
 
 def close_clients():
-    while _CLIENTS:
-        _, cached = _CLIENTS.popitem()
-        cached.close()
+    with _CLIENTS_LOCK:
+        while _CLIENTS:
+            _, cached = _CLIENTS.popitem()
+            cached.close()
 
 
 def embed(texts):
@@ -602,10 +608,28 @@ class Question(BaseModel):
 
 
 class UploadInterpretation(Interpretation):
-    evidence_ids: list[int] = Field(max_length=MAX_CHAT_UPLOADS)
-    search_query: str = Field(default="", max_length=160)
+    commentary: str = Field(max_length=12000)
+    evidence_ids: list[int] = Field(max_length=MAX_PACKED_PASSAGES)
+    search_query: str = Field(default="", max_length=320)
     evidence_gap: bool = False
     tool_request: DocumentToolRequest | None = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def _normalize_bounds(cls, value):
+        if not isinstance(value, dict):
+            return value
+        out = dict(value)
+        ids = out.get("evidence_ids")
+        if isinstance(ids, list):
+            out["evidence_ids"] = list(dict.fromkeys(ids))[:MAX_PACKED_PASSAGES]
+        sq = out.get("search_query")
+        if isinstance(sq, str) and len(sq) > 320:
+            out["search_query"] = sq[:320]
+        cm = out.get("commentary")
+        if isinstance(cm, str) and len(cm) > 12000:
+            out["commentary"] = cm[:12000]
+        return out
 
 
 def simple_answer(text):
@@ -752,6 +776,7 @@ def answer(
     cite_passages(store, owner, docs, result["evidence"])
     local_fallback = result.pop("fallback", None)
     fallback = decision_fallback or local_fallback
+    lang = selected_language(decision)
     if require_agent and fallback in {
         "hydrogen_unavailable",
         "plot_unavailable",
@@ -760,11 +785,11 @@ def answer(
         if fallback != "invalid_synthesis":
             raise HTTPException(
                 503,
-                "Gemini belum dapat menyelesaikan analisis. Berkas tetap tersedia. Coba kirim lagi.",
+                prompts.message("agent_unavailable", lang),
             )
         raise HTTPException(
             502,
-            "Rujukan jawaban belum dapat diverifikasi. Coba ulangi pertanyaan atau pilih sumber yang lebih spesifik.",
+            prompts.message("agent_unverified", lang),
         )
     if decision:
         result["routing"] = decision.trace()
@@ -772,7 +797,6 @@ def answer(
             result["routing"]["retrieval_rounds"] = rounds
         if tool_trace := result.pop("tool_trace", None):
             result["routing"]["tools"] = tool_trace
-    lang = selected_language(decision)
     if fallback:
         result.setdefault("routing", {"source": "local"})["fallback"] = fallback
         note = prompts.fallback_note(fallback, lang)
@@ -1003,7 +1027,7 @@ def search_answer(store, params, q, docs, names, fiscal, corpus_error, decision=
             fallback = "embedding_unavailable"
         else:
             hits = store.query(
-                "SELECT doc,ordinal,vector::distance::knn() AS distance FROM passage WHERE scope=$scope AND doc IN $docs AND embedding <|16,64|> $vector ORDER BY distance",
+                "SELECT doc,ordinal,vector::distance::knn() AS distance FROM passage WHERE scope=$scope AND doc IN $docs AND embedding <|24,64|> $vector ORDER BY distance",
                 params | {"vector": vector},
             )
             for i, h in enumerate(hits, 1):
@@ -1036,7 +1060,7 @@ def search_answer(store, params, q, docs, names, fiscal, corpus_error, decision=
                 q.previous if follow else "",
                 evidence,
                 client,
-                model=selected_model(decision),
+                model=fast_model(),
                 lang=lang,
             )
         except ProviderUnavailable:
@@ -1056,6 +1080,31 @@ def search_answer(store, params, q, docs, names, fiscal, corpus_error, decision=
                 "evidence": public_evidence(evidence),
                 "used": [1],
             }
+    elif (
+        use_ai
+        and chart is None
+        and action in {"compare_documents", "search", "summarize", "investigate"}
+        and any(row["tabular"] for row in by_id.values())
+        and re.search(
+            r"\b(?:tren|trend|grafik|chart|plot|per\s+periode|periodic|bulanan|monthly|kuartal|quarter|tahunan|annual|by\s+region|by\s+route|(?:mem|per)?banding\w*|compar\w*)\b",
+            q.question,
+            re.IGNORECASE,
+        )
+    ):
+        try:
+            chart = chart_for_question(
+                store,
+                params,
+                names,
+                q.question,
+                q.previous if follow else "",
+                evidence,
+                client,
+                model=fast_model(),
+                lang=lang,
+            )
+        except ProviderUnavailable:
+            chart = None
     if use_ai and action != "plot" and (evidence or by_id or mixed):
         tools = DocumentTools(store, params["scope"], names, by_id, match_passages, ocr)
         result = interpret_evidence(
@@ -1178,15 +1227,17 @@ def pack_evidence(picks, by_id, names, computed=None):
         for r in (computed or {}).get("evidence", [])
     }
     extra_keys = [key for key in picks if key not in computed_rows]
-    if extra_keys and len(computed_rows) > MAX_CHAT_UPLOADS - min(2, len(extra_keys)):
-        keep = max(1, MAX_CHAT_UPLOADS - min(4, len(extra_keys)))
+    if extra_keys and len(computed_rows) > MAX_PACKED_PASSAGES - min(
+        2, len(extra_keys)
+    ):
+        keep = max(1, MAX_PACKED_PASSAGES - min(6, len(extra_keys)))
         computed_rows = dict(list(computed_rows.items())[:keep])
     rows = dict(computed_rows)
     for key in picks:
         rows.setdefault(key, by_id[key])
     return [
         row | {"name": names[row["doc"]], "id": i}
-        for i, row in enumerate(list(rows.values())[:MAX_CHAT_UPLOADS], 1)
+        for i, row in enumerate(list(rows.values())[:MAX_PACKED_PASSAGES], 1)
     ]
 
 
@@ -1226,43 +1277,59 @@ def ask_for_synthesis(
     lang = selected_language(decision)
     prompt = prompts.synthesis_prompt(action, can_search=can_search, lang=lang)
     aliases = {doc: file for file, doc in tools.files.items()} if tools else {}
+    body_payload = json.dumps(
+        {
+            "pertanyaan": q.question,
+            "tahun_kalender_sekarang": jakarta_year(),
+            "tindakan": action,
+            "hasil_terverifikasi": verified["text"] if verified else None,
+            **previous_context(q, decision and decision.followup),
+            "kutipan": [
+                row | {"file": aliases[row["doc"]]}
+                if row["doc"] in aliases
+                else row
+                for row in evidence
+            ],
+            "berkas_terpilih": tools.list_files() if tools else [],
+            "hasil_alat": tool_outputs,
+            "grafik_dari_baris_asli": chart,
+            "hasil_perhitungan": fiscal["items"] if fiscal else None,
+            "agregasi_lampiran": prior_calculation["text"]
+            if prior_calculation
+            else None,
+        },
+        ensure_ascii=False,
+    )
     with provider_operation("upload synthesis"), client() as api:
-        rsp = api.models.generate_content(
-            model=selected_model(decision),
-            contents=json.dumps(
-                {
-                    "pertanyaan": q.question,
-                    "tahun_kalender_sekarang": jakarta_year(),
-                    "tindakan": action,
-                    "hasil_terverifikasi": verified["text"] if verified else None,
-                    **previous_context(q, decision and decision.followup),
-                    "kutipan": [
-                        row | {"file": aliases[row["doc"]]}
-                        if row["doc"] in aliases
-                        else row
-                        for row in evidence
-                    ],
-                    "berkas_terpilih": tools.list_files() if tools else [],
-                    "hasil_alat": tool_outputs,
-                    "grafik_dari_baris_asli": chart,
-                    "hasil_perhitungan": fiscal["items"] if fiscal else None,
-                    "agregasi_lampiran": prior_calculation["text"]
-                    if prior_calculation
-                    else None,
-                },
-                ensure_ascii=False,
-            ),
-            config=types.GenerateContentConfig(
-                http_options=types.HttpOptions(timeout=SYNTHESIS_TIMEOUT_MS),
-                system_instruction=prompt,
-                response_mime_type="application/json",
-                response_json_schema=UploadInterpretation.model_json_schema(),
-            ),
-        )
-        text = (rsp.text or "").strip()
-        if not text:
-            raise ProviderUnavailable("Hydrogen tidak memberikan sintesis.")
-        return UploadInterpretation.model_validate_json(text)
+        for attempt in range(2):
+            hint = (
+                ""
+                if attempt == 0
+                else (
+                    "\n\nReturn strictly valid compact JSON matching the schema "
+                    "(concise commentary within limits, deduplicated evidence_ids)."
+                )
+            )
+            rsp = api.models.generate_content(
+                model=selected_model(decision),
+                contents=body_payload,
+                config=types.GenerateContentConfig(
+                    http_options=types.HttpOptions(timeout=SYNTHESIS_TIMEOUT_MS),
+                    system_instruction=prompt + hint,
+                    response_mime_type="application/json",
+                    response_json_schema=UploadInterpretation.model_json_schema(),
+                ),
+            )
+            text = (rsp.text or "").strip()
+            if not text:
+                if attempt == 0:
+                    continue
+                raise ProviderUnavailable("Hydrogen tidak memberikan sintesis.")
+            try:
+                return UploadInterpretation.model_validate_json(text)
+            except (ValidationError, JSONDecodeError):
+                if attempt == 1:
+                    raise
 
 
 def numeric_forms(literal, *, indonesian=False, english=False):
@@ -1398,7 +1465,7 @@ def interpret_evidence(
     try:
         while True:
             rounds += 1
-            can_search = bool(tools and rounds <= 2)
+            can_search = bool(tools and rounds <= 3)
             result = ask_for_synthesis(
                 q,
                 decision,
@@ -1442,7 +1509,7 @@ def interpret_evidence(
                         "reason": prompts.review_reason(review, lang),
                     }
                 )
-                if review == "finish" and latest:
+                if review == "finish" and latest and not result.evidence_gap:
                     break
                 if review == "search":
                     request = DocumentToolRequest(
@@ -1500,7 +1567,8 @@ def interpret_evidence(
             ]
             current = updated
     except ProviderUnavailable:
-        fallback = "hydrogen_unavailable"
+        if checked is None:
+            fallback = "hydrogen_unavailable"
     if not checked:
         fallback = fallback or ("invalid_synthesis" if evidence else None)
     if mixed:

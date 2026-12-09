@@ -230,3 +230,86 @@ class ChartToolTest(unittest.TestCase):
         )
         self.assertIn("row 2.", err["text"])
         self.assertIn("ambiguous number format", err["text"])
+
+    def test_compare_documents_attaches_fast_model_chart_when_tabular_cued(self):
+        doc = uploads.save(
+            self.store,
+            "mine",
+            "routes.csv",
+            b"Route,Cancellations\nAnglia,3.2\nSussex,4.9\nScotland,1.7",
+            False,
+        )["doc"]
+        doc2 = uploads.save(
+            self.store,
+            "mine",
+            "notes.txt",
+            b"Sussex experienced disruption across Q1.",
+            False,
+        )["doc"]
+        with (
+            patch.dict("os.environ", GEMINI_API_KEY="offline"),
+            patch.object(uploads, "client") as factory,
+            patch.object(uploads, "embed", side_effect=uploads.ProviderUnavailable("offline")),
+        ):
+            sdk = factory.return_value.__enter__.return_value
+
+            def choose(**kwargs):
+                choices = kwargs["questions"]
+                selected = (
+                    {"next_step": "finish"}
+                    if "next_step" in choices
+                    else {
+                        "action": "compare_documents",
+                        "source": "selected",
+                        "column": "none",
+                        "period": "all",
+                        "metric_relation": "direct",
+                        "llm": "hydrogen",
+                        "lang": "en",
+                    }
+                )
+                return SimpleNamespace(
+                    answers={
+                        k: ChoiceAnswer(
+                            choice=selected[k],
+                            confidence=1.0,
+                            probabilities={selected[k]: 1.0},
+                        )
+                        for k in choices
+                        if k in selected
+                    }
+                )
+
+            sdk.decisions.create.side_effect = choose
+            chart_call = SimpleNamespace(
+                name="plot_table",
+                args={
+                    "table_id": "T1",
+                    "x": "Route",
+                    "y": "Cancellations",
+                    "kind": "bar",
+                },
+            )
+            sdk.models.generate_content.side_effect = [
+                SimpleNamespace(function_calls=[chart_call], text=""),
+                SimpleNamespace(
+                    text='{"commentary":"Sussex recorded 4.9% cancellations [1], driven by disruption [2].","evidence_ids":[1,2]}'
+                ),
+            ]
+            result = uploads.answer(
+                self.store,
+                "mine",
+                uploads.Question(
+                    question="Compare cancellation rates by route in routes.csv and notes.txt.",
+                    documents=[doc, doc2],
+                    cloud=True,
+                ),
+            )
+        self.assertIsNotNone(result.get("chart"))
+        self.assertEqual(result["chart"]["kind"], "bar")
+        self.assertEqual(result["chart"]["y"], "Cancellations")
+        self.assertIn("Sussex recorded 4.9%", result["text"])
+        first_model = sdk.models.generate_content.call_args_list[0].kwargs["model"]
+        second_model = sdk.models.generate_content.call_args_list[1].kwargs["model"]
+        self.assertEqual(first_model, configure.FAST_MODEL)
+        self.assertEqual(second_model, configure.HYDROGEN_MODEL)

@@ -3,7 +3,7 @@
 from dataclasses import dataclass, field
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from .gemini import ProviderUnavailable
 
@@ -12,13 +12,30 @@ class DocumentToolRequest(BaseModel):
     name: Literal[
         "list_parts", "search", "read_part", "nearby", "table_rows", "inspect_visual"
     ]
-    reason: str = Field(default="", max_length=180)
-    file: str = Field(default="", max_length=160)
+    reason: str = Field(default="", max_length=400)
+    file: str = Field(default="", max_length=240)
     ordinal: int | None = Field(default=None, ge=0, le=10000)
-    location: str = Field(default="", max_length=160)
-    query: str = Field(default="", max_length=160)
+    location: str = Field(default="", max_length=240)
+    query: str = Field(default="", max_length=320)
     from_row: int | None = Field(default=None, ge=1, le=3000000)
     to_row: int | None = Field(default=None, ge=1, le=3000000)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _clamp_text_fields(cls, value):
+        if not isinstance(value, dict):
+            return value
+        out = dict(value)
+        for key, limit in (
+            ("reason", 400),
+            ("file", 240),
+            ("location", 240),
+            ("query", 320),
+        ):
+            raw = out.get(key)
+            if isinstance(raw, str) and len(raw) > limit:
+                out[key] = raw[:limit]
+        return out
 
 
 @dataclass
@@ -61,7 +78,7 @@ class DocumentTools:
             }
             ranked = self.rank(eligible, self.names, request.query)
             return (
-                ToolResult("ok", evidence=ranked[:3])
+                ToolResult("ok", evidence=ranked[:5])
                 if ranked
                 else ToolResult("no_matches")
             )
@@ -73,7 +90,7 @@ class DocumentTools:
             return ToolResult("not_found")
         if request.name == "read_part":
             return ToolResult(
-                "ok", evidence=matches[:3], data={"more": len(matches) > 3}
+                "ok", evidence=matches[:5], data={"more": len(matches) > 5}
             )
         if request.ordinal is None and request.name in {"inspect_visual", "table_rows"}:
             field = "visual" if request.name == "inspect_visual" else "tabular"
@@ -114,7 +131,7 @@ class DocumentTools:
             for key, row in self.rows.items()
             if key[0] == doc and key[1] >= (start or 0)
         ]
-        return ToolResult("ok", {"parts": entries[:16], "more": len(entries) > 16})
+        return ToolResult("ok", {"parts": entries[:24], "more": len(entries) > 24})
 
     @staticmethod
     def part_keys(request, keys):
@@ -216,7 +233,7 @@ class DocumentTools:
             text = self.ocr(data, visual["mime"]).strip()[:6000]
         except ProviderUnavailable:
             return ToolResult("ocr_unavailable")
-        if not text or text.casefold() == "[tidak terbaca]":
+        if not text or text.casefold() in {"[tidak terbaca]", "[unreadable]"}:
             return ToolResult("ocr_unreadable")
         self.rows[key] = row | {"body": text, "method": "OCR Gemini"}
         return ToolResult("ok", {"method": "on_demand_ocr"}, [key])

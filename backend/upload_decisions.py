@@ -68,8 +68,12 @@ class UploadPlan:
         return self.action in RETRIEVAL or self.action in {"annual_investigate", "plot"}
 
     @property
-    def uses_hydrogen(self):
+    def uses_llm(self):
         return self.searches_passages or self.action in {"annual", "write", "clarify"}
+
+    @property
+    def uses_hydrogen(self):
+        return self.uses_llm and self.llm == "hydrogen"
 
     @property
     def generative_model(self) -> str:
@@ -93,7 +97,7 @@ class UploadPlan:
                 "evidence": bool(engines),
                 "hydrogen": self.uses_hydrogen,
             },
-            **({"generative_model": self.generative_model} if self.uses_hydrogen else {}),
+            **({"generative_model": self.generative_model} if self.uses_llm else {}),
             **(
                 {"column": self.column, "table": self.table["name"]}
                 if self.table

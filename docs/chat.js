@@ -115,6 +115,7 @@ function showThreads(open, focus = false) {
 function showConnection() {
   const available = supportsUploads();
   const optedOut = current().cloud === false;
+  const interrupted = isInterrupted();
   const usingGoogle = cloudEnabled();
   const failure = askFailures.get(current().token);
   let uploadMessage = "Gemini siap menganalisis dokumen.";
@@ -123,7 +124,8 @@ function showConnection() {
   else if (invalidCode) uploadMessage = "Kode akses tidak valid. Masukkan kode yang benar.";
   else if (!canQueryLive()) uploadMessage = "Masukkan kode akses untuk menganalisis dokumen.";
   else if (optedOut) uploadMessage = "Gemini dinonaktifkan untuk percakapan ini. Berkas tetap dapat diunggah dan dibuka.";
-  else if (!status.model || isInterrupted()) uploadMessage = "Gemini tidak tersedia. Berkas tetap dapat diunggah dan dibuka.";
+  else if (!status.model) uploadMessage = "Gemini tidak tersedia. Berkas tetap dapat diunggah dan dibuka.";
+  else if (interrupted) uploadMessage = "Permintaan sebelumnya terhenti. Klik Coba kirim lagi atau ubah pertanyaan.";
   $("connection").textContent = uploadMessage;
   $("connection").parentElement.hidden = usingGoogle;
   $("enable-gemini").hidden = checkingService || !available || !status.model || !optedOut || !canQueryLive();
@@ -361,37 +363,66 @@ function chartFigure(plot) {
 }
 
 const actionNames = {
-  search: "Cari kutipan", summarize: "Ringkas dokumen", compare_documents: "Bandingkan dokumen",
-  investigate: "Telusuri penyebab", annual: "Hitung perubahan tahunan",
-  annual_investigate: "Hitung perubahan tahunan dan telusuri penyebabnya", plot: "Buat grafik dari tabel",
-  sum: "Hitung total", average: "Hitung rata-rata", minimum: "Cari nilai minimum", maximum: "Cari nilai maksimum",
-  reopen: "Buka kembali rujukan", catalog: "Daftar sumber", clarify: "Perjelas pertanyaan",
-  greet: "Salam", help: "Panduan ruang dokumen", write: "Jelaskan atau olah teks dokumen",
-  outside_documents: "Arahkan ke ruang lingkup dokumen",
+  id: {
+    search: "Cari kutipan", summarize: "Ringkas dokumen", compare_documents: "Bandingkan dokumen",
+    investigate: "Telusuri penyebab", annual: "Hitung perubahan tahunan",
+    annual_investigate: "Hitung perubahan tahunan dan telusuri penyebabnya", plot: "Buat grafik dari tabel",
+    sum: "Hitung total", average: "Hitung rata-rata", minimum: "Cari nilai minimum", maximum: "Cari nilai maksimum",
+    reopen: "Buka kembali rujukan", catalog: "Daftar sumber", clarify: "Perjelas pertanyaan",
+    greet: "Salam", help: "Panduan ruang dokumen", write: "Jelaskan atau olah teks dokumen",
+    outside_documents: "Arahkan ke ruang lingkup dokumen",
+  },
+  en: {
+    search: "Search excerpts", summarize: "Summarize documents", compare_documents: "Compare documents",
+    investigate: "Investigate causes", annual: "Compute annual change",
+    annual_investigate: "Compute annual change and investigate causes", plot: "Plot table chart",
+    sum: "Compute sum", average: "Compute average", minimum: "Find minimum", maximum: "Find maximum",
+    reopen: "Reopen citation", catalog: "List sources", clarify: "Clarify question",
+    greet: "Greeting", help: "Workspace guide", write: "Explain or rewrite excerpt",
+    outside_documents: "Redirect to document scope",
+  },
 };
 const toolNames = {
-  list_parts: "Daftar bagian berkas", search: "Cari bagian terkait", read_part: "Baca bagian berkas",
-  nearby: "Baca bagian sekitar", table_rows: "Baca baris tabel", inspect_visual: "Periksa gambar",
-  review_evidence: "Tinjau bukti dengan Decision",
+  id: {
+    list_parts: "Daftar bagian berkas", search: "Cari bagian terkait", read_part: "Baca bagian berkas",
+    nearby: "Baca bagian sekitar", table_rows: "Baca baris tabel", inspect_visual: "Periksa gambar",
+    review_evidence: "Tinjau bukti dengan Decision",
+  },
+  en: {
+    list_parts: "List file parts", search: "Search relevant parts", read_part: "Read file part",
+    nearby: "Read nearby parts", table_rows: "Read table rows", inspect_visual: "Inspect image",
+    review_evidence: "Review evidence with Decision",
+  },
 };
 const toolStatuses = {
-  no_matches: "Tidak ada kecocokan", out_of_scope: "Berkas di luar sumber terpilih",
-  file_required: "Berkas perlu dipilih", not_found: "Bagian tidak ditemukan",
-  part_choice_required: "Bagian perlu dipilih", native_table_unavailable: "Struktur tabel tidak tersedia",
-  invalid_row_range: "Rentang baris tidak valid", image_unavailable: "Gambar tidak tersedia",
-  ocr_limit: "Batas pembacaan gambar tercapai", ocr_unavailable: "Pembacaan teks gambar tidak tersedia",
-  ocr_unreadable: "Teks gambar belum terbaca",
+  id: {
+    no_matches: "Tidak ada kecocokan", out_of_scope: "Berkas di luar sumber terpilih",
+    file_required: "Berkas perlu dipilih", not_found: "Bagian tidak ditemukan",
+    part_choice_required: "Bagian perlu dipilih", native_table_unavailable: "Struktur tabel tidak tersedia",
+    invalid_row_range: "Rentang baris tidak valid", image_unavailable: "Gambar tidak tersedia",
+    ocr_limit: "Batas pembacaan gambar tercapai", ocr_unavailable: "Pembacaan teks gambar tidak tersedia",
+    ocr_unreadable: "Teks gambar belum terbaca",
+  },
+  en: {
+    no_matches: "No matches found", out_of_scope: "File outside selected sources",
+    file_required: "File selection required", not_found: "Section not found",
+    part_choice_required: "Section choice required", native_table_unavailable: "Native table unavailable",
+    invalid_row_range: "Invalid row range", image_unavailable: "Image unavailable",
+    ocr_limit: "Image inspection limit reached", ocr_unavailable: "Image OCR unavailable",
+    ocr_unreadable: "Image text unreadable",
+  },
 };
 
 function operationDetails(trace, chart) {
-  const view = details("Lihat operasi dan kueri");
+  const lang = trace.language === "en" ? "en" : "id";
+  const view = details(lang === "en" ? "View operations and queries" : "Lihat operasi dan kueri");
   const selection = [trace.table ?? chart?.table, trace.column, chart?.x, chart?.y].filter(Boolean);
   if (trace.action || trace.language || trace.model || trace.generative_model) {
     view.append(
       node(
         "p",
         [
-          actionNames[trace.action] ?? trace.action,
+          actionNames[lang][trace.action] ?? trace.action,
           trace.language?.toUpperCase(),
           trace.model,
           trace.generative_model,
@@ -401,21 +432,28 @@ function operationDetails(trace, chart) {
       ),
     );
   }
-  if (selection.length) view.append(node("p", "Tabel dan kolom terpilih · " + [...new Set(selection)].join(" · ")));
+  if (selection.length) {
+    const prefix = lang === "en" ? "Selected table and columns · " : "Tabel dan kolom terpilih · ";
+    view.append(node("p", prefix + [...new Set(selection)].join(" · ")));
+  }
   if (trace.tools?.length) {
     const steps = node("ol");
     for (const step of trace.tools) {
       const item = node("li");
-      item.append(node("strong", toolNames[step.tool] ?? step.tool));
-      const result = toolStatuses[step.status];
-      for (const text of [step.reason, result, ...new Set(step.sources?.map(source => source.location))].filter(Boolean)) {
+      item.append(node("strong", toolNames[lang][step.tool] ?? step.tool));
+      const result = toolStatuses[lang][step.status];
+      for (const text of [
+        step.reason,
+        result,
+        ...new Set(step.sources?.map(source => sheetName(source.location, lang))),
+      ].filter(Boolean)) {
         item.append(node("p", text));
       }
       steps.append(item);
     }
     view.append(steps);
   }
-  const technical = details("Rincian teknis");
+  const technical = details(lang === "en" ? "Technical details" : "Rincian teknis");
   technical.append(node("pre", JSON.stringify(trace, null, 2)));
   view.append(technical);
   return view;
@@ -439,6 +477,21 @@ function render(turn) {
     block.textContent = turn.text;
     return block;
   }
+  const lang = turn.trace?.language === "en" ? "en" : "id";
+  const formatCitationTitle = (title) => {
+    const clean = title.replace(/ · (?:Sheet )+/gi, lang === "en" ? " · Sheet " : " · Lembar ");
+    if (lang !== "en") return clean;
+    return clean
+      .replace(/\bHalaman\s+/g, "Page ")
+      .replace(/\bbaris\s+/g, "rows ")
+      .replace(/\bsel\s+/g, "cells ")
+      .replace(/\bbagian\s+/g, "part ")
+      .replace(/ · tabel\b/g, " · table")
+      .replace(/ · gambar\b/g, " · image")
+      .replace(/ · grafik\b/g, " · chart")
+      .replace(/ · teks\b/g, " · text")
+      .replace(/ · dirujuk$/g, " · cited");
+  };
   const evidence = turn.citations ?? [];
   const citations = new Map();
   for (const citation of evidence) {
@@ -447,7 +500,7 @@ function render(turn) {
   }
   const answer = markdownDocument(turn.text, {
     preserveLines: true,
-    tableLabel: "Tabel dalam jawaban",
+    tableLabel: lang === "en" ? "Table in answer" : "Tabel dalam jawaban",
     citation(number, marker) {
       const source = citations.get(number);
       if (source) return documentButton({ doc: source.doc, name: citationName(source) }, marker, "inline-citation", source);
@@ -470,24 +523,26 @@ function render(turn) {
   const legacySearch = ["Kutipan yang sesuai ditemukan di bawah.", "Pencarian lokal menemukan kutipan terkait. Buka sumber di bawah untuk membaca isinya."].includes(turn.text);
   const localSearch = turn.localSearch || legacySearch;
   for (const note of turn.notes ?? []) block.append(node("p", note));
-  const evidenceGroup = evidence.length >= 3 && !localSearch ? details("Lihat " + evidence.length + " bukti pendukung") : null;
+  const evidenceGroup = evidence.length >= 3 && !localSearch
+    ? details(lang === "en" ? `View ${evidence.length} supporting sources` : `Lihat ${evidence.length} bukti pendukung`)
+    : null;
   if (evidenceGroup) {
     evidenceGroup.className = "answer-evidence";
     block.append(evidenceGroup);
   }
   const sources = evidenceGroup ?? block;
   for (const c of evidence) {
-    const d = details(c.title.replace(" · Sheet ", " · Lembar "));
+    const d = details(formatCitationTitle(c.title));
     if (c.doc) {
       const name = citationName(c);
       d.append(hasMarkdown(name, c) ? markdownDocument(c.body) : documentText(c.body));
       const card = node("section", null, "citation-card");
-      card.append(d, documentButton({ doc: c.doc, name }, "Buka bagian", "text-link", c));
+      card.append(d, documentButton({ doc: c.doc, name }, lang === "en" ? "Open section" : "Buka bagian", "text-link", c));
       sources.append(card);
     } else {
       d.append(documentText(c.body));
       if (c.url) {
-        const link = node("a", "Buka sumber");
+        const link = node("a", lang === "en" ? "Open source" : "Buka sumber");
         link.href = c.url;
         link.target = "_blank";
         link.rel = "noreferrer";
@@ -696,13 +751,20 @@ $("composer").onsubmit = (e) => {
 };
 $("retry-ask").onclick = () => submit($("question").value.trim(), { retryingProvider: true });
 $("question").addEventListener("input", () => {
-  rememberDraft(current(), $("question").value);
-  syncSend();
+  const c = current();
+  rememberDraft(c, $("question").value);
+  if (isInterrupted(c)) {
+    interruptedChats.delete(c.token);
+    showConnection();
+  } else {
+    syncSend();
+  }
 });
 $("question").onkeydown = (e) => {
   if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
     e.preventDefault();
-    submit(e.target.value.trim());
+    const c = current();
+    submit(e.target.value.trim(), { retryingProvider: isInterrupted(c) });
   }
 };
 function chooseFiles() {
@@ -950,12 +1012,20 @@ async function refreshLibrary() {
 const preview = $("file-preview");
 let previewOpener, disposePreview;
 
-function sheetName(value) {
-  return value.replace(/^Sheet\s+/i, "Lembar ");
+function sheetName(value, lang = "id") {
+  if (lang === "en") {
+    return value
+      .replace(/^(?:Sheet\s+)+/i, "Sheet ")
+      .replace(/\bHalaman\s+/g, "Page ")
+      .replace(/\bbaris\s+/g, "rows ")
+      .replace(/\bsel\s+/g, "cells ")
+      .replace(/\bbagian\s+/g, "part ");
+  }
+  return value.replace(/^(?:Sheet\s+)+/i, "Lembar ");
 }
 
-function locationName(value) {
-  return sheetName(value).replace(/^#{1,6}\s+/, "");
+function locationName(value, lang = "id") {
+  return sheetName(value, lang).replace(/^#{1,6}\s+/, "");
 }
 
 function previewPicture({ mime, label, alt = label }, load) {
