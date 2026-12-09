@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { locatePassage } from "../docs/lib/document-reader.js";
+import { hasInlineImage, locatePassage } from "../docs/lib/document-reader.js";
 
 const paragraphs = [
   { ordinal: 0, location: "Halaman 1", body: "Judul", source_key: "title" },
@@ -35,4 +35,14 @@ test("keeps a chart or legacy aggregate on its original table and row", () => {
     location: "Sheet A · Tabel 1 · baris 9–10",
     body: "Dua nilai dihitung",
   }), 1);
+});
+
+test("detects inline Markdown images for matching or general asset paths", () => {
+  const sample = "![Grafik 3](assets/halaman-4-9.png)\n\n# Laporan Layanan Informasi Publik";
+  assert.equal(hasInlineImage(sample, "assets/halaman-4-9.png"), true);
+  assert.equal(hasInlineImage(sample), true);
+  assert.equal(hasInlineImage(sample, "assets/halaman-2-1.png"), false);
+  assert.equal(hasInlineImage("Grafik 3 tanpa gambar", "assets/halaman-4-9.png"), false);
+  assert.equal(hasInlineImage("![Eksternal](https://example.com/a.png)"), false);
+  assert.equal(hasInlineImage(null), false);
 });

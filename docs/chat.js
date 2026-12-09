@@ -1,5 +1,5 @@
 import { describeComponents, downloadBlob, fileCategory } from "./lib/workspace-files.js";
-import { locatePassage, markdownDocument, sheetDocument } from "./lib/document-reader.js";
+import { hasInlineImage, locatePassage, markdownDocument, sheetDocument } from "./lib/document-reader.js";
 const $ = (id) => document.getElementById(id);
 function node(tag, text, cls) {
   const n = document.createElement(tag);
@@ -70,13 +70,18 @@ function syncSend() {
 }
 function requestAccessCode() {
   openChat();
-  panel(true);
+  panel(true, true, "sources");
   setStatus(invalidCode ? "" : "Masukkan kode akses di panel Sumber, lalu coba lagi.");
   $("code").focus();
 }
 function unavailableUpload() {
   if (activeView === "berkas") $("collection-status").textContent = "Layanan unggahan belum terhubung.";
-  setStatus("Layanan unggahan belum terhubung. Coba lagi setelah koneksi tersedia.");
+  if (!$("sources").hidden && rightPane === "sources") $("source-status").textContent = "Layanan unggahan belum terhubung.";
+  if ($("connection").parentElement.hidden) {
+    setStatus("Layanan unggahan belum terhubung. Coba lagi setelah koneksi tersedia.");
+  } else {
+    $("retry-connection").focus({ preventScroll: true });
+  }
 }
 function preparingUpload() {
   if (activeView === "berkas") $("collection-status").textContent = preparingMessage;
@@ -89,16 +94,57 @@ function persist() {
     setStatus("Riwayat terlalu besar untuk disimpan di tab ini.");
   }
 }
-function panel(open, focus = false) {
-  if (open && $("sources").hidden) sourceOpener = document.activeElement === document.body ? null : document.activeElement;
-  $("sources").hidden = !open;
-  $("sources-backdrop").hidden = !open;
-  $("sources-toggle").setAttribute("aria-expanded", String(open));
-  $("compose-sources").setAttribute("aria-expanded", String(open));
+function syncRightPaneTabs() {
+  const isDoc = rightPane === "document" && !$("tab-document").hidden && !narrowLayout.matches;
+  if (!isDoc && rightPane === "document") rightPane = "sources";
+  $("sources").dataset.pane = isDoc ? "document" : "sources";
+  $("sources-title").textContent = isDoc ? "Pratinjau dokumen" : "Sumber percakapan";
+  $("tab-sources").setAttribute("aria-selected", String(!isDoc));
+  $("tab-document").setAttribute("aria-selected", String(isDoc));
+  $("sources-view").hidden = isDoc;
+  $("document-host").hidden = !isDoc;
+  $("sources-toggle").setAttribute("aria-expanded", String(!$("sources").hidden && !isDoc));
+  $("compose-sources").setAttribute("aria-expanded", String(!$("sources").hidden && !isDoc));
+}
+function setRightPane(mode) {
+  if (mode === "document" && $("tab-document").hidden) mode = "sources";
+  rightPane = mode === "document" ? "document" : "sources";
+  syncRightPaneTabs();
+}
+function syncSidebar() {
+  if (narrowLayout.matches) {
+    sidebarOverlay = false;
+    chatShell.classList.remove("sidebar-collapsed", "sidebar-overlay");
+    $("sidebar").classList.remove("overlay-open");
+    $("sidebar-toggle").setAttribute("aria-expanded", "false");
+    return;
+  }
+  if (!compactDesktop.matches || $("sources").hidden) sidebarOverlay = false;
+  chatShell.classList.toggle("sidebar-collapsed", sidebarCollapsed);
+  chatShell.classList.toggle("sidebar-overlay", sidebarOverlay);
+  $("sidebar").classList.toggle("overlay-open", sidebarOverlay);
+  $("nav-backdrop").hidden = !sidebarOverlay;
+  const expanded = !sidebarCollapsed || sidebarOverlay;
+  $("sidebar-toggle").setAttribute("aria-expanded", String(expanded));
+  $("sidebar-toggle").setAttribute("aria-label", expanded ? "Sembunyikan menu ruang kerja" : "Tampilkan menu ruang kerja");
   syncDrawers();
+}
+function panel(open, focus = false, targetPane = null) {
+  if (open && $("sources").hidden) sourceOpener = document.activeElement === document.body ? null : document.activeElement;
+  if (open && targetPane) rightPane = targetPane;
+  $("sources").hidden = !open;
+  $("sources-backdrop").hidden = !open || !narrowLayout.matches;
+  if (open && !narrowLayout.matches && compactDesktop.matches && !sidebarCollapsed) {
+    sidebarCollapsed = true;
+    sidebarOverlay = false;
+  }
+  syncRightPaneTabs();
+  syncSidebar();
   if (!focus) return;
-  if (open) $("close").focus();
-  else {
+  if (open) {
+    if (rightPane === "document" && !$("document-host").hidden) $("preview-body").focus({ preventScroll: true });
+    else $("close").focus({ preventScroll: true });
+  } else {
     const opener = sourceOpener?.getClientRects().length && !sourceOpener.matches(":disabled") ? sourceOpener : $("sources-toggle");
     opener.focus({ preventScroll: true });
     sourceOpener = null;
@@ -106,7 +152,7 @@ function panel(open, focus = false) {
 }
 function showThreads(open, focus = false) {
   $("sidebar").classList.toggle("open", open);
-  $("nav-backdrop").hidden = !open;
+  $("nav-backdrop").hidden = !open && !sidebarOverlay;
   $("nav-toggle").setAttribute("aria-expanded", String(open));
   syncDrawers();
   if (focus) $(open ? "nav-close" : "nav-toggle").focus({ preventScroll: true });
@@ -166,18 +212,49 @@ function drawAttachments() {
   $("compare-prompt").hidden = selected < 2;
 }
 
+function truncateTitle(text, max = 65) {
+  const clean = (text ?? "").trim().replace(/\s+/g, " ");
+  if (clean.length <= max) return clean;
+  const slice = clean.slice(0, max);
+  const boundary = slice.lastIndexOf(" ");
+  return (boundary > Math.floor(max * 0.5) ? slice.slice(0, boundary) : slice) + "…";
+}
+
 function chatTitle(chat) {
-  const hasFilenameTitle = chat.docs.some(file => file.name.slice(0, 65) === chat.title);
+  const hasFilenameTitle = chat.docs.some(file => file.name.slice(0, 65) === chat.title || truncateTitle(file.name, 65) === chat.title);
   if (!hasFilenameTitle) return chat.title;
   const firstQuestion = chat.turns.find(turn => turn.role === "user")?.text;
-  return firstQuestion?.slice(0, 65) || "Percakapan dokumen";
+  return truncateTitle(firstQuestion, 65) || "Percakapan dokumen";
 }
 
 const mountedCharts = new Set();
+const mountedVisuals = new Set();
+const visualCache = new Map();
+
+async function fetchVisualBlob(doc, ordinal, sourceKey, signal, chatToken = current().token) {
+  const cacheKey = `${chatToken}:${doc}:${ordinal}:${sourceKey ?? ""}`;
+  if (visualCache.has(cacheKey)) return visualCache.get(cacheKey);
+  if (!base) throw Error("Layanan visual tidak terhubung.");
+  const headers = { "X-Chat-Token": chatToken, "Content-Type": "application/json" };
+  if ($("code").value.trim()) headers.Authorization = "Bearer " + $("code").value.trim();
+  const res = await fetch(new URL("uploads/visual", base), {
+    method: "POST",
+    headers,
+    body: JSON.stringify({ doc, ordinal, source_key: sourceKey }),
+    signal,
+  });
+  if (!res.ok) throw Object.assign(Error("Visual tidak tersedia"), { status: res.status });
+  const blob = await res.blob();
+  if (visualCache.size >= 80) visualCache.delete(visualCache.keys().next().value);
+  visualCache.set(cacheKey, blob);
+  return blob;
+}
 
 function draw() {
   for (const chart of mountedCharts) chart.destroy();
   mountedCharts.clear();
+  for (const visual of mountedVisuals) visual.dispose();
+  mountedVisuals.clear();
   const chat = current();
   const title = chatTitle(chat);
   $("heading").textContent = title;
@@ -211,7 +288,7 @@ function draw() {
         filename.textContent = d.name;
       }
       name.append(filename);
-      name.append(node("small", describeComponents(d.components) || d.chunks + " bagian terbaca"));
+      name.append(node("small", describeComponents(d.components) || d.chunks + " bagian siap dibaca"));
       label.append(check, name);
       const row = node("div", null, "source-row");
       row.append(label, documentButton(d, "Buka", "text-link source-open"));
@@ -271,8 +348,10 @@ function isMarkdown(name) {
 }
 
 function hasMarkdown(name, passage) {
-  return isMarkdown(name) || passage.format === "markdown" || /^(?:Markdown|OCR Gemini)\b/i.test(passage.method ?? "") ||
-    / · (?:Markdown|OCR Gemini)(?: · dirujuk)?$/i.test(passage.title ?? "");
+  return isMarkdown(name) || passage.format === "markdown" ||
+    /^(?:Markdown|OCR Gemini|grafik|gambar)\b/i.test(passage.method ?? "") ||
+    / · (?:Markdown|OCR Gemini|grafik|gambar)(?: · dirujuk)?$/i.test(passage.title ?? "") ||
+    /^#{1,6}\s|!\[[^\]\n]*\]\(/m.test(passage.body ?? "");
 }
 function documentText(text) {
   const content = node("div", null, "document-text"),
@@ -386,12 +465,12 @@ const toolNames = {
   id: {
     list_parts: "Daftar bagian berkas", search: "Cari bagian terkait", read_part: "Baca bagian berkas",
     nearby: "Baca bagian sekitar", table_rows: "Baca baris tabel", inspect_visual: "Periksa gambar",
-    review_evidence: "Tinjau bukti dengan Decision",
+    review_evidence: "Periksa kecukupan bukti",
   },
   en: {
     list_parts: "List file parts", search: "Search relevant parts", read_part: "Read file part",
     nearby: "Read nearby parts", table_rows: "Read table rows", inspect_visual: "Inspect image",
-    review_evidence: "Review evidence with Decision",
+    review_evidence: "Verify evidence",
   },
 };
 const toolStatuses = {
@@ -415,17 +494,15 @@ const toolStatuses = {
 
 function operationDetails(trace, chart) {
   const lang = trace.language === "en" ? "en" : "id";
-  const view = details(lang === "en" ? "View operations and queries" : "Lihat operasi dan kueri");
+  const view = details(lang === "en" ? "How this answer was prepared" : "Cara jawaban disusun");
   const selection = [trace.table ?? chart?.table, trace.column, chart?.x, chart?.y].filter(Boolean);
-  if (trace.action || trace.language || trace.model || trace.generative_model) {
+  if (trace.action || trace.language) {
     view.append(
       node(
         "p",
         [
           actionNames[lang][trace.action] ?? trace.action,
           trace.language?.toUpperCase(),
-          trace.model,
-          trace.generative_model,
         ]
           .filter(Boolean)
           .join(" · "),
@@ -453,7 +530,7 @@ function operationDetails(trace, chart) {
     }
     view.append(steps);
   }
-  const technical = details(lang === "en" ? "Technical details" : "Rincian teknis");
+  const technical = details(lang === "en" ? "Technical details" : "Detail teknis");
   technical.append(node("pre", JSON.stringify(trace, null, 2)));
   view.append(technical);
   return view;
@@ -478,19 +555,18 @@ function render(turn) {
     return block;
   }
   const lang = turn.trace?.language === "en" ? "en" : "id";
+  const chatToken = current().token;
   const formatCitationTitle = (title) => {
-    const clean = title.replace(/ · (?:Sheet )+/gi, lang === "en" ? " · Sheet " : " · Lembar ");
+    const clean = title
+      .replace(/ · (?:Markdown|OCR Gemini|tabel|teks|gambar|grafik)(?= ·|$)/gi, "")
+      .replace(/ · dirujuk$/i, "")
+      .replace(/ · (?:Sheet )+/gi, lang === "en" ? " · Sheet " : " · Lembar ");
     if (lang !== "en") return clean;
     return clean
       .replace(/\bHalaman\s+/g, "Page ")
       .replace(/\bbaris\s+/g, "rows ")
       .replace(/\bsel\s+/g, "cells ")
-      .replace(/\bbagian\s+/g, "part ")
-      .replace(/ · tabel\b/g, " · table")
-      .replace(/ · gambar\b/g, " · image")
-      .replace(/ · grafik\b/g, " · chart")
-      .replace(/ · teks\b/g, " · text")
-      .replace(/ · dirujuk$/g, " · cited");
+      .replace(/\bbagian\s+/g, "part ");
   };
   const evidence = turn.citations ?? [];
   const citations = new Map();
@@ -507,7 +583,31 @@ function render(turn) {
     },
   });
   answer.classList.add("chat-markdown");
-  block.append(node("div", "Spektrum", "answer-label"), answer);
+  const header = node("div", null, "answer-header");
+  const meta = node("div", null, "answer-meta");
+  meta.append(node("div", "Spektrum", "answer-label"));
+  if (turn.trace?.language) meta.append(node("span", turn.trace.language.toUpperCase(), "lang-pill"));
+  const copyBtn = node("button", null, "copy-answer-btn");
+  copyBtn.type = "button";
+  copyBtn.title = lang === "en" ? "Copy answer" : "Salin jawaban";
+  const setCopyLabel = (copied) => {
+    copyBtn.classList.toggle("copied", copied);
+    copyBtn.innerHTML = `<svg aria-hidden="true"><use href="#${copied ? "icon-check" : "icon-copy"}"></use></svg><span>${
+      copied ? (lang === "en" ? "Copied" : "Tersalin") : (lang === "en" ? "Copy" : "Salin")
+    }</span>`;
+  };
+  setCopyLabel(false);
+  copyBtn.onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(turn.text);
+      setCopyLabel(true);
+      setTimeout(() => {
+        if (copyBtn.isConnected) setCopyLabel(false);
+      }, 1800);
+    } catch {}
+  };
+  header.append(meta, copyBtn);
+  block.append(header, answer);
   if (turn.items?.length) {
     const wrap = node("div", null, "table-wrap");
     const table = node("table");
@@ -535,7 +635,46 @@ function render(turn) {
     const d = details(formatCitationTitle(c.title));
     if (c.doc) {
       const name = citationName(c);
-      d.append(hasMarkdown(name, c) ? markdownDocument(c.body) : documentText(c.body));
+      const pendingVisuals = [];
+      const content = hasMarkdown(name, c)
+        ? markdownDocument(c.body, {
+          image(alt, dest) {
+            if (c.visual && Number.isInteger(c.ordinal) && (!c.metadata?.asset || c.metadata.asset === dest)) {
+              const placeholder = node("figure", null, "chat-inline-visual");
+              placeholder.append(node("figcaption", alt || c.visual.label || "Gambar sumber"));
+              pendingVisuals.push({ placeholder, alt });
+              return placeholder;
+            }
+            return documentButton(
+              { doc: c.doc, name },
+              (alt || (lang === "en" ? "Open figure" : "Lihat gambar")) + (lang === "en" ? " · Open document" : " · Buka dokumen"),
+              "chat-inline-visual-link",
+              c,
+            );
+          },
+        })
+        : documentText(c.body);
+      if (pendingVisuals.length) {
+        d.addEventListener("toggle", () => {
+          if (!d.open || d.dataset.visualsLoaded) return;
+          d.dataset.visualsLoaded = "1";
+          for (const { placeholder, alt } of pendingVisuals) {
+            if (!placeholder.isConnected) continue;
+            const picture = previewPicture(
+              {
+                mime: c.visual.mime,
+                label: alt || c.visual.label || "Gambar sumber",
+                alt: alt || c.visual.label || "Gambar",
+              },
+              signal => fetchVisualBlob(c.doc, c.ordinal, c.source_key, signal, chatToken),
+            );
+            picture.figure.className = "chat-inline-visual";
+            placeholder.replaceWith(picture.figure);
+            mountedVisuals.add(picture);
+          }
+        });
+      }
+      d.append(content);
       const card = node("section", null, "citation-card");
       card.append(d, documentButton({ doc: c.doc, name }, lang === "en" ? "Open section" : "Buka bagian", "text-link", c));
       sources.append(card);
@@ -671,6 +810,12 @@ async function upload(files) {
   }
   return { succeeded, failures };
 }
+function setThinking(active, text = "Menelusuri dokumen…") {
+  const indicator = $("thinking-indicator");
+  indicator.hidden = !active;
+  $("thinking-text").textContent = text;
+  if (active) $("scroll").scrollTop = $("scroll").scrollHeight;
+}
 async function submit(q, { retryingProvider = false } = {}) {
   const c = current();
   if (busy || !q.trim() || !canAsk() || (isInterrupted(c) && !retryingProvider)) return;
@@ -680,7 +825,8 @@ async function submit(q, { retryingProvider = false } = {}) {
   const sharePrevious = sameSources && previous.sourceGoogle;
   askFailures.delete(c.token);
   showConnection();
-  locked(true, "Menelusuri sumber…");
+  locked(true);
+  setThinking(true);
   try {
     const res = await api("uploads/ask", {
       question: q,
@@ -702,9 +848,11 @@ async function submit(q, { retryingProvider = false } = {}) {
         source_key: e.source_key,
         method: e.method,
         format: e.format,
+        visual: e.visual,
+        metadata: e.metadata,
       };
     });
-    if (!c.turns.some(turn => turn.role === "user")) c.title = q.slice(0, 65);
+    if (!c.turns.some(turn => turn.role === "user")) c.title = truncateTitle(q, 65) || "Percakapan dokumen";
     c.turns.push({ role: "user", text: q }, {
       role: "assistant",
       text: res.text,
@@ -727,17 +875,19 @@ async function submit(q, { retryingProvider = false } = {}) {
     // The provider completed this request when verification was the only failure.
     if (e.status === 502) interruptedChats.delete(c.token);
     askFailures.set(c.token, e.message);
+    setThinking(false);
     locked(false);
     showConnection();
     if (rejectAccessCode(e) && activeView === "percakapan") requestAccessCode();
     else if (activeView === "percakapan" && !$("retry-ask").hidden) $("retry-ask").focus({ preventScroll: true });
-    else if (activeView === "percakapan" && $("sources").hidden && !$("file-preview").open) $("question").focus({ preventScroll: true });
+    else if (activeView === "percakapan" && !activeDrawer() && !preview.open) $("question").focus({ preventScroll: true });
     return;
   }
+  setThinking(false);
   locked(false);
   persist();
   draw();
-  if (activeView === "percakapan" && $("sources").hidden && !$("file-preview").open) {
+  if (activeView === "percakapan" && !activeDrawer() && !preview.open) {
     const scroll = $("scroll");
     const answer = $("messages").lastElementChild;
     const aboveAnswer = answer.getBoundingClientRect().top - scroll.getBoundingClientRect().top;
@@ -800,21 +950,70 @@ $("enable-gemini").onclick = () => {
   showConnection();
   $("question").focus();
 };
-$("sources-toggle").onclick = $("compose-sources").onclick = () => panel($("sources").hidden, true);
+$("sources-toggle").onclick = $("compose-sources").onclick = () => {
+  if (!$("sources").hidden && rightPane === "document" && !narrowLayout.matches) {
+    setRightPane("sources");
+    $("tab-sources").focus({ preventScroll: true });
+    return;
+  }
+  panel($("sources").hidden, true, "sources");
+};
+$("tab-sources").onclick = () => setRightPane("sources");
+$("tab-document").onclick = () => setRightPane("document");
+$("preview-close").onclick = () => closeDocument(false);
+$("sidebar-toggle").onclick = () => {
+  if (narrowLayout.matches) return;
+  if (!$("sources").hidden && compactDesktop.matches) {
+    sidebarOverlay = !sidebarOverlay;
+  } else {
+    sidebarOverlay = false;
+    sidebarCollapsed = !sidebarCollapsed;
+  }
+  syncSidebar();
+  if (sidebarOverlay) $("nav-close").focus({ preventScroll: true });
+};
 $("access-settings").onclick = requestAccessCode;
-$("close").onclick = $("sources-backdrop").onclick = () => panel(false, true);
+$("close").onclick = () => {
+  if (previewOpen && rightPane === "document" && !narrowLayout.matches) closeDocument(false);
+  else panel(false, true);
+};
+$("sources-backdrop").onclick = () => panel(false, true);
 $("nav-toggle").onclick = () => {
   const open = !$("sidebar").classList.contains("open");
   if (open) panel(false);
   showThreads(open, true);
 };
-$("nav-close").onclick = $("nav-backdrop").onclick = () => showThreads(false, true);
+$("nav-close").onclick = $("nav-backdrop").onclick = () => {
+  if (!narrowLayout.matches) {
+    sidebarOverlay = false;
+    syncSidebar();
+    $("sidebar-toggle").focus({ preventScroll: true });
+  } else {
+    showThreads(false, true);
+  }
+};
 document.addEventListener("keydown", (event) => {
-  if ($("file-preview").open || $("confirm-delete").open) return;
+  if ($("confirm-delete").open || (narrowLayout.matches && preview.open)) return;
   const drawer = activeDrawer();
   if (event.key === "Escape") {
-    if (drawer === $("sidebar")) showThreads(false, true);
-    else if (!$("sources").hidden) panel(false, true);
+    if (drawer === $("sidebar")) {
+      if (narrowLayout.matches) showThreads(false, true);
+      else {
+        sidebarOverlay = false;
+        syncSidebar();
+        $("sidebar-toggle").focus({ preventScroll: true });
+      }
+      return;
+    }
+    if (drawer === $("sources")) {
+      panel(false, true);
+      return;
+    }
+    if (!narrowLayout.matches && !$("sources").hidden && rightPane === "document" && $("document-host").contains(document.activeElement)) {
+      setRightPane("sources");
+      $("tab-sources").focus({ preventScroll: true });
+      return;
+    }
   }
   if (event.key !== "Tab" || !drawer) return;
   const stops = [...drawer.querySelectorAll("a[href], button, input")]
@@ -826,9 +1025,12 @@ document.addEventListener("keydown", (event) => {
 });
 
 function activateChat(index) {
+  closeDocument(false, true);
+  sidebarOverlay = false;
   active = index;
   openChat();
   showThreads(false);
+  syncSidebar();
   setStatus("");
   $("collection-status").textContent = "";
   refreshLibrary();
@@ -843,6 +1045,7 @@ function switchChat(index) {
   $("question").focus({ preventScroll: true });
 }
 function startChat(title) {
+  closeDocument(false, true);
   rememberDraft(current(), $("question").value);
   const chat = fresh();
   if (title) chat.title = title;
@@ -869,6 +1072,7 @@ async function deleteChat(chat) {
   if (chat.docs.length && !supportsUploads()) { unavailableUpload(); return; }
   if (chat.docs.length && !canQueryLive()) return requestAccessCode();
   const openThread = current();
+  if (openThread === chat) closeDocument(false, true);
   ++libraryRevision;
   locked(true);
   try {
@@ -876,6 +1080,9 @@ async function deleteChat(chat) {
     rememberDraft(chat, "");
     askFailures.delete(chat.token);
     interruptedChats.delete(chat.token);
+    for (const cacheKey of visualCache.keys()) {
+      if (cacheKey.startsWith(chat.token + ":")) visualCache.delete(cacheKey);
+    }
     chats.splice(index, 1);
     if (!chats.length) chats.push(fresh());
     active = openThread === chat ? Math.min(index, chats.length - 1) : chats.indexOf(openThread);
@@ -932,6 +1139,7 @@ async function discoverConnection() {
 }
 
 const viewTitles = { percakapan: "Chat dokumen", berkas: "Berkas percakapan" };
+const chatShell = document.querySelector(".chat-shell");
 const workspaceContent = document.querySelector(".workspace-content");
 const chatMain = document.querySelector(".chat-main");
 const connectionButtons = ["retry-connection", "source-retry", "collection-retry"].map($);
@@ -942,9 +1150,11 @@ const cloudDescriptions = {
   "panel-attach": "cloud-help",
   "collection-attach": "collection-cloud-notice",
 };
-const mobile = matchMedia("(max-width: 740px)");
-const overlaySources = matchMedia("(max-width: 1020px)");
+const narrowLayout = matchMedia("(max-width: 1023px)");
+const compactDesktop = matchMedia("(min-width: 1024px) and (max-width: 1379px)");
 let activeView, libraryRevision = 0, previewRevision = 0;
+let sidebarCollapsed = false, sidebarOverlay = false, rightPane = "sources", previewOpen = false, previewAbort;
+let reparentingPreview = false;
 
 function drawCollection() {
   const chat = current();
@@ -1102,6 +1312,17 @@ function buildPreview(data, target, originalPicture, readingNotes, loadVisual) {
     visuals = [];
   }
 
+  function renderMarkdownAsset(alt, dest, part) {
+    const asset = assets.get(dest) ?? (part?.metadata?.asset === dest && part?.visual ? part : null);
+    if (!asset?.visual) return null;
+    const picture = previewPicture(
+      { mime: asset.visual.mime, label: alt || asset.visual.label || "Gambar sumber", alt: alt || asset.visual.label || "Gambar" },
+      signal => loadVisual(asset, signal),
+    );
+    visuals.push(picture);
+    return picture.figure;
+  }
+
   function showPdfPage(part) {
     if (part.rotation) body.append(node("p", "Rotasi pada PDF asli " + part.rotation + "°", "reader-grid-title"));
     if (!part.body.trim()) {
@@ -1109,7 +1330,10 @@ function buildPreview(data, target, originalPicture, readingNotes, loadVisual) {
       return;
     }
     function appendPageText(text) {
-      const section = markdownDocument(text, { tableLabel: "Tabel pada " + part.location });
+      const section = markdownDocument(text, {
+        tableLabel: "Tabel pada " + part.location,
+        image: (alt, dest) => renderMarkdownAsset(alt, dest, part),
+      });
       section.classList.add("pdf-markdown");
       body.append(section);
     }
@@ -1144,7 +1368,8 @@ function buildPreview(data, target, originalPicture, readingNotes, loadVisual) {
     }
     const grid = part.grid;
     if (!part.full) body.append(node("h3", locationName(part.location), "reader-location"));
-    if (part.visual && !originalPicture) {
+    const skipTopVisual = hasInlineImage(part.body, part.metadata?.asset);
+    if (part.visual && !originalPicture && !skipTopVisual) {
       const visual = previewPicture({ mime: part.visual.mime, label: part.visual.label || "Gambar sumber" },
         signal => loadVisual(part, signal));
       visuals.push(visual);
@@ -1154,8 +1379,11 @@ function buildPreview(data, target, originalPicture, readingNotes, loadVisual) {
     else if (grid && !isMarkdown(data.name)) {
       if (grid.title) body.append(node("p", grid.title, "reader-grid-title"));
       body.append(sheetDocument(grid, locationName(part.location)));
-    } else if (hasMarkdown(data.name, part)) body.append(markdownDocument(part.body));
-    else body.append(documentText(part.body));
+    } else if (hasMarkdown(data.name, part)) {
+      body.append(markdownDocument(part.body, {
+        image: (alt, dest) => renderMarkdownAsset(alt, dest, part),
+      }));
+    } else body.append(documentText(part.body));
     body.scrollTop = 0;
     if (part.pdfPage && citedPart) {
       const tableNumber = /^Halaman \d+ · tabel (\d+)\b/.exec(citedPart.location)?.[1];
@@ -1189,14 +1417,74 @@ function buildPreview(data, target, originalPicture, readingNotes, loadVisual) {
   return { foundSource: sourceIndex !== -1, dispose: clearVisuals };
 }
 
+function mountReader() {
+  const readerRoot = $("reader-root");
+  if (narrowLayout.matches) {
+    if (readerRoot.parentElement !== preview) preview.append(readerRoot);
+    if (!$("sources").hidden && rightPane === "document") {
+      rightPane = "sources";
+      syncRightPaneTabs();
+      panel(false);
+    }
+    if (previewOpen && !preview.open) preview.showModal();
+  } else {
+    if (preview.open) {
+      reparentingPreview = true;
+      preview.close();
+      reparentingPreview = false;
+    }
+    const host = $("document-host");
+    if (readerRoot.parentElement !== host) host.append(readerRoot);
+    if (previewOpen) panel(true, false, "document");
+  }
+}
+
+function finishCloseFocus() {
+  const opener = previewOpener;
+  previewOpener = undefined;
+  if (!opener) return;
+  const visible = (element) => element.isConnected && (element.checkVisibility?.() ?? Boolean(element.getClientRects().length));
+  const equivalent = [...$(activeView).querySelectorAll("[data-open-document]")].find(button =>
+    button.dataset.openDocument === opener.dataset.openDocument &&
+    button.dataset.openPart === opener.dataset.openPart && visible(button));
+  (visible(opener) ? opener : equivalent ?? $(activeView === "berkas" ? "files-title" : "question")).focus({ preventScroll: true });
+}
+
+function closeDocument(returnToSources = false, forceDispose = false) {
+  if (!previewOpen && !forceDispose && !previewAbort) return;
+  ++previewRevision;
+  previewAbort?.abort();
+  previewAbort = undefined;
+  disposePreview?.();
+  disposePreview = undefined;
+  previewOpen = false;
+  $("tab-document").hidden = true;
+  setRightPane("sources");
+  if (preview.open) {
+    reparentingPreview = true;
+    preview.close();
+    reparentingPreview = false;
+  }
+  if (!narrowLayout.matches) {
+    if (returnToSources) panel(true, true, "sources");
+    else if (!$("sources").hidden) panel(false, !forceDispose);
+  }
+  if (!forceDispose) finishCloseFocus();
+  else previewOpener = undefined;
+}
+
 async function openDocument(file, target, opener) {
   const chat = current();
   if (checkingService) await connection;
-  if (chat !== current() || preview.open) return;
+  if (chat !== current()) return;
   if (!supportsUploads()) return unavailableUpload();
   if (!canQueryLive()) return requestAccessCode();
+  previewAbort?.abort();
+  const controller = new AbortController();
+  previewAbort = controller;
   const revision = ++previewRevision;
-  const active = () => preview.open && revision === previewRevision && chat === current();
+  previewOpen = true;
+  const active = () => previewOpen && revision === previewRevision && chat === current();
   disposePreview?.();
   disposePreview = undefined;
   previewOpener = opener;
@@ -1211,9 +1499,11 @@ async function openDocument(file, target, opener) {
   download.hidden = true;
   markdownDownload.hidden = true;
   pageDownload.hidden = true;
-  preview.showModal();
+  $("tab-document").hidden = false;
+  setRightPane("document");
+  mountReader();
   try {
-    const data = await api("uploads/read", { doc: file.doc });
+    const data = await api("uploads/read", { doc: file.doc }, {}, false, controller.signal);
     if (!active()) return;
     const imageType = /\.png$/i.test(data.name) ? "image/png" : /\.jpe?g$/i.test(data.name) ? "image/jpeg" : "";
     let pictureBlob;
@@ -1233,12 +1523,12 @@ async function openDocument(file, target, opener) {
       readingNotes.append(list);
     }
     const reader = buildPreview(data, target, picture?.figure, readingNotes,
-      ({ ordinal, source_key }, signal) => api("uploads/visual", { doc: file.doc, ordinal, source_key }, {}, true, signal));
+      ({ ordinal, source_key }, signal) => fetchVisualBlob(file.doc, ordinal, source_key, signal, chat.token));
     disposePreview = () => {
       reader.dispose();
       picture?.dispose();
     };
-    const status = [data.passages.length + " bagian terbaca"];
+    const status = [data.passages.length + " bagian siap dibaca"];
     const contents = describeComponents(data.components ?? knownFile?.components);
     if (contents) status.push(contents);
     if (!data.has_original) status.push("Unggah ulang untuk menyimpan berkas asli.");
@@ -1248,7 +1538,7 @@ async function openDocument(file, target, opener) {
     if (/\.pdf$/i.test(data.name) && typeof data.markdown === "string" && data.markdown.trim()) {
       markdownDownload.hidden = false;
       const hasIllustrations = data.passages.some(part => part.metadata?.asset);
-      markdownDownload.textContent = hasIllustrations ? "Markdown + gambar" : "Unduh Markdown";
+      markdownDownload.textContent = hasIllustrations ? "Unduh teks + gambar" : "Unduh ringkasan teks";
       markdownDownload.disabled = false;
       const downloadMarkdown = async (button, page) => {
         const selected = page && data.pages.find(part => part.page === page);
@@ -1293,47 +1583,38 @@ async function openDocument(file, target, opener) {
       }
     };
   } catch (error) {
-    if (active()) $("preview-status").textContent = error.message;
+    if (error.name !== "AbortError" && active()) $("preview-status").textContent = error.message;
   }
 }
 
 preview.addEventListener("close", () => {
-  if (preview.open) return;
-  ++previewRevision;
-  disposePreview?.();
-  disposePreview = undefined;
-  const opener = previewOpener;
-  previewOpener = undefined;
-  if (!opener) return;
-  const visible = (element) => element.isConnected && (element.checkVisibility?.() ?? Boolean(element.getClientRects().length));
-  const equivalent = [...$(activeView).querySelectorAll("[data-open-document]")].find(button =>
-    button.dataset.openDocument === opener.dataset.openDocument &&
-    button.dataset.openPart === opener.dataset.openPart && visible(button));
-  (visible(opener) ? opener : equivalent ?? $(activeView === "berkas" ? "files-title" : "question")).focus({ preventScroll: true });
+  if (reparentingPreview || preview.open) return;
+  closeDocument(false);
 });
 
-
 function activeDrawer() {
-  if (mobile.matches && $("sidebar").classList.contains("open")) return $("sidebar");
-  if (overlaySources.matches && !$("sources").hidden) return $("sources");
+  if (narrowLayout.matches && $("sidebar").classList.contains("open")) return $("sidebar");
+  if (!narrowLayout.matches && sidebarOverlay) return $("sidebar");
+  if (narrowLayout.matches && !$("sources").hidden) return $("sources");
   return null;
 }
 
 function syncDrawers() {
   const drawer = activeDrawer();
   workspaceContent.inert = drawer === $("sidebar");
+  $("sources").inert = drawer === $("sidebar");
   $("sidebar").inert = chatMain.inert = drawer === $("sources");
   document.querySelector(".mobile-bar").inert = Boolean(drawer);
   document.querySelector(".skip-link").inert = Boolean(drawer);
-  $("source-status").hidden = drawer !== $("sources");
+  $("source-status").hidden = $("sources").hidden || rightPane === "document";
   for (const id of ["sidebar", "sources"]) {
-    const panel = $(id);
-    if (panel === drawer) {
-      panel.setAttribute("role", "dialog");
-      panel.setAttribute("aria-modal", "true");
+    const panelEl = $(id);
+    if (panelEl === drawer) {
+      panelEl.setAttribute("role", "dialog");
+      panelEl.setAttribute("aria-modal", "true");
     } else {
-      panel.removeAttribute("role");
-      panel.removeAttribute("aria-modal");
+      panelEl.removeAttribute("role");
+      panelEl.removeAttribute("aria-modal");
     }
   }
 }
@@ -1345,7 +1626,9 @@ function showView(view, focus = false) {
     if (link.dataset.view === activeView) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
   }
+  sidebarOverlay = false;
   showThreads(false);
+  syncSidebar();
   highlightDrop(false);
   drawThreads();
   document.title = viewTitles[activeView] + " · Spektrum";
@@ -1358,7 +1641,7 @@ function showView(view, focus = false) {
     if (focus) $("question").focus({ preventScroll: true });
     return;
   }
-  panel(false);
+  if (!previewOpen) panel(false);
   if (focus) $(activeView).querySelector("h1").focus({ preventScroll: true });
   drawCollection();
   if (!checkingService) refreshLibrary();
@@ -1371,11 +1654,16 @@ function openChat() {
   }
 }
 
-mobile.addEventListener("change", () => showThreads(false));
-overlaySources.addEventListener("change", () => {
+narrowLayout.addEventListener("change", () => {
+  showThreads(false);
+  mountReader();
+  syncSidebar();
   syncDrawers();
   const drawer = activeDrawer();
   if (drawer === $("sources") && !drawer.contains(document.activeElement)) $("close").focus();
+});
+compactDesktop.addEventListener("change", () => {
+  syncSidebar();
 });
 $("sidebar").addEventListener("click", (event) => {
   const link = event.target.closest("a[data-view]");
@@ -1410,5 +1698,8 @@ for (const button of connectionButtons) button.onclick = async () => {
 connection = discoverConnection();
 connection.then(refreshLibrary);
 $("question").value = drafts.get(current().token) ?? "";
+mountReader();
+syncSidebar();
+syncRightPaneTabs();
 showView(location.hash.slice(1));
 draw();

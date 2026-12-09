@@ -57,14 +57,22 @@ function formatInline(parent, text, options, depth = 0) {
       }
     } else if (label || autolink) {
       const linkText = label ?? autolink;
-      const url = image ? undefined : safeLink(destination ?? autolink);
-      if (url) {
-        const link = element("a", linkText);
-        link.href = url;
-        link.target = "_blank";
-        link.rel = "noopener noreferrer";
-        parent.append(link);
-      } else parent.append(linkText);
+      if (image) {
+        const cleanDest = (destination ?? "").replace(/^<|>$/g, "").trim();
+        const rendered = typeof options.image === "function"
+          ? options.image(linkText, cleanDest, raw)
+          : null;
+        parent.append(rendered ?? linkText);
+      } else {
+        const url = safeLink(destination ?? autolink);
+        if (url) {
+          const link = element("a", linkText);
+          link.href = url;
+          link.target = "_blank";
+          link.rel = "noopener noreferrer";
+          parent.append(link);
+        } else parent.append(linkText);
+      }
     } else if (number) {
       parent.append(options.citation?.(number, raw) ?? raw);
     } else {
@@ -208,6 +216,17 @@ function formatBlocks(parent, lines, options, depth = 0) {
       parent.append(formatInline(element("p"), paragraphText(paragraph, options.preserveLines), options));
     }
   }
+}
+
+const inlineImagePattern = /!\[[^\]\n]*\]\(\s*(?:<([^<>\n]+)>|([^)\s]+))(?:\s+(?:"[^"\n]*"|'[^'\n]*'))?\s*\)/g;
+
+export function hasInlineImage(markdown, asset) {
+  if (typeof markdown !== "string" || !markdown) return false;
+  for (const match of markdown.matchAll(inlineImagePattern)) {
+    const dest = (match[1] ?? match[2] ?? "").trim();
+    if (asset ? dest === asset : dest.startsWith("assets/")) return true;
+  }
+  return false;
 }
 
 export function markdownDocument(text, options = {}) {

@@ -333,7 +333,7 @@ aside input[type="password"] {
 .drop {
   outline: 2px dashed #347960;
 }
-@media (max-width: 1000px) {
+@media (max-width: 1023px) {
   #sidebar {
     width: 185px;
   }
