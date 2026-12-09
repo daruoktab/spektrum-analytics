@@ -16,6 +16,7 @@ from unittest.mock import patch
 from docx import Document
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
+from google.genai import errors
 from google.genai.decisions import ChoiceAnswer
 from openpyxl import Workbook
 from pptx import Presentation
@@ -1418,3 +1419,64 @@ class DecisionFirstEndpointTest(unittest.TestCase):
         self.assertEqual(annual_res["routing"]["action"], "annual")
         self.assertIn("1.250 transaksi", annual_res["text"])
         self.assertTrue(annual_res["evidence"])
+
+    def test_synthesis_normalizes_null_fields_and_falls_back_on_transient_api_error(self):
+        parsed = uploads.UploadInterpretation.model_validate_json(
+            json.dumps(
+                {
+                    "commentary": None,
+                    "evidence_ids": None,
+                    "search_query": None,
+                    "evidence_gap": None,
+                    "tool_request": {
+                        "name": "search",
+                        "reason": None,
+                        "file": None,
+                        "location": None,
+                        "query": "transaksi",
+                        "ordinal": -1,
+                        "from_row": 0,
+                        "to_row": -5,
+                    },
+                }
+            )
+        )
+        self.assertEqual(parsed.commentary, "")
+        self.assertEqual(parsed.evidence_ids, [])
+        self.assertEqual(parsed.search_query, "")
+        self.assertFalse(parsed.evidence_gap)
+        self.assertIsNotNone(parsed.tool_request)
+        assert parsed.tool_request is not None
+        self.assertEqual(parsed.tool_request.file, "")
+        self.assertEqual(parsed.tool_request.location, "")
+        self.assertIsNone(parsed.tool_request.ordinal)
+        self.assertIsNone(parsed.tool_request.from_row)
+
+        doc = self.uploaded(
+            "transaksi-transient.txt",
+            b"Total transaksi naik menjadi 2.400 transaksi pada 2025.",
+            cloud=True,
+        )
+        self.pick("search", llm="hydrogen")
+        self.api.models.generate_content.side_effect = [
+            errors.APIError(503, {"error": {"message": "temporary unavailable"}}),
+            SimpleNamespace(
+                text=json.dumps(
+                    {
+                        "commentary": "Total transaksi naik menjadi 2.400 transaksi [1].",
+                        "evidence_ids": [1],
+                    }
+                )
+            ),
+        ]
+        res = self.ask(question="Berapa total transaksi?", documents=[doc])
+        self.assertIn("2.400 transaksi", res["text"])
+        self.assertEqual(self.api.models.generate_content.call_count, 2)
+        self.assertEqual(
+            self.api.models.generate_content.call_args_list[0].kwargs["model"],
+            configure.HYDROGEN_MODEL,
+        )
+        self.assertEqual(
+            self.api.models.generate_content.call_args_list[1].kwargs["model"],
+            configure.FAST_MODEL,
+        )

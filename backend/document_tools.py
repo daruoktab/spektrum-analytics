@@ -33,8 +33,14 @@ class DocumentToolRequest(BaseModel):
             ("query", 320),
         ):
             raw = out.get(key)
-            if isinstance(raw, str) and len(raw) > limit:
+            if raw is None:
+                out[key] = ""
+            elif isinstance(raw, str) and len(raw) > limit:
                 out[key] = raw[:limit]
+        for key, lower in (("ordinal", 0), ("from_row", 1), ("to_row", 1)):
+            raw = out.get(key)
+            if isinstance(raw, int) and not isinstance(raw, bool) and raw < lower:
+                out[key] = None
         return out
 
 

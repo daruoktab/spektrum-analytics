@@ -519,7 +519,7 @@
   white-space: nowrap;
 }
 
-#scroll:has(#document-start:not([hidden])) {
+#scroll:has(#document-start:not([hidden])):not(:has(#pending-turn:not([hidden]))) {
   display: grid;
   grid-template-rows: auto 1fr;
 }
@@ -1203,8 +1203,16 @@
 .copy-answer-btn svg { width: 14px; height: 14px; }
 .copy-answer-btn.copied { color: var(--accent); border-color: #9ec5b5; background: #eef6f1; }
 
+.pending-turn {
+  width: min(100%, 760px);
+  margin-inline: auto;
+  align-self: start;
+}
 .thinking-turn {
-  padding: 12px 14px;
+  padding: 10px 14px;
+  margin-bottom: 12px;
+  width: fit-content;
+  max-width: 100%;
   border: 1px solid var(--line);
   border-radius: 12px;
   background: #fff;

@@ -22,7 +22,7 @@ from zipfile import ZIP_DEFLATED, BadZipFile, ZipFile
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import Response
 from google import genai
-from google.genai import types
+from google.genai import errors, types
 from google.genai.decisions import ChoiceAnswer
 from lxml.etree import XMLSyntaxError  # ty: ignore[import-not-found]
 from openpyxl.utils.exceptions import InvalidFileException
@@ -621,14 +621,22 @@ class UploadInterpretation(Interpretation):
             return value
         out = dict(value)
         ids = out.get("evidence_ids")
-        if isinstance(ids, list):
+        if ids is None:
+            out["evidence_ids"] = []
+        elif isinstance(ids, list):
             out["evidence_ids"] = list(dict.fromkeys(ids))[:MAX_PACKED_PASSAGES]
         sq = out.get("search_query")
-        if isinstance(sq, str) and len(sq) > 320:
+        if sq is None:
+            out["search_query"] = ""
+        elif isinstance(sq, str) and len(sq) > 320:
             out["search_query"] = sq[:320]
         cm = out.get("commentary")
-        if isinstance(cm, str) and len(cm) > 12000:
+        if cm is None:
+            out["commentary"] = ""
+        elif isinstance(cm, str) and len(cm) > 12000:
             out["commentary"] = cm[:12000]
+        if out.get("evidence_gap") is None:
+            out["evidence_gap"] = False
         return out
 
 
@@ -1305,8 +1313,14 @@ def ask_for_synthesis(
         },
         ensure_ascii=False,
     )
+    primary_model = selected_model(decision)
     with provider_operation("upload synthesis"), client() as api:
         for attempt in range(2):
+            active_model = (
+                fast_model()
+                if attempt == 1 and primary_model != fast_model()
+                else primary_model
+            )
             hint = (
                 ""
                 if attempt == 0
@@ -1315,16 +1329,21 @@ def ask_for_synthesis(
                     "(concise commentary within limits, deduplicated evidence_ids)."
                 )
             )
-            rsp = api.models.generate_content(
-                model=selected_model(decision),
-                contents=body_payload,
-                config=types.GenerateContentConfig(
-                    http_options=types.HttpOptions(timeout=SYNTHESIS_TIMEOUT_MS),
-                    system_instruction=prompt + hint,
-                    response_mime_type="application/json",
-                    response_json_schema=UploadInterpretation.model_json_schema(),
-                ),
-            )
+            try:
+                rsp = api.models.generate_content(
+                    model=active_model,
+                    contents=body_payload,
+                    config=types.GenerateContentConfig(
+                        http_options=types.HttpOptions(timeout=SYNTHESIS_TIMEOUT_MS),
+                        system_instruction=prompt + hint,
+                        response_mime_type="application/json",
+                        response_json_schema=UploadInterpretation.model_json_schema(),
+                    ),
+                )
+            except errors.APIError:
+                if attempt == 0:
+                    continue
+                raise
             text = (rsp.text or "").strip()
             if not text:
                 if attempt == 0:

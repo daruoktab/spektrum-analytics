@@ -810,11 +810,23 @@ async function upload(files) {
   }
   return { succeeded, failures };
 }
-function setThinking(active, text = "Menelusuri dokumen…") {
-  const indicator = $("thinking-indicator");
-  indicator.hidden = !active;
+function setThinking(active, text = "Menelusuri dokumen…", question = "") {
+  const container = $("pending-turn");
+  const userBubble = $("pending-user");
+  container.hidden = !active;
   $("thinking-text").textContent = text;
-  if (active) $("scroll").scrollTop = $("scroll").scrollHeight;
+  if (active) {
+    $("document-start").hidden = true;
+    $("welcome").hidden = true;
+    userBubble.textContent = question;
+    userBubble.hidden = !question;
+    $("scroll").scrollTop = $("scroll").scrollHeight;
+  } else {
+    userBubble.textContent = "";
+    userBubble.hidden = true;
+    const chat = current();
+    $("welcome").hidden = chat.docs.length > 0 || chat.turns.some(turn => turn.role === "user");
+  }
 }
 async function submit(q, { retryingProvider = false } = {}) {
   const c = current();
@@ -826,7 +838,7 @@ async function submit(q, { retryingProvider = false } = {}) {
   askFailures.delete(c.token);
   showConnection();
   locked(true);
-  setThinking(true);
+  setThinking(true, "Menelusuri dokumen…", q);
   try {
     const res = await api("uploads/ask", {
       question: q,
@@ -877,6 +889,7 @@ async function submit(q, { retryingProvider = false } = {}) {
     askFailures.set(c.token, e.message);
     setThinking(false);
     locked(false);
+    drawAttachments();
     showConnection();
     if (rejectAccessCode(e) && activeView === "percakapan") requestAccessCode();
     else if (activeView === "percakapan" && !$("retry-ask").hidden) $("retry-ask").focus({ preventScroll: true });
