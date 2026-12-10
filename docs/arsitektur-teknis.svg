@@ -1,417 +1,314 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="3840" height="2160" viewBox="0 0 3840 2160" role="img" xml:lang="id" aria-labelledby="judul deskripsi" font-family="Segoe UI, Arial, sans-serif"><title id="judul">Spektrum: arsitektur teknis ruang analisis</title><desc id="deskripsi">Diagram enam lajur. Ruang chat terbuka setelah pemeriksaan akses dan Gemini. Berkas diurai dan diindeks per percakapan di SurrealDB. Pertanyaan dan lampiran terpilih menentukan jalur hitung, penelusuran, atau grafik. Alat baca opsional, validasi bukti, penanganan kegagalan, dan verifikasi pengguna menutup alur. Panah tepi menghubungkan lajur; simpul V menghubungkan hasil langsung ke penyajian.</desc><defs>
-<marker id="a-main" viewBox="0 0 12 12" refX="11" refY="6" markerWidth="14" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0l12 6-12 6 3-6z" fill="#38695a"/></marker>
-<marker id="a-alt" viewBox="0 0 12 12" refX="11" refY="6" markerWidth="14" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0l12 6-12 6 3-6z" fill="#765782"/></marker>
-<marker id="a-red" viewBox="0 0 12 12" refX="11" refY="6" markerWidth="14" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0l12 6-12 6 3-6z" fill="#975738"/></marker>
-</defs>
-<rect x="0" y="0" width="3840" height="2160" rx="0" fill="#f8f8f1" stroke="none" stroke-width="1"/>
-<rect x="0" y="0" width="3840" height="158" rx="0" fill="#15382f" stroke="none" stroke-width="1"/>
-<rect x="75" y="29" width="8" height="102" rx="4" fill="#90ccaf" stroke="none" stroke-width="1"/>
-<text x="108" y="53" font-size="20" fill="#bfdfd2" font-weight="700" letter-spacing="2.3">SPEKTRUM    /    ARSITEKTUR CHATBOT ANALITIK</text>
-<text x="103" y="123" font-size="66" fill="#fff" font-weight="400" font-family="Georgia, serif">Dari pertanyaan ke bukti yang dapat diperiksa</text>
-<path d="M2390 33v91" stroke="#58786b" stroke-width="2"/>
-<text x="2432" y="57" font-size="20" fill="#bfdfd2" font-weight="700" letter-spacing="2">PETA TEKNIS   /   RUANG ANALISIS</text>
-<text x="2432" y="94" font-size="26" fill="#fff" font-weight="500">Enam lajur dari akses, ekstraksi, dan pemilihan operasi</text>
-<text x="2432" y="126" font-size="26" fill="#d4e7dc" font-weight="400">hingga pemeriksaan jawaban terhadap berkas asli.</text>
-<text x="3745" y="99" font-size="42" fill="#cee8d7" font-weight="400" text-anchor="end" font-family="Georgia, serif">02 / 02</text>
-<text x="98" y="204" font-size="18" fill="#32664e" font-weight="700" letter-spacing="1.5">CARA MEMBACA</text>
-<text x="311" y="205" font-size="24" fill="#314d45" font-weight="400">Ikuti panah antarlajur. Cabang menunjukkan apa yang berubah menurut permintaan dan bukti.</text>
-<path d="M1918 197 L1966 197" fill="none" stroke="#38695a" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#a-main)"/>
-<text x="1980" y="205" font-size="22" fill="#314d45" font-weight="400">Alur utama</text>
-<path d="M2170 197 L2221 197" fill="none" stroke="#765782" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="10 8" marker-end="url(#a-alt)"/>
-<text x="2236" y="205" font-size="22" fill="#314d45" font-weight="400">Opsional / ulang</text>
-<path d="M2533 185l12 12-12 12-12-12z" fill="#e7c585" stroke="#96703c" stroke-width="2"/>
-<text x="2556" y="205" font-size="22" fill="#314d45" font-weight="400">Keputusan</text>
-<rect x="2780" y="180" width="40" height="33" rx="8" fill="#15382f" stroke="none" stroke-width="1"/>
-<text x="2800" y="204" font-size="22" fill="#fff" font-weight="700" text-anchor="middle">V</text>
-<text x="2833" y="205" font-size="22" fill="#314d45" font-weight="400">Sambungan ke penyajian hasil (lajur 06)</text>
-<g id="voie-01" role="group" aria-label="01. Buka ruang analisis">
-<rect x="70" y="231" width="3700" height="245" rx="20" fill="#fbfcf7" stroke="#d2ddd2" stroke-width="1.7"/>
-<rect x="99" y="247" width="57" height="33" rx="8" fill="#15382f" stroke="none" stroke-width="1"/>
-<text x="127.5" y="272" font-size="22" fill="#fff" font-weight="700" text-anchor="middle">01</text>
-<text x="176" y="274" font-size="32" fill="#173a31" font-weight="680">Buka ruang analisis</text>
-<text x="3709" y="270" font-size="19" fill="#516960" font-weight="500" text-anchor="end" font-family="Consolas, monospace">docs/chat.js   ·   backend/app.py   ·   engine.py   ·   gemini.py</text>
-</g>
-<g id="voie-02" role="group" aria-label="02. Ubah berkas menjadi sumber yang bisa ditelusuri">
-<rect x="70" y="492" width="3700" height="258" rx="20" fill="#fbfcf7" stroke="#d2ddd2" stroke-width="1.7"/>
-<rect x="99" y="508" width="57" height="33" rx="8" fill="#15382f" stroke="none" stroke-width="1"/>
-<text x="127.5" y="533" font-size="22" fill="#fff" font-weight="700" text-anchor="middle">02</text>
-<text x="176" y="535" font-size="32" fill="#173a31" font-weight="680">Ubah berkas menjadi sumber yang bisa ditelusuri</text>
-<text x="3709" y="531" font-size="19" fill="#516960" font-weight="500" text-anchor="end" font-family="Consolas, monospace">backend/ingest.py   ·   pdf_markdown.py   ·   uploads.py   ·   store.py</text>
-</g>
-<g id="voie-03" role="group" aria-label="03. Tentukan permintaan dan cakupan bukti">
-<rect x="70" y="767" width="3700" height="261" rx="20" fill="#fbfcf7" stroke="#d2ddd2" stroke-width="1.7"/>
-<rect x="99" y="783" width="57" height="33" rx="8" fill="#15382f" stroke="none" stroke-width="1"/>
-<text x="127.5" y="808" font-size="22" fill="#fff" font-weight="700" text-anchor="middle">03</text>
-<text x="176" y="810" font-size="32" fill="#173a31" font-weight="680">Tentukan permintaan dan cakupan bukti</text>
-<text x="3709" y="806" font-size="19" fill="#516960" font-weight="500" text-anchor="end" font-family="Consolas, monospace">docs/chat.js   ·   backend/uploads.py   ·   upload_decisions.py</text>
-</g>
-<g id="voie-04" role="group" aria-label="04. Jalankan operasi sesuai jenis pertanyaan">
-<rect x="70" y="1045" width="3700" height="419" rx="20" fill="#fbfcf7" stroke="#d2ddd2" stroke-width="1.7"/>
-<rect x="99" y="1061" width="57" height="33" rx="8" fill="#15382f" stroke="none" stroke-width="1"/>
-<text x="127.5" y="1086" font-size="22" fill="#fff" font-weight="700" text-anchor="middle">04</text>
-<text x="176" y="1088" font-size="32" fill="#173a31" font-weight="680">Jalankan operasi sesuai jenis pertanyaan</text>
-<text x="3709" y="1084" font-size="19" fill="#516960" font-weight="500" text-anchor="end" font-family="Consolas, monospace">backend/upload_tables.py   ·   upload_fiscal.py   ·   upload_reconciliation.py   ·   document_plot.py</text>
-</g>
-<g id="voie-05" role="group" aria-label="05. Susun penjelasan hanya sejauh yang didukung sumber">
-<rect x="70" y="1480" width="3700" height="292" rx="20" fill="#fbfcf7" stroke="#d2ddd2" stroke-width="1.7"/>
-<rect x="99" y="1496" width="57" height="33" rx="8" fill="#15382f" stroke="none" stroke-width="1"/>
-<text x="127.5" y="1521" font-size="22" fill="#fff" font-weight="700" text-anchor="middle">05</text>
-<text x="176" y="1523" font-size="32" fill="#173a31" font-weight="680">Susun penjelasan hanya sejauh yang didukung sumber</text>
-<text x="3709" y="1519" font-size="19" fill="#516960" font-weight="500" text-anchor="end" font-family="Consolas, monospace">backend/uploads.py  /  interpret_evidence, check_synthesis   ·   document_tools.py</text>
-</g>
-<g id="voie-06" role="group" aria-label="06. Sampaikan hasil dan periksa kembali sumbernya">
-<rect x="70" y="1789" width="3700" height="265" rx="20" fill="#fbfcf7" stroke="#d2ddd2" stroke-width="1.7"/>
-<rect x="99" y="1805" width="57" height="33" rx="8" fill="#15382f" stroke="none" stroke-width="1"/>
-<text x="127.5" y="1830" font-size="22" fill="#fff" font-weight="700" text-anchor="middle">06</text>
-<text x="176" y="1832" font-size="32" fill="#173a31" font-weight="680">Sampaikan hasil dan periksa kembali sumbernya</text>
-<text x="3709" y="1828" font-size="19" fill="#516960" font-weight="500" text-anchor="end" font-family="Consolas, monospace">docs/chat.js   ·   docs/lib/chat-references.js   ·   scripts/upload-chart-renderer.js</text>
-</g>
-<path d="M802 380 L872 380" fill="none" stroke="#38695a" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#a-main)"/>
-<path d="M1522 380 L1592 380" fill="none" stroke="#38695a" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#a-main)"/>
-<path d="M2242 380 L2312 380" fill="none" stroke="#38695a" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#a-main)"/>
-<path d="M2962 380 L2997 380" fill="none" stroke="#38695a" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M2997 380 L2997 334 L3032 334" fill="none" stroke="#38695a" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#a-main)"/>
-<path d="M2997 380 L2997 421 L3032 421" fill="none" stroke="#38695a" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#a-main)"/>
-<circle cx="2997" cy="380" r="5" fill="#38695a"/>
-<path d="M3682 334 L3735 334 L3735 652 L3682 652" fill="none" stroke="#38695a" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#a-main)"/>
-<path d="M3032 652 L2962 652" fill="none" stroke="#38695a" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#a-main)"/>
-<path d="M2312 652 L2277 652" fill="none" stroke="#38695a" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M2277 652 L2277 603 L2242 603" fill="none" stroke="#38695a" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#a-main)"/>
-<path d="M2277 652 L2277 699 L2242 699" fill="none" stroke="#38695a" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#a-main)"/>
-<circle cx="2277" cy="652" r="5" fill="#38695a"/>
-<path d="M1592 603 L1557 603 L1557 699" fill="none" stroke="#38695a" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M1592 699 L1557 699" fill="none" stroke="#38695a" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M1557 652 L1522 652" fill="none" stroke="#38695a" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#a-main)"/>
-<circle cx="1557" cy="652" r="5" fill="#38695a"/>
-<path d="M872 652 L802 652" fill="none" stroke="#38695a" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#a-main)"/>
-<path d="M152 652 L82 652 L82 923 L152 923" fill="none" stroke="#38695a" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#a-main)"/>
-<path d="M802 923 L872 923" fill="none" stroke="#38695a" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#a-main)"/>
-<path d="M1522 923 L1592 923" fill="none" stroke="#38695a" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#a-main)"/>
-<path d="M2242 923 L2312 923" fill="none" stroke="#38695a" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#a-main)"/>
-<path d="M2962 923 L2997 923" fill="none" stroke="#38695a" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M2997 923 L2997 875 L3032 875" fill="none" stroke="#38695a" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#a-main)"/>
-<path d="M2997 923 L2997 966 L3032 966" fill="none" stroke="#38695a" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#a-main)"/>
-<circle cx="2997" cy="923" r="5" fill="#38695a"/>
-<path d="M3682 966 L3735 966 L3735 1400" fill="none" stroke="#38695a" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M3735 1162 L3682 1162" fill="none" stroke="#38695a" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#a-main)"/>
-<circle cx="3735" cy="1162" r="5" fill="#38695a"/>
-<path d="M2562 1162 L2450 1162" fill="none" stroke="#38695a" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#a-main)"/>
-<path d="M1330 1162 L1240 1162" fill="none" stroke="#38695a" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#a-main)"/>
-<path d="M3735 1281 L3682 1281" fill="none" stroke="#38695a" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#a-main)"/>
-<circle cx="3735" cy="1281" r="5" fill="#38695a"/>
-<path d="M2562 1281 L2450 1281" fill="none" stroke="#38695a" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#a-main)"/>
-<path d="M1330 1281 L1240 1281" fill="none" stroke="#38695a" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#a-main)"/>
-<path d="M3735 1400 L3682 1400" fill="none" stroke="#38695a" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#a-main)"/>
-<path d="M2562 1400 L2450 1400" fill="none" stroke="#38695a" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#a-main)"/>
-<path d="M1330 1400 L1240 1400" fill="none" stroke="#38695a" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#a-main)"/>
-<path d="M152 1281 L82 1281 L82 1648 L152 1648" fill="none" stroke="#38695a" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#a-main)"/>
-<path d="M802 1648 L872 1648" fill="none" stroke="#38695a" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#a-main)"/>
-<path d="M1522 1648 L1592 1648" fill="none" stroke="#38695a" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#a-main)"/>
-<path d="M2242 1648 L2312 1648" fill="none" stroke="#38695a" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#a-main)"/>
-<path d="M2637 1718 L2637 1750 L1197 1750 L1197 1718" fill="none" stroke="#765782" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="10 8" marker-end="url(#a-alt)"/>
-<path d="M1917 1559 L1917 1542 L3357 1542 L3357 1559" fill="none" stroke="#38695a" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#a-main)"/>
-<path d="M3682 1648 L3735 1648 L3735 1936 L3682 1936" fill="none" stroke="#38695a" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#a-main)"/>
-<path d="M3032 1936 L2997 1936" fill="none" stroke="#38695a" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M2997 1936 L2997 1890 L2962 1890" fill="none" stroke="#38695a" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#a-main)"/>
-<path d="M2997 1936 L2997 1981 L2962 1981" fill="none" stroke="#38695a" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#a-main)"/>
-<circle cx="2997" cy="1936" r="5" fill="#38695a"/>
-<path d="M2312 1890 L2277 1890 L2277 1981" fill="none" stroke="#38695a" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M2312 1981 L2277 1981" fill="none" stroke="#38695a" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M2277 1936 L2242 1936" fill="none" stroke="#38695a" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#a-main)"/>
-<circle cx="2277" cy="1936" r="5" fill="#38695a"/>
-<path d="M1592 1936 L1522 1936" fill="none" stroke="#38695a" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#a-main)"/>
-<path d="M872 1936 L802 1936" fill="none" stroke="#38695a" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#a-main)"/>
-<path d="M152 1936 L36 1936 L36 953 L152 953" fill="none" stroke="#765782" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="10 8" marker-end="url(#a-alt)"/>
-<g id="status">
-<rect x="152" y="295" width="650" height="162" rx="13" fill="#ffffff" stroke="#cbd9cf" stroke-width="1.8"/>
-<rect x="172" y="312" width="6" height="17" rx="3" fill="#173a31" stroke="none" stroke-width="1"/>
-<text x="190" y="326" font-size="17" fill="#173a31" font-weight="700" letter-spacing="1.15">PERAMBAN  /  FASTAPI</text>
-<text x="174" y="364" font-size="32" fill="#173a31" font-weight="680">Baca status layanan</text>
-<text x="174" y="399" font-size="24" fill="#314d45" font-weight="400">GET /api/status memeriksa konfigurasi model,</text>
-<text x="174" y="428" font-size="24" fill="#314d45" font-weight="400">indeks lampiran, dan ketersediaan unggahan.</text>
-</g>
-<g id="auth">
-<rect x="872" y="295" width="650" height="162" rx="13" fill="#ffffff" stroke="#cbd9cf" stroke-width="1.8"/>
-<rect x="892" y="312" width="6" height="17" rx="3" fill="#173a31" stroke="none" stroke-width="1"/>
-<text x="910" y="326" font-size="17" fill="#173a31" font-weight="700" letter-spacing="1.15">AKSES  /  requiresCode</text>
-<text x="894" y="364" font-size="32" fill="#173a31" font-weight="680">Periksa otorisasi</text>
-<text x="894" y="399" font-size="24" fill="#314d45" font-weight="400">Jika perlu kode, kirim sebagai Bearer saat uji</text>
-<text x="894" y="428" font-size="24" fill="#314d45" font-weight="400">kesiapan. Kode ditolak: perbaiki lalu periksa lagi.</text>
-</g>
-<g id="ready">
-<rect x="1592" y="295" width="650" height="162" rx="13" fill="#e7f2eb" stroke="#bdd4c5" stroke-width="1.8"/>
-<rect x="1612" y="312" width="6" height="17" rx="3" fill="#32664e" stroke="none" stroke-width="1"/>
-<text x="1630" y="326" font-size="17" fill="#32664e" font-weight="700" letter-spacing="1.15">POST /api/ready</text>
-<text x="1614" y="364" font-size="32" fill="#173a31" font-weight="680">Uji kesiapan Gemini</text>
-<text x="1614" y="399" font-size="24" fill="#314d45" font-weight="400">Periksa metadata model, bukan isi dokumen.</text>
-<text x="1614" y="428" font-size="24" fill="#314d45" font-weight="400">Sesudah 503, periksa lagi dengan probe=true.</text>
-</g>
-<g id="gate">
-<rect x="2312" y="295" width="650" height="162" rx="13" fill="#faf0df" stroke="#e2cfaf" stroke-width="1.8"/>
-<path d="M2341 308l11 11-11 11-11-11z" fill="#e7c585" stroke="#96703c" stroke-width="1.8"/>
-<text x="2363" y="325" font-size="17" fill="#80502f" font-weight="700" letter-spacing="1.15">GERBANG AKSES</text>
-<text x="2333" y="364" font-size="32" fill="#173a31" font-weight="680">Status dan uji siap?</text>
-<text x="2333" y="399" font-size="24" fill="#314d45" font-weight="400">Status saja belum membuka ruang chat.</text>
-<text x="2333" y="428" font-size="24" fill="#314d45" font-weight="400">Periksa kembali tidak mengirim ulang permintaan.</text>
-</g>
-<g id="open">
-<rect x="3032" y="296" width="650" height="74" rx="13" fill="#e7f2eb" stroke="#bdd4c5" stroke-width="1.8"/>
-<text x="3052" y="325" font-size="24" fill="#32664e" font-weight="700">YA   /   Buka ruang chat</text>
-<text x="3052" y="347" font-size="21" fill="#314d45" font-weight="400">Pulihkan sesi dan panel berkas percakapan.</text>
-</g>
-<g id="locked">
-<rect x="3032" y="380" width="650" height="78" rx="13" fill="#fbede6" stroke="#e4c7b8" stroke-width="1.8"/>
-<text x="3052" y="409" font-size="24" fill="#975738" font-weight="700">TIDAK   /   Ruang terkunci</text>
-<text x="3052" y="431" font-size="21" fill="#314d45" font-weight="400">401/403: akses ditolak. 503: periksa kembali.</text>
-</g>
-<g id="upload">
-<rect x="3032" y="557" width="650" height="173" rx="13" fill="#faf0df" stroke="#e2cfaf" stroke-width="1.8"/>
-<rect x="3052" y="574" width="6" height="17" rx="3" fill="#80502f" stroke="none" stroke-width="1"/>
-<text x="3070" y="588" font-size="17" fill="#80502f" font-weight="700" letter-spacing="1.15">BERKAS MASUK  /  POST /api/uploads</text>
-<text x="3054" y="626" font-size="32" fill="#173a31" font-weight="680">Unggah ke percakapan</text>
-<text x="3054" y="661" font-size="24" fill="#314d45" font-weight="400">Token chat menentukan ruang penyimpanan.</text>
-<text x="3054" y="690" font-size="24" fill="#314d45" font-weight="400">SHA-256 mengenali isi berkas; arsip rusak</text>
-<text x="3054" y="719" font-size="24" fill="#314d45" font-weight="400">atau tak terbaca ditolak dengan pesan.</text>
-</g>
-<g id="parse">
-<rect x="2312" y="557" width="650" height="173" rx="13" fill="#e9f0f7" stroke="#c3d3e1" stroke-width="1.8"/>
-<rect x="2332" y="574" width="6" height="17" rx="3" fill="#315b79" stroke="none" stroke-width="1"/>
-<text x="2350" y="588" font-size="17" fill="#315b79" font-weight="700" letter-spacing="1.15">EKSTRAKSI  /  SESUAI FORMAT</text>
-<text x="2334" y="626" font-size="32" fill="#173a31" font-weight="680">Baca struktur aslinya</text>
-<text x="2334" y="661" font-size="24" fill="#314d45" font-weight="400">Pisahkan sel, teks, dan visual yang tersedia.</text>
-<text x="2334" y="690" font-size="24" fill="#314d45" font-weight="400">Simpan lokasi asal: lembar, baris, halaman,</text>
-<text x="2334" y="719" font-size="24" fill="#314d45" font-weight="400">slide, atau bagian. Catat batas ekstraksi.</text>
-</g>
-<g id="table-parse">
-<rect x="1592" y="557" width="650" height="83" rx="13" fill="#e7f2eb" stroke="#bdd4c5" stroke-width="1.8"/>
-<text x="1612" y="586" font-size="24" fill="#32664e" font-weight="700">TABEL   /   XLSX, CSV, TSV</text>
-<text x="1612" y="608" font-size="21" fill="#314d45" font-weight="400">Kenali header, area tabel, nilai bertipe,</text>
-<text x="1612" y="631" font-size="21" fill="#314d45" font-weight="400">serta koordinat sel atau nomor baris.</text>
-</g>
-<g id="doc-parse">
-<rect x="1592" y="649" width="650" height="82" rx="13" fill="#e9f0f7" stroke="#c3d3e1" stroke-width="1.8"/>
-<text x="1612" y="678" font-size="24" fill="#315b79" font-weight="700">DOKUMEN   /   PDF, Office, teks, gambar</text>
-<text x="1612" y="700" font-size="21" fill="#314d45" font-weight="400">PDF digital: Markdown per halaman. Pindai: OCR.</text>
-<text x="1612" y="723" font-size="21" fill="#314d45" font-weight="400">Visual pilihan Decision: cuplikan berlokasi.</text>
-</g>
-<g id="store">
-<rect x="872" y="557" width="650" height="173" rx="13" fill="#e7f2eb" stroke="#bdd4c5" stroke-width="1.8"/>
-<rect x="892" y="574" width="6" height="17" rx="3" fill="#32664e" stroke="none" stroke-width="1"/>
-<text x="910" y="588" font-size="17" fill="#32664e" font-weight="700" letter-spacing="1.15">SURREALDB EMBEDDED  /  PER PERCAKAPAN</text>
-<text x="894" y="626" font-size="32" fill="#173a31" font-weight="680">Simpan asli dan indeks</text>
-<text x="894" y="661" font-size="24" fill="#314d45" font-weight="400">attachment: berkas asli; passage: isi dan lokasi.</text>
-<text x="894" y="690" font-size="24" fill="#314d45" font-weight="400">Teks + metadata untuk pencarian kata; vektor</text>
-<text x="894" y="719" font-size="24" fill="#314d45" font-weight="400">Gemini Embedding 2 untuk pencarian semantik.</text>
-</g>
-<g id="selection">
-<rect x="152" y="557" width="650" height="173" rx="13" fill="#faf0df" stroke="#e2cfaf" stroke-width="1.8"/>
-<rect x="172" y="574" width="6" height="17" rx="3" fill="#80502f" stroke="none" stroke-width="1"/>
-<text x="190" y="588" font-size="17" fill="#80502f" font-weight="700" letter-spacing="1.15">PANEL SUMBER  /  PILIHAN PENGGUNA</text>
-<text x="174" y="626" font-size="32" fill="#173a31" font-weight="680">Pilih berkas untuk ditanya</text>
-<text x="174" y="661" font-size="24" fill="#314d45" font-weight="400">Koleksi menyimpan berkas percakapan ini.</text>
-<text x="174" y="690" font-size="24" fill="#314d45" font-weight="400">Tandai lampiran yang relevan; berkas lain</text>
-<text x="174" y="719" font-size="24" fill="#314d45" font-weight="400">tidak ikut menjadi bukti jawaban.</text>
-</g>
-<g id="ask">
-<rect x="152" y="834" width="650" height="174" rx="13" fill="#faf0df" stroke="#e2cfaf" stroke-width="1.8"/>
-<rect x="172" y="851" width="6" height="17" rx="3" fill="#80502f" stroke="none" stroke-width="1"/>
-<text x="190" y="865" font-size="17" fill="#80502f" font-weight="700" letter-spacing="1.15">MASUKAN  /  POST /api/uploads/ask</text>
-<text x="174" y="903" font-size="32" fill="#173a31" font-weight="680">Kirim pertanyaan dan pilihan</text>
-<text x="174" y="938" font-size="24" fill="#314d45" font-weight="400">Kirim teks dan ID berkas yang dicentang.</text>
-<text x="174" y="967" font-size="24" fill="#314d45" font-weight="400">Jika pilihan sama, sertakan konteks sebelumnya</text>
-<text x="174" y="996" font-size="24" fill="#314d45" font-weight="400">dan penanda [n] yang masih tersimpan.</text>
-</g>
-<g id="check-scope">
-<rect x="872" y="834" width="650" height="174" rx="13" fill="#e7f2eb" stroke="#bdd4c5" stroke-width="1.8"/>
-<rect x="892" y="851" width="6" height="17" rx="3" fill="#32664e" stroke="none" stroke-width="1"/>
-<text x="910" y="865" font-size="17" fill="#32664e" font-weight="700" letter-spacing="1.15">FASTAPI  /  CAKUPAN SAAT INI</text>
-<text x="894" y="903" font-size="32" fill="#173a31" font-weight="680">Periksa kepemilikan dan indeks</text>
-<text x="894" y="938" font-size="24" fill="#314d45" font-weight="400">Cocokkan ID dengan token chat dan masa aktif.</text>
-<text x="894" y="967" font-size="24" fill="#314d45" font-weight="400">404: lampiran hilang/kedaluwarsa. 409: versi</text>
-<text x="894" y="996" font-size="24" fill="#314d45" font-weight="400">indeks usang; unggah ulang sebelum dipakai.</text>
-</g>
-<g id="decision">
-<rect x="1592" y="834" width="650" height="174" rx="13" fill="#f1ebf4" stroke="#d7c8de" stroke-width="1.8"/>
-<rect x="1612" y="851" width="6" height="17" rx="3" fill="#64466f" stroke="none" stroke-width="1"/>
-<text x="1630" y="865" font-size="17" fill="#64466f" font-weight="700" letter-spacing="1.15">PERUTEAN  /  GEMINI DECISION 1</text>
-<text x="1614" y="903" font-size="32" fill="#173a31" font-weight="680">Pilih tindakan dan model</text>
-<text x="1614" y="938" font-size="24" fill="#314d45" font-weight="400">Ikat maksud ke berkas, tabel, kolom, periode.</text>
-<text x="1614" y="967" font-size="24" fill="#314d45" font-weight="400">Pilih Flash-Lite untuk tugas ringan; Hydrogen</text>
-<text x="1614" y="996" font-size="24" fill="#314d45" font-weight="400">untuk investigasi atau sintesis yang kompleks.</text>
-</g>
-<g id="intent">
-<rect x="2312" y="834" width="650" height="174" rx="13" fill="#faf0df" stroke="#e2cfaf" stroke-width="1.8"/>
-<path d="M2341 847l11 11-11 11-11-11z" fill="#e7c585" stroke="#96703c" stroke-width="1.8"/>
-<text x="2363" y="864" font-size="17" fill="#80502f" font-weight="700" letter-spacing="1.15">KEPUTUSAN  /  MAKSUD</text>
-<text x="2333" y="903" font-size="32" fill="#173a31" font-weight="680">Perlu analisis sumber?</text>
-<text x="2333" y="938" font-size="24" fill="#314d45" font-weight="400">Bedakan permintaan analitis dari percakapan,</text>
-<text x="2333" y="967" font-size="24" fill="#314d45" font-weight="400">klarifikasi, olah kutipan tempel, dan permintaan</text>
-<text x="2333" y="996" font-size="24" fill="#314d45" font-weight="400">untuk membuka lagi bukti bernomor.</text>
-</g>
-<g id="direct">
-<rect x="3032" y="834" width="650" height="82" rx="13" fill="#ffffff" stroke="#cbd9cf" stroke-width="1.8"/>
-<text x="3052" y="863" font-size="24" fill="#173a31" font-weight="700">TIDAK   /   Jawab langsung atau buka [n]</text>
-<text x="3052" y="885" font-size="21" fill="#314d45" font-weight="400">Katalog, klarifikasi, atau kutipan tempel. Untuk [n],</text>
-<text x="3052" y="908" font-size="21" fill="#314d45" font-weight="400">cocokkan penanda dengan sumber aktif; jangan tebak.</text>
-</g>
-<g id="run">
-<rect x="3032" y="926" width="650" height="82" rx="13" fill="#e7f2eb" stroke="#bdd4c5" stroke-width="1.8"/>
-<text x="3052" y="955" font-size="24" fill="#32664e" font-weight="700">YA   /   Pilih jalur pada lajur 04</text>
-<text x="3052" y="977" font-size="21" fill="#314d45" font-weight="400">Angka, narasi, atau grafik. Untuk perubahan dan</text>
-<text x="3052" y="1000" font-size="21" fill="#314d45" font-weight="400">alasannya, gabungkan hasil hitung dengan narasi.</text>
-</g>
-<g id="numbers-in">
-<rect x="2562" y="1118" width="1120" height="96" rx="13" fill="#e7f2eb" stroke="#bdd4c5" stroke-width="1.8"/>
-<text x="2583" y="1147" font-size="27" fill="#32664e" font-weight="700">A   /   Hitung dari tabel asli</text>
-<text x="2583" y="1175" font-size="23" fill="#314d45" font-weight="400">Saring tabel, kolom, dan periode yang sesuai. Python menghitung dengan Decimal</text>
-<text x="2583" y="1201" font-size="23" fill="#314d45" font-weight="400">dari baris detail; total, rata-rata, minimum, maksimum, atau tren sesuai permintaan.</text>
-</g>
-<g id="numbers-eval">
-<rect x="1330" y="1118" width="1120" height="96" rx="13" fill="#e7f2eb" stroke="#bdd4c5" stroke-width="1.8"/>
-<text x="1351" y="1147" font-size="27" fill="#32664e" font-weight="700">Bandingkan periode atau rekonsiliasi</text>
-<text x="1351" y="1175" font-size="23" fill="#314d45" font-weight="400">Selisih fiskal memakai dua sel dan unit yang sama; persen hanya jika basis positif.</text>
-<text x="1351" y="1201" font-size="23" fill="#314d45" font-weight="400">Neraca yang dikenali: uji aset = liabilitas + ekuitas dari sel yang cocok.</text>
-</g>
-<g id="numbers-out">
-<rect x="152" y="1118" width="1088" height="96" rx="13" fill="#e7f2eb" stroke="#bdd4c5" stroke-width="1.8"/>
-<text x="173" y="1147" font-size="27" fill="#32664e" font-weight="700">Hasil hitung dan jejak sel</text>
-<text x="173" y="1175" font-size="23" fill="#314d45" font-weight="400">Simpan hasil, periode, satuan, dan lokasi operand. Jangan gabungkan satuan berbeda.</text>
-<text x="173" y="1201" font-size="23" fill="#314d45" font-weight="400">Jika juga ditanya penyebabnya, bawa hasil ini ke jalur B sebagai konteks terverifikasi.</text>
-</g>
-<g id="search-in">
-<rect x="2562" y="1237" width="1120" height="96" rx="13" fill="#e9f0f7" stroke="#c3d3e1" stroke-width="1.8"/>
-<text x="2583" y="1266" font-size="27" fill="#315b79" font-weight="700">B   /   Telusuri berkas pilihan</text>
-<text x="2583" y="1294" font-size="23" fill="#314d45" font-weight="400">Cari istilah pada teks dan metadata: judul bagian, halaman, keterangan gambar.</text>
-<text x="2583" y="1320" font-size="23" fill="#314d45" font-weight="400">Jika ada indeks vektor, buat embedding pertanyaan dan cari tetangga terdekat.</text>
-</g>
-<g id="search-rank">
-<rect x="1330" y="1237" width="1120" height="96" rx="13" fill="#e9f0f7" stroke="#c3d3e1" stroke-width="1.8"/>
-<text x="1351" y="1266" font-size="27" fill="#315b79" font-weight="700">Gabungkan peringkat leksikal dan semantik</text>
-<text x="1351" y="1294" font-size="23" fill="#314d45" font-weight="400">Jumlahkan skor berbasis peringkat. Teruskan bukti lama hanya jika identitasnya</text>
-<text x="1351" y="1320" font-size="23" fill="#314d45" font-weight="400">masih cocok; beri ruang untuk perwakilan tiap berkas yang relevan.</text>
-</g>
-<g id="search-out">
-<rect x="152" y="1237" width="1088" height="96" rx="13" fill="#e9f0f7" stroke="#c3d3e1" stroke-width="1.8"/>
-<text x="173" y="1266" font-size="27" fill="#315b79" font-weight="700">Paket bukti untuk model   →   lajur 05</text>
-<text x="173" y="1294" font-size="23" fill="#314d45" font-weight="400">Setiap petikan membawa ID, berkas, metode, dan lokasi. Ringkasan atau perbandingan</text>
-<text x="173" y="1320" font-size="23" fill="#314d45" font-weight="400">dapat memakai beberapa berkas; investigasi memisahkan tren dari bukti penyebab.</text>
-</g>
-<g id="plot-in">
-<rect x="2562" y="1356" width="1120" height="96" rx="13" fill="#e9f0f7" stroke="#c3d3e1" stroke-width="1.8"/>
-<text x="2583" y="1385" font-size="27" fill="#315b79" font-weight="700">C   /   Bentuk seri grafik yang dapat dilacak</text>
-<text x="2583" y="1413" font-size="23" fill="#314d45" font-weight="400">Coba pola tabel terstruktur atau PDF yang dikenali. Bila perlu, plot_table menerima</text>
-<text x="2583" y="1439" font-size="23" fill="#314d45" font-weight="400">usulan jenis grafik, kolom, dan filter. Model tidak mengusulkan nilai titik.</text>
-</g>
-<g id="plot-check">
-<rect x="1330" y="1356" width="1120" height="96" rx="13" fill="#e9f0f7" stroke="#c3d3e1" stroke-width="1.8"/>
-<text x="1351" y="1385" font-size="27" fill="#315b79" font-weight="700">Pasangkan label dan angka pada sumber</text>
-<text x="1351" y="1413" font-size="23" fill="#314d45" font-weight="400">Tabel: baca nilai sel/baris sesudah memeriksa kolom dan filter. PDF: gunakan posisi</text>
-<text x="1351" y="1439" font-size="23" fill="#314d45" font-weight="400">teks asli untuk memasangkan label periode dan angka, bukan tinggi batang atau OCR.</text>
-</g>
-<g id="plot-out">
-<rect x="152" y="1356" width="1088" height="96" rx="13" fill="#e9f0f7" stroke="#c3d3e1" stroke-width="1.8"/>
-<text x="173" y="1385" font-size="27" fill="#315b79" font-weight="700">Seri, satuan, dan lokasi setiap titik</text>
-<text x="173" y="1413" font-size="23" fill="#314d45" font-weight="400">Teruskan hanya seri yang terverifikasi. Jika label, unit, atau nilai ambigu, jangan</text>
-<text x="173" y="1439" font-size="23" fill="#314d45" font-weight="400">gambar seri. Tampilkan batas bukti atau bagian sumber yang masih bisa diperiksa.</text>
-</g>
-<g id="pack">
-<rect x="152" y="1559" width="650" height="159" rx="13" fill="#e9f0f7" stroke="#c3d3e1" stroke-width="1.8"/>
-<rect x="172" y="1576" width="6" height="17" rx="3" fill="#315b79" stroke="none" stroke-width="1"/>
-<text x="190" y="1590" font-size="17" fill="#315b79" font-weight="700" letter-spacing="1.15">MASUKAN  /  JALUR B</text>
-<text x="174" y="1628" font-size="32" fill="#173a31" font-weight="680">Bangun konteks kerja</text>
-<text x="174" y="1663" font-size="24" fill="#314d45" font-weight="400">Kirim petikan berlokasi dan hitungan teruji</text>
-<text x="174" y="1692" font-size="24" fill="#314d45" font-weight="400">bila ada. Riwayat chat bukan bukti baru.</text>
-</g>
-<g id="synth">
-<rect x="872" y="1559" width="650" height="159" rx="13" fill="#f1ebf4" stroke="#d7c8de" stroke-width="1.8"/>
-<rect x="892" y="1576" width="6" height="17" rx="3" fill="#64466f" stroke="none" stroke-width="1"/>
-<text x="910" y="1590" font-size="17" fill="#64466f" font-weight="700" letter-spacing="1.15">MODEL TERPILIH  /  SINTESIS</text>
-<text x="894" y="1628" font-size="32" fill="#173a31" font-weight="680">Susun jawaban bersitasi</text>
-<text x="894" y="1663" font-size="24" fill="#314d45" font-weight="400">Tautkan klaim ke petikan [n]. Jika alasan tidak</text>
-<text x="894" y="1692" font-size="24" fill="#314d45" font-weight="400">dilaporkan, jangan simpulkan sebab dari tren.</text>
-</g>
-<g id="need-read">
-<rect x="1592" y="1559" width="650" height="159" rx="13" fill="#faf0df" stroke="#e2cfaf" stroke-width="1.8"/>
-<path d="M1621 1572l11 11-11 11-11-11z" fill="#e7c585" stroke="#96703c" stroke-width="1.8"/>
-<text x="1643" y="1589" font-size="17" fill="#80502f" font-weight="700" letter-spacing="1.15">KEPUTUSAN  /  SINTESIS</text>
-<text x="1613" y="1628" font-size="32" fill="#173a31" font-weight="680">Perlu bacaan tambahan?</text>
-<text x="1613" y="1663" font-size="24" fill="#314d45" font-weight="400">Hydrogen dapat meminta alat baca jika paket</text>
-<text x="1613" y="1692" font-size="24" fill="#314d45" font-weight="400">awal belum cukup dan putaran masih tersedia.</text>
-</g>
-<g id="tools">
-<rect x="2312" y="1559" width="650" height="159" rx="13" fill="#f1ebf4" stroke="#d7c8de" stroke-width="1.8"/>
-<rect x="2332" y="1576" width="6" height="17" rx="3" fill="#64466f" stroke="none" stroke-width="1"/>
-<text x="2350" y="1590" font-size="17" fill="#64466f" font-weight="700" letter-spacing="1.15">YA  /  ALAT BACA TERBATAS</text>
-<text x="2334" y="1628" font-size="32" fill="#173a31" font-weight="680">Baca hanya sumber terpilih</text>
-<text x="2334" y="1663" font-size="24" fill="#314d45" font-weight="400">Daftar bagian, cari teks, buka konteks sekitar,</text>
-<text x="2334" y="1692" font-size="24" fill="#314d45" font-weight="400">baca baris asli, atau periksa visual.</text>
-</g>
-<g id="stop">
-<rect x="3032" y="1559" width="650" height="159" rx="13" fill="#e7f2eb" stroke="#bdd4c5" stroke-width="1.8"/>
-<rect x="3052" y="1576" width="6" height="17" rx="3" fill="#32664e" stroke="none" stroke-width="1"/>
-<text x="3070" y="1590" font-size="17" fill="#32664e" font-weight="700" letter-spacing="1.15">TIDAK  /  ATAU PUTARAN BERAKHIR</text>
-<text x="3054" y="1628" font-size="32" fill="#173a31" font-weight="680">Akhiri penelusuran</text>
-<text x="3054" y="1663" font-size="24" fill="#314d45" font-weight="400">Hentikan jika permintaan berulang atau tak ada</text>
-<text x="3054" y="1692" font-size="24" fill="#314d45" font-weight="400">bukti baru. Nilai jawaban terhadap paketnya.</text>
-</g>
-<text x="2048" y="1739" font-size="19" fill="#765782" font-weight="600" text-anchor="middle">Ulang dengan hasil alat dan lokasi sumber</text>
-<g id="validate">
-<rect x="3032" y="1857" width="650" height="175" rx="13" fill="#faf0df" stroke="#e2cfaf" stroke-width="1.8"/>
-<path d="M3061 1870l11 11-11 11-11-11z" fill="#e7c585" stroke="#96703c" stroke-width="1.8"/>
-<text x="3083" y="1887" font-size="17" fill="#80502f" font-weight="700" letter-spacing="1.15">KEPUTUSAN  /  VALIDASI SINTESIS</text>
-<text x="3053" y="1926" font-size="32" fill="#173a31" font-weight="680">Jawaban terverifikasi?</text>
-<text x="3053" y="1961" font-size="24" fill="#314d45" font-weight="400">Periksa penanda [n] dan ID paket. Pada hasil</text>
-<text x="3053" y="1990" font-size="24" fill="#314d45" font-weight="400">campuran atau lanjutan analitis, uji angka;</text>
-<text x="3053" y="2019" font-size="24" fill="#314d45" font-weight="400">alasan perubahan perlu bukti naratif.</text>
-</g>
-<g id="pass">
-<rect x="2312" y="1857" width="650" height="75" rx="13" fill="#e7f2eb" stroke="#bdd4c5" stroke-width="1.8"/>
-<text x="2332" y="1886" font-size="24" fill="#32664e" font-weight="700">YA   /   Rilis jawaban bersumber</text>
-<text x="2332" y="1908" font-size="21" fill="#314d45" font-weight="400">Catat penanda yang benar-benar dirujuk.</text>
-</g>
-<g id="partial">
-<rect x="2312" y="1941" width="650" height="91" rx="13" fill="#fbede6" stroke="#e4c7b8" stroke-width="1.8"/>
-<text x="2332" y="1970" font-size="24" fill="#975738" font-weight="700">TIDAK   /   Hanya hasil parsial yang diteruskan</text>
-<text x="2332" y="1992" font-size="21" fill="#314d45" font-weight="400">Parsial: hanya kutipan/hitungan yang masih sah.</text>
-<text x="2332" y="2015" font-size="21" fill="#314d45" font-weight="400">Sintesis tak sah tanpa bukti pendukung: 502, berhenti.</text>
-</g>
-<g id="present">
-<rect x="1592" y="1857" width="650" height="175" rx="13" fill="#e7f2eb" stroke="#bdd4c5" stroke-width="1.8"/>
-<rect x="1612" y="1874" width="6" height="17" rx="3" fill="#32664e" stroke="none" stroke-width="1"/>
-<text x="1630" y="1888" font-size="17" fill="#32664e" font-weight="700" letter-spacing="1.15">PENYAJIAN  /  HASIL LANGSUNG ATAU SINTESIS</text>
-<text x="1614" y="1926" font-size="32" fill="#173a31" font-weight="680">Sajikan jawaban dan lokasi</text>
-<text x="1614" y="1961" font-size="24" fill="#314d45" font-weight="400">Jika ada seri terverifikasi, Flint menyusun</text>
-<text x="1614" y="1990" font-size="24" fill="#314d45" font-weight="400">konfigurasi. Chart.js menggambar garis/batang;</text>
-<text x="1614" y="2019" font-size="24" fill="#314d45" font-weight="400">urutan titik dan rujukan sumber tetap sama.</text>
-</g>
-<g id="verify">
-<rect x="872" y="1857" width="650" height="175" rx="13" fill="#e9f0f7" stroke="#c3d3e1" stroke-width="1.8"/>
-<rect x="892" y="1874" width="6" height="17" rx="3" fill="#315b79" stroke="none" stroke-width="1"/>
-<text x="910" y="1888" font-size="17" fill="#315b79" font-weight="700" letter-spacing="1.15">PEMERIKSAAN  /  PENGGUNA</text>
-<text x="894" y="1926" font-size="32" fill="#173a31" font-weight="680">Buka bukti di pembaca</text>
-<text x="894" y="1961" font-size="24" fill="#314d45" font-weight="400">Klik [n] atau sumber titik grafik. Cocokkan sel,</text>
-<text x="894" y="1990" font-size="24" fill="#314d45" font-weight="400">baris, halaman, dan satuan dengan sumber asli.</text>
-<text x="894" y="2019" font-size="24" fill="#314d45" font-weight="400">Unduh berkas atau halaman PDF bila diperlukan.</text>
-</g>
-<g id="followup">
-<rect x="152" y="1857" width="650" height="175" rx="13" fill="#faf0df" stroke="#e2cfaf" stroke-width="1.8"/>
-<rect x="172" y="1874" width="6" height="17" rx="3" fill="#80502f" stroke="none" stroke-width="1"/>
-<text x="190" y="1888" font-size="17" fill="#80502f" font-weight="700" letter-spacing="1.15">TINDAK LANJUT  /  KEMBALI KE 03</text>
-<text x="174" y="1926" font-size="32" fill="#173a31" font-weight="680">Tanya lagi atau ubah pilihan</text>
-<text x="174" y="1961" font-size="24" fill="#314d45" font-weight="400">Penanda [n] merujuk nomor pada jawaban itu,</text>
-<text x="174" y="1990" font-size="24" fill="#314d45" font-weight="400">bukan posisi dalam daftar berikutnya. Jika pilihan</text>
-<text x="174" y="2019" font-size="24" fill="#314d45" font-weight="400">berubah, mulai dari sumber baru tanpa bukti lama.</text>
-</g>
-<rect x="1184" y="1129" width="39" height="31" rx="7" fill="#15382f" stroke="none" stroke-width="1"/>
-<text x="1203.5" y="1152" font-size="20" fill="#fff" font-weight="700" text-anchor="middle">V</text>
-<rect x="1184" y="1367" width="39" height="31" rx="7" fill="#15382f" stroke="none" stroke-width="1"/>
-<text x="1203.5" y="1390" font-size="20" fill="#fff" font-weight="700" text-anchor="middle">V</text>
-<rect x="3628" y="843" width="39" height="31" rx="7" fill="#15382f" stroke="none" stroke-width="1"/>
-<text x="3647.5" y="866" font-size="20" fill="#fff" font-weight="700" text-anchor="middle">V</text>
-<rect x="2183" y="1869" width="39" height="31" rx="7" fill="#15382f" stroke="none" stroke-width="1"/>
-<text x="2202.5" y="1892" font-size="20" fill="#fff" font-weight="700" text-anchor="middle">V</text>
-<rect x="0" y="2073" width="3840" height="87" rx="0" fill="#15382f" stroke="none" stroke-width="1"/>
-<text x="95" y="2126" font-size="20" fill="#bce1d1" font-weight="700" letter-spacing="1.7">PRINSIP VERIFIKASI</text>
-<text x="373" y="2127" font-size="28" fill="#fff" font-weight="450">Nilai berasal dari sumber. Penjelasan harus menunjuk bukti. Kekurangan bukti tetap dinyatakan.</text>
-<text x="3746" y="2126" font-size="20" fill="#c1dece" font-weight="650" text-anchor="end" letter-spacing="1.7">SPEKTRUM   /   ARSITEKTUR TEKNIS</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="3840" height="2160" viewBox="0 0 3840 2160" role="img" xml:lang="id" aria-labelledby="diagram-title diagram-desc" font-family="Segoe UI, Arial, sans-serif"><title id="diagram-title">Spektrum: bagaimana agen menemukan bukti</title><desc id="diagram-desc">Lima tahap alur lampiran: akses dan indeks, cakupan, hitung atau telusuri atau buat grafik, siklus alat dan sintesis, serta verifikasi. Nama yang berulang menunjukkan kelanjutan alur yang sama. Bertanya lagi mengulang pemilihan sumber. Diagram terpisah di kanan menunjukkan graf sumber, analisis FY, dan seri ARPU.</desc>
+<defs><marker id="arr-main" viewBox="0 0 14 12" refX="14" refY="6" markerWidth="16" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 14 6 0 12 3 6Z" fill="#38695a"/></marker><marker id="arr-loop" viewBox="0 0 14 12" refX="14" refY="6" markerWidth="16" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 14 6 0 12 3 6Z" fill="#72547b"/></marker><marker id="arr-fail" viewBox="0 0 14 12" refX="14" refY="6" markerWidth="16" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 14 6 0 12 3 6Z" fill="#965235"/></marker><marker id="arr-ref" viewBox="0 0 14 12" refX="14" refY="6" markerWidth="16" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 14 6 0 12 3 6Z" fill="#345f78"/></marker></defs>
+<rect x="0" y="0" width="3840" height="2160" rx="0" fill="#f8f8f1" stroke="none" stroke-width="2"/>
+<rect x="0" y="0" width="3840" height="158" rx="0" fill="#15382f" stroke="none" stroke-width="2"/>
+<rect x="76" y="32" width="8" height="94" rx="4" fill="#90ccaf" stroke="none" stroke-width="2"/>
+<text x="108" y="54" font-size="22" fill="#bfdfd2" font-weight="600" text-anchor="start" letter-spacing="2">SPEKTRUM   /   ARSITEKTUR TEKNIS</text>
+<text x="104" y="123" font-size="65" fill="#fff" font-weight="400" text-anchor="start" font-family="Georgia, serif">Bagaimana agen menemukan bukti</text>
+<path d="M1625 31L1625 129" fill="none" stroke="#416558" stroke-width="2"/>
+<text x="1670" y="56" font-size="21" fill="#bfdfd2" font-weight="600" text-anchor="start" letter-spacing="2">KUNCI DIAGRAM</text>
+<path d="M1672 99h80m-14-8 14 8-14 8" fill="none" stroke="#c1e8d0" stroke-width="3.5"/>
+<text x="1774" y="109" font-size="25" fill="#eff8f1" font-weight="500" text-anchor="start">Alur</text>
+<path d="M1910 99h75" stroke="#dbc5e1" stroke-width="3.5" stroke-dasharray="10 6"/><path d="m1973 91 14 8-14 8" fill="none" stroke="#dbc5e1" stroke-width="3.5"/>
+<text x="2010" y="109" font-size="25" fill="#eff8f1" font-weight="500" text-anchor="start">Opsional / ulang</text>
+<path d="m2290 98 22-14 22 14-22 14z" fill="#eed7a7"/>
+<text x="2357" y="109" font-size="25" fill="#eff8f1" font-weight="500" text-anchor="start">Keputusan</text>
+<rect x="2598" y="76" width="142" height="43" rx="14" fill="#d1ead9" stroke="none" stroke-width="2"/>
+<text x="2669" y="106" font-size="23" fill="#15382f" font-weight="600" text-anchor="middle">Hitung</text>
+<text x="2763" y="109" font-size="25" fill="#eff8f1" font-weight="500" text-anchor="start">Nama sama = alur berlanjut</text>
+<text x="3752" y="106" font-size="41" fill="#d2ebdb" font-weight="400" text-anchor="end" font-family="Georgia, serif">02 / 02</text>
+<rect x="3030" y="182" width="737" height="1897" rx="20" fill="#eef1e8" stroke="#c7d3c6" stroke-width="2"/>
+<path d="M76 175L2962 175" fill="none" stroke="#c9d7ca" stroke-width="2"/>
+<rect x="78" y="190" width="58" height="35" rx="9" fill="#15382f" stroke="none" stroke-width="2"/>
+<text x="107" y="215" font-size="21" fill="#d2ecdc" font-weight="600" text-anchor="middle">01</text>
+<text x="156" y="218" font-size="32" fill="#15382f" font-weight="700" text-anchor="start">Akses dan indeks lampiran</text>
+<path d="M76 470L2962 470" fill="none" stroke="#c9d7ca" stroke-width="2"/>
+<rect x="78" y="485" width="58" height="35" rx="9" fill="#15382f" stroke="none" stroke-width="2"/>
+<text x="107" y="510" font-size="21" fill="#d2ecdc" font-weight="600" text-anchor="middle">02</text>
+<text x="156" y="513" font-size="32" fill="#15382f" font-weight="700" text-anchor="start">Cakupan dan pilihan rute</text>
+<path d="M76 736L2962 736" fill="none" stroke="#c9d7ca" stroke-width="2"/>
+<rect x="78" y="751" width="58" height="35" rx="9" fill="#15382f" stroke="none" stroke-width="2"/>
+<text x="107" y="776" font-size="21" fill="#d2ecdc" font-weight="600" text-anchor="middle">03</text>
+<text x="156" y="779" font-size="32" fill="#15382f" font-weight="700" text-anchor="start">Eksekusi per rute</text>
+<rect x="70" y="801" width="2900" height="175" rx="14" fill="#f0f4ed" stroke="none" stroke-width="2"/>
+<rect x="70" y="1155" width="2900" height="198" rx="14" fill="#f0f4ed" stroke="none" stroke-width="2"/>
+<path d="M76 1367L2962 1367" fill="none" stroke="#c9d7ca" stroke-width="2"/>
+<rect x="78" y="1382" width="58" height="35" rx="9" fill="#15382f" stroke="none" stroke-width="2"/>
+<text x="107" y="1407" font-size="21" fill="#d2ecdc" font-weight="600" text-anchor="middle">04</text>
+<text x="156" y="1410" font-size="32" fill="#15382f" font-weight="700" text-anchor="start">Sintesis dan alat baca</text>
+<text x="2946" y="1408" font-size="22" fill="#52695f" font-weight="500" text-anchor="end">≤3 putaran alat   /   ≤4 putaran sintesis</text>
+<path d="M76 1695L2962 1695" fill="none" stroke="#c9d7ca" stroke-width="2"/>
+<rect x="78" y="1710" width="58" height="35" rx="9" fill="#15382f" stroke="none" stroke-width="2"/>
+<text x="107" y="1735" font-size="21" fill="#d2ecdc" font-weight="600" text-anchor="middle">05</text>
+<text x="156" y="1738" font-size="32" fill="#15382f" font-weight="700" text-anchor="start">Verifikasi dan pembacaan sumber</text>
+<text x="3105" y="236" font-size="22" fill="#38695a" font-weight="600" text-anchor="start" letter-spacing="1.5">CABANG MANDIRI   /   KORPUS PUBLIK</text>
+<text x="3100" y="299" font-size="53" fill="#15382f" font-weight="400" text-anchor="start" font-family="Georgia, serif">API referensi</text>
+<text x="3731" y="291" font-size="21" fill="#52695f" font-weight="500" text-anchor="end">Snapshot SHA-256 · transaksi</text>
+<path d="M3105 333L3735 333" fill="none" stroke="#c3cec0" stroke-width="2"/>
+<text x="3110" y="362" font-size="21" fill="#38695a" font-weight="600" text-anchor="start" letter-spacing="2">01</text>
+<text x="3173" y="363" font-size="30" fill="#15382f" font-weight="650" text-anchor="start">Graf asal bukti</text>
+<text x="3728" y="362" font-size="20" fill="#52695f" font-weight="600" text-anchor="end">RELATE · ENFORCED</text>
+<path d="M3105 715L3735 715" fill="none" stroke="#c3cec0" stroke-width="2"/>
+<text x="3110" y="744" font-size="21" fill="#38695a" font-weight="600" text-anchor="start" letter-spacing="2">02</text>
+<text x="3173" y="745" font-size="30" fill="#15382f" font-weight="650" text-anchor="start">Pertanyaan FY dan dokumen</text>
+<path d="M3105 1356L3735 1356" fill="none" stroke="#c3cec0" stroke-width="2"/>
+<text x="3110" y="1385" font-size="21" fill="#38695a" font-weight="600" text-anchor="start" letter-spacing="2">03</text>
+<text x="3173" y="1386" font-size="30" fill="#15382f" font-weight="650" text-anchor="start">Kueri deret waktu</text>
+<text x="3174" y="1416" font-size="23" fill="#38695a" font-weight="600" text-anchor="start">Contoh data: ARPU Telkomsel</text>
+<text x="3174" y="1443" font-size="24" fill="#52695f" font-weight="500" text-anchor="start">Rata-rata pendapatan per pelanggan</text>
+<rect x="0" y="2101" width="3840" height="59" rx="0" fill="#15382f" stroke="none" stroke-width="2"/>
+<text x="77" y="2140" font-size="21" fill="#b9dcc7" font-weight="600" text-anchor="start" letter-spacing="2">ISTILAH</text>
+<text x="306" y="2140" font-size="25" fill="#eff8f1" font-weight="500" text-anchor="start">OCR  ·  baca teks gambar</text>
+<text x="967" y="2140" font-size="25" fill="#eff8f1" font-weight="500" text-anchor="start">FY  ·  tahun fiskal</text>
+<text x="1459" y="2140" font-size="25" fill="#eff8f1" font-weight="500" text-anchor="start">RRF  ·  fusi peringkat</text>
+<text x="2072" y="2140" font-size="25" fill="#eff8f1" font-weight="500" text-anchor="start">HNSW  ·  indeks tetangga vektor</text>
+<text x="3015" y="2140" font-size="25" fill="#eff8f1" font-weight="500" text-anchor="start">ASC  ·  urut waktu dari awal</text>
+<path id="edge-auth-ready" class="flow-edge" d="M400 320 L502 320" fill="none" stroke="#38695a" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-main)"/>
+<path id="edge-auth-denied" class="flow-edge" d="M260 372 L262 399.5" fill="none" stroke="#965235" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-fail)"/>
+<path id="edge-ready-upload" class="flow-edge" d="M848 320 L920 320" fill="none" stroke="#38695a" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-main)"/>
+<path id="edge-ready-lock" class="flow-edge" d="M675 374 L676 399.5" fill="none" stroke="#965235" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-fail)"/>
+<path id="edge-upload-format" class="flow-edge" d="M1180 320 L1249 320" fill="none" stroke="#38695a" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-main)"/>
+<path id="edge-format-fork" class="flow-edge" d="M1511 320 L1563 320" fill="none" stroke="#38695a" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+<path id="edge-parse-grid" class="flow-edge" d="M1563 320 L1563 253 L1624 253" fill="none" stroke="#38695a" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-main)"/>
+<path id="edge-grid-index" class="flow-edge" d="M2026 253 L2083 253 L2083 320" fill="none" stroke="#38695a" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+<path id="edge-parse-pdf-text" class="flow-edge" d="M1563 320 L1624 320" fill="none" stroke="#38695a" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-main)"/>
+<path id="edge-pdf-text-index" class="flow-edge" d="M2026 320 L2083 320" fill="none" stroke="#38695a" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+<path id="edge-parse-pdf-ocr" class="flow-edge" d="M1563 320 L1563 389 L1624 389" fill="none" stroke="#38695a" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-main)"/>
+<path id="edge-pdf-ocr-index" class="flow-edge" d="M2026 389 L2083 389 L2083 320" fill="none" stroke="#38695a" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+<path id="edge-merge-index" class="flow-edge" d="M2083 320 L2134.5 320" fill="none" stroke="#38695a" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-main)"/>
+<path id="edge-store-passages" class="flow-edge" d="M2499.5 320 L2543 320" fill="none" stroke="#38695a" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-main)"/>
+<path id="edge-index-selection" class="flow-edge" d="M2718 381 L2718 525.5" fill="none" stroke="#38695a" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-main)"/>
+<path id="edge-repeat-current-selection" class="flow-edge" d="M2840 653.5 L2840 631 L2718 631 L2718 602.5" fill="none" stroke="#72547b" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="10 7" marker-end="url(#arr-loop)"/>
+<path id="edge-select-check" class="flow-edge" d="M2508 564 L2385 564" fill="none" stroke="#38695a" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-main)"/>
+<path id="edge-source-missing" class="flow-edge" d="M2220 613 L2220 655" fill="none" stroke="#965235" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-fail)"/>
+<path id="edge-current-history" class="flow-edge" d="M2055 564 L2007.5 564" fill="none" stroke="#38695a" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-main)"/>
+<path id="edge-history-decision" class="flow-edge" d="M1642.5 564 L1572.5 564" fill="none" stroke="#38695a" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-main)"/>
+<path id="edge-decision-routes" class="flow-edge" d="M1277.5 564 L1245 564 L1245 621 L264 621" fill="none" stroke="#38695a" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+<path id="edge-mixed-spur" class="flow-edge" d="M1245 621 L1504 621" fill="none" stroke="#38695a" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+<path id="edge-dispatch-direct" class="flow-edge" d="M264 621 L264 642.5" fill="none" stroke="#38695a" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-main)"/>
+<path id="edge-dispatch-analytics" class="flow-edge" d="M620 621 L620 642.5" fill="none" stroke="#38695a" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-main)"/>
+<path id="edge-dispatch-retrieval" class="flow-edge" d="M913 621 L913 642.5" fill="none" stroke="#38695a" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-main)"/>
+<path id="edge-dispatch-plot" class="flow-edge" d="M1190 621 L1190 642.5" fill="none" stroke="#38695a" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-main)"/>
+<path id="edge-dispatch-mixed" class="flow-edge" d="M1504 621 L1504 642.5" fill="none" stroke="#38695a" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-main)"/>
+<path id="edge-A-rows" class="flow-edge" d="M206 883 L221.5 883" fill="none" stroke="#38695a" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-main)"/>
+<path id="edge-fork-calculations" class="flow-edge" d="M576.5 883 L660 883" fill="none" stroke="#38695a" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+<path id="edge-calc-aggregation" class="flow-edge" d="M660 883 L660 835 L700 835" fill="none" stroke="#38695a" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-main)"/>
+<path id="edge-calc-period" class="flow-edge" d="M660 883 L660 900 L700 900" fill="none" stroke="#38695a" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-main)"/>
+<path id="edge-calc-reconciliation" class="flow-edge" d="M660 883 L660 938 L1249 938" fill="none" stroke="#38695a" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-main)"/>
+<path id="edge-aggregate-result" class="flow-edge" d="M1140 835 L1770 835 L1770 883" fill="none" stroke="#38695a" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+<path id="edge-period-result" class="flow-edge" d="M1140 900 L1173 900 L1173 883 L1770 883" fill="none" stroke="#38695a" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+<path id="edge-reconciled-result" class="flow-edge" d="M1779 938 L2012 938 L2012 920.5" fill="none" stroke="#38695a" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-main)"/>
+<path id="edge-verified-result" class="flow-edge" d="M1770 883 L1812 883" fill="none" stroke="#38695a" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-main)"/>
+<path id="edge-verified-out" class="flow-edge" d="M2212 883 L2270 883" fill="none" stroke="#38695a" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+<path id="edge-deterministic-return" class="flow-edge" d="M2270 883 L2270 840 L2350 840" fill="none" stroke="#38695a" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-main)"/>
+<path id="edge-annual-synthesis" class="flow-edge" d="M2270 883 L2270 925 L2344.5 925" fill="none" stroke="#38695a" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-main)"/>
+<path id="edge-mixed-values" class="flow-edge" d="M2270 883 L2752 883 L2752 896.5" fill="none" stroke="#38695a" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-main)"/>
+<path id="edge-B-fork" class="flow-edge" d="M215.5 1061 L234 1061" fill="none" stroke="#38695a" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+<path id="edge-rank-by-terms" class="flow-edge" d="M234 1061 L234 1018 L250.5 1018" fill="none" stroke="#38695a" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-main)"/>
+<path id="edge-rank-by-vector" class="flow-edge" d="M234 1061 L234 1104 L250.5 1104" fill="none" stroke="#38695a" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-main)"/>
+<path id="edge-lexical-to-rrf" class="flow-edge" d="M751.5 1018 L794 1018 L794 1061" fill="none" stroke="#38695a" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+<path id="edge-vector-to-rrf" class="flow-edge" d="M751.5 1104 L794 1104 L794 1061" fill="none" stroke="#38695a" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+<path id="edge-fuse-upload-ranks" class="flow-edge" d="M794 1061 L833 1061" fill="none" stroke="#38695a" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-main)"/>
+<path id="edge-rrf-picks" class="flow-edge" d="M1103 1061 L1176 1061" fill="none" stroke="#38695a" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-main)"/>
+<path id="edge-picks-dedup" class="flow-edge" d="M1570 1061 L1640 1061" fill="none" stroke="#38695a" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-main)"/>
+<path id="edge-dedup-pack" class="flow-edge" d="M2004 1061 L2135 1061" fill="none" stroke="#38695a" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-main)"/>
+<path id="edge-numbers-into-pack" class="flow-edge" d="M2752 953.5 L2752 985 L2375 985 L2375 1019" fill="none" stroke="#72547b" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="10 7" marker-end="url(#arr-loop)"/>
+<path id="edge-packed-evidence" class="flow-edge" d="M2615 1061 L2730 1061" fill="none" stroke="#38695a" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-main)"/>
+<path id="edge-C-native" class="flow-edge" d="M204.5 1255 L232.5 1255" fill="none" stroke="#38695a" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-main)"/>
+<path id="edge-native-fallthrough" class="flow-edge" d="M647.5 1255 L731 1255" fill="none" stroke="#38695a" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-main)"/>
+<path id="edge-grid-fallthrough" class="flow-edge" d="M1181 1255 L1279.5 1255" fill="none" stroke="#38695a" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-main)"/>
+<path id="edge-native-coordinates" class="flow-edge" d="M440 1209 L440 1178 L1915 1178 L1915 1216" fill="none" stroke="#38695a" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-main)"/>
+<path id="edge-structured-points" class="flow-edge" d="M956 1208 L956 1178" fill="none" stroke="#38695a" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+<path id="edge-table-points" class="flow-edge" d="M1640.5 1255 L1725.5 1255" fill="none" stroke="#38695a" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-main)"/>
+<path id="edge-render-chart" class="flow-edge" d="M2104.5 1255 L2179.5 1255" fill="none" stroke="#38695a" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-main)"/>
+<path id="edge-present-chart" class="flow-edge" d="M2580.5 1255 L2690 1255" fill="none" stroke="#38695a" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-main)"/>
+<path id="edge-rebuilt-endpoints" class="flow-edge" d="M1915 1294 L1915 1326 L2065 1326" fill="none" stroke="#72547b" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="10 7" marker-end="url(#arr-loop)"/>
+<path id="edge-deliver-endpoints" class="flow-edge" d="M2591 1326 L2790 1326 L2790 1282" fill="none" stroke="#72547b" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="10 7" marker-end="url(#arr-loop)"/>
+<path id="edge-no-ambiguous-chart" class="flow-edge" d="M1460 1293 L1460 1299 L1470 1299 L1470 1303" fill="none" stroke="#965235" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-fail)"/>
+<path id="edge-pack-to-model" class="flow-edge" d="M231.5 1525 L263 1525" fill="none" stroke="#38695a" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-main)"/>
+<path id="edge-model-tool-decision" class="flow-edge" d="M703 1525 L744.5 1525" fill="none" stroke="#38695a" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-main)"/>
+<path id="edge-review-first-proposal" class="flow-edge" d="M1019.5 1525 L1085 1525" fill="none" stroke="#38695a" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-main)"/>
+<path id="edge-review-execute" class="flow-edge" d="M1421 1525 L1560 1525" fill="none" stroke="#38695a" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-main)"/>
+<path id="edge-execute-without-review" class="flow-edge" d="M1019.5 1525 L1044 1525 L1044 1457 L1852 1457 L1852 1472.5" fill="none" stroke="#72547b" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="10 7" marker-end="url(#arr-loop)"/>
+<path id="edge-check-tool-gain" class="flow-edge" d="M2144 1525 L2196 1525" fill="none" stroke="#38695a" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-main)"/>
+<path id="edge-novelty-repack" class="flow-edge" d="M2492 1525 L2555 1525" fill="none" stroke="#38695a" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-main)"/>
+<path id="edge-repack-synthesis" class="flow-edge" d="M2715 1488 L2715 1433 L483 1433 L483 1484.5" fill="none" stroke="#72547b" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="10 7" marker-end="url(#arr-loop)"/>
+<path id="edge-no-tool-finish" class="flow-edge" d="M882 1575 L882 1630" fill="none" stroke="#38695a" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-main)"/>
+<path id="edge-review-finish" class="flow-edge" d="M1253 1560.5 L1253 1610 L882 1610" fill="none" stroke="#72547b" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="10 7"/>
+<path id="edge-stale-evidence-stop" class="flow-edge" d="M2344 1574 L2344 1656 L967.5 1656" fill="none" stroke="#72547b" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="10 7" marker-end="url(#arr-loop)"/>
+<path id="edge-skip-repeat-request" class="flow-edge" d="M1436 1525 L1436 1656" fill="none" stroke="#72547b" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="10 7"/>
+<path id="edge-draft-ids" class="flow-edge" d="M217.5 1830 L249.5 1830" fill="none" stroke="#38695a" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-main)"/>
+<path id="edge-ids-numbers" class="flow-edge" d="M644.5 1830 L695 1830" fill="none" stroke="#38695a" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-main)"/>
+<path id="edge-conditional-numbers" class="flow-edge" d="M1015 1830 L1102.5 1830" fill="none" stroke="#38695a" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-main)"/>
+<path id="edge-checked-values" class="flow-edge" d="M1547.5 1830 L1628 1830" fill="none" stroke="#38695a" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-main)"/>
+<path id="edge-citations-only" class="flow-edge" d="M855 1779 L855 1765 L1793 1765 L1793 1777.5" fill="none" stroke="#38695a" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-main)"/>
+<path id="edge-valid-output" class="flow-edge" d="M1958 1830 L2023 1830" fill="none" stroke="#38695a" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-main)"/>
+<path id="edge-invalid-partial-check" class="flow-edge" d="M1793 1882.5 L1793 1915.5" fill="none" stroke="#965235" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-fail)"/>
+<path id="edge-allow-grounded-partial" class="flow-edge" d="M1960.5 1965 L2023 1965" fill="none" stroke="#38695a" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-main)"/>
+<path id="edge-reject-unsupported" class="flow-edge" d="M1625.5 1965 L1538.5 1965" fill="none" stroke="#965235" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-fail)"/>
+<path id="edge-deliver-validated" class="flow-edge" d="M2377 1830 L2469 1830" fill="none" stroke="#38695a" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+<path id="edge-deliver-partial" class="flow-edge" d="M2377 1965 L2469 1965 L2469 1830" fill="none" stroke="#38695a" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+<path id="edge-deliver" class="flow-edge" d="M2469 1830 L2553.5 1830" fill="none" stroke="#38695a" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-main)"/>
+<path id="edge-open-locator" class="flow-edge" d="M2731 1868.5 L2731 1927.5" fill="none" stroke="#38695a" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-main)"/>
+<path id="edge-user-next-question" class="flow-edge" d="M2731 2002.5 L2731 2050 L2791 2050" fill="none" stroke="#72547b" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="10 7" marker-end="url(#arr-loop)"/>
+<path id="edge-provider-503" class="flow-edge" d="M602.5 1967 L652.5 1967" fill="none" stroke="#965235" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-fail)"/>
+<path id="edge-issuer-published-document" class="flow-edge" d="M3278 459 L3278 508" fill="none" stroke="#345f78" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-ref)"/>
+<path id="edge-document-contains-chunk" class="flow-edge" d="M3278 570 L3278 619" fill="none" stroke="#345f78" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-ref)"/>
+<path id="edge-fact-source" class="flow-edge" d="M3502.5 539 L3408 539" fill="none" stroke="#345f78" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-ref)"/>
+<path id="edge-fact-prior" class="flow-edge" d="M3610 570 L3610 619" fill="none" stroke="#345f78" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-ref)"/>
+<path id="edge-ask-arpu" class="flow-edge" d="M3391 830 L3436.5 830" fill="none" stroke="#345f78" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-ref)"/>
+<path id="edge-ask-plan" class="flow-edge" d="M3563 874.5 L3563 887 L3315 887 L3315 911.5" fill="none" stroke="#345f78" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-ref)"/>
+<path id="edge-matched-window" class="flow-edge" d="M3689.5 830 L3733 830 L3733 901 L3652 901 L3652 919" fill="none" stroke="#345f78" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-ref)"/>
+<path id="edge-planner-exec" class="flow-edge" d="M3315 976.5 L3315 1007" fill="none" stroke="#345f78" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+<path id="edge-execute-fy" class="flow-edge" d="M3315 1007 L3238 1007 L3238 1038.5" fill="none" stroke="#345f78" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-ref)"/>
+<path id="edge-search-published-pages" class="flow-edge" d="M3315 1007 L3593 1007 L3593 1038.5" fill="none" stroke="#345f78" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-ref)"/>
+<path id="edge-fuse-reference" class="flow-edge" d="M3593 1135.5 L3593 1171" fill="none" stroke="#345f78" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-ref)"/>
+<path id="edge-fy-out" class="flow-edge" d="M3238 1135.5 L3238 1247 L3120 1247 L3120 1303 L3182 1303" fill="none" stroke="#345f78" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-ref)"/>
+<path id="edge-pages-out" class="flow-edge" d="M3593 1241 L3593 1256 L3410 1256 L3410 1271.5" fill="none" stroke="#345f78" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-ref)"/>
+<path id="edge-series-window" class="flow-edge" d="M3290 1516.5 L3290 1528 L3424 1528 L3424 1543" fill="none" stroke="#345f78" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-ref)"/>
+<path id="edge-ask-window" class="flow-edge" d="M3655 1510 L3655 1528 L3424 1528" fill="none" stroke="#345f78" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+<path id="edge-range-observations" class="flow-edge" d="M3424 1625 L3424 1667.5" fill="none" stroke="#345f78" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-ref)"/>
+<path id="edge-read-observations" class="flow-edge" d="M3424 1802.5 L3424 1825" fill="none" stroke="#345f78" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+<path id="edge-calculate-window-delta" class="flow-edge" d="M3424 1825 L3246 1825 L3246 1850.5" fill="none" stroke="#345f78" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-ref)"/>
+<path id="edge-read-series-report" class="flow-edge" d="M3424 1825 L3598 1825 L3598 1850.5" fill="none" stroke="#345f78" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-ref)"/>
+<path id="edge-window-change-result" class="flow-edge" d="M3246 1953.5 L3246 1975 L3424 1975" fill="none" stroke="#345f78" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+<path id="edge-arpu-report-source" class="flow-edge" d="M3598 1953.5 L3598 1975 L3424 1975" fill="none" stroke="#345f78" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+<path id="edge-show-window-results" class="flow-edge" d="M3424 1975 L3424 1993" fill="none" stroke="#345f78" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-ref)"/>
+<g id="node-auth" class="flow-node" data-shape="diamond"><title>Akses sah?</title><path d="M120 320L260 268L400 320L260 372Z" fill="#f4e8cb" stroke="#b79963" stroke-width="2.5"/><text x="260" y="329.52" font-size="28" fill="#15382f" font-weight="680" text-anchor="middle">Akses sah?</text></g>
+<g id="node-ready" class="flow-node" data-shape="diamond"><title>Mesin siap?</title><path d="M502 320L675 266L848 320L675 374Z" fill="#f4e8cb" stroke="#b79963" stroke-width="2.5"/><text x="675" y="329.52" font-size="28" fill="#15382f" font-weight="680" text-anchor="middle">Mesin siap?</text></g>
+<g id="node-upload" class="flow-node" data-shape="rect"><title>Unggah berkas</title><rect x="920" y="283" width="260" height="74" rx="12" fill="#fbfcf6" stroke="#9ab5a4" stroke-width="2"/><text x="1050" y="329.52" font-size="28" fill="#15382f" font-weight="680" text-anchor="middle">Unggah berkas</text></g>
+<g id="node-format" class="flow-node" data-shape="diamond"><title>Format?</title><path d="M1249 320L1380 272L1511 320L1380 368Z" fill="#f4e8cb" stroke="#b79963" stroke-width="2.5"/><text x="1380" y="329.52" font-size="28" fill="#15382f" font-weight="680" text-anchor="middle">Format?</text></g>
+<g id="node-grid" class="flow-node" data-shape="rect"><title>Grid XLSX / CSV / TSV</title><rect x="1624" y="227" width="402" height="52" rx="12" fill="#e8f2e9" stroke="#84a692" stroke-width="2"/><text x="1825" y="261.5" font-size="25" fill="#15382f" font-weight="680" text-anchor="middle">Grid XLSX / CSV / TSV</text></g>
+<g id="node-pdf-text" class="flow-node" data-shape="rect"><title>Teks PDF asli</title><rect x="1624" y="294" width="402" height="52" rx="12" fill="#e9f1f4" stroke="#91afbb" stroke-width="2"/><text x="1825" y="328.84" font-size="26" fill="#15382f" font-weight="680" text-anchor="middle">Teks PDF asli</text></g>
+<g id="node-pdf-ocr" class="flow-node" data-shape="rect"><title>OCR gambar / pindai</title><rect x="1624" y="363" width="402" height="52" rx="12" fill="#f2ecf4" stroke="#b6a2bd" stroke-width="2"/><text x="1825" y="397.84" font-size="26" fill="#15382f" font-weight="680" text-anchor="middle">OCR gambar / pindai</text></g>
+<g id="node-index" class="flow-node" data-shape="rect"><title>Indeks per percakapan · transaksi · berkas + passage</title><rect x="2134.5" y="278" width="365" height="84" rx="12" fill="#fbfcf6" stroke="#9ab5a4" stroke-width="2"/><text x="2317" y="314.84" font-size="26" fill="#15382f" font-weight="680" text-anchor="middle">Indeks per percakapan</text><text x="2317" y="342.84" font-size="23" fill="#52695f" font-weight="500" text-anchor="middle">transaksi · berkas + passage</text></g>
+<g id="node-surreal-upload" class="flow-node" data-shape="db"><title>SurrealDB embedded · SurrealKV · attachment · passage</title><path d="M2543 274C2543 254 2893 254 2893 274V366C2893 386 2543 386 2543 366Z" fill="#e8f2e9" stroke="#84a692" stroke-width="2.5"/><path d="M2543 274C2543 294 2893 294 2893 274" fill="none" stroke="#84a692" stroke-width="2"/><text x="2718" y="311.18" font-size="27" fill="#15382f" font-weight="680" text-anchor="middle">SurrealDB embedded</text><text x="2718" y="339.18" font-size="23" fill="#52695f" font-weight="500" text-anchor="middle">SurrealKV</text><text x="2718" y="367.18" font-size="23" fill="#52695f" font-weight="500" text-anchor="middle">attachment · passage</text></g>
+<g id="node-access-rejected" class="flow-node" data-shape="terminal"><title>401 / 403 · ditolak</title><rect x="89.5" y="399.5" width="345" height="51" rx="25.5" fill="#f9e9dc" stroke="#c29e87" stroke-width="2"/><text x="262" y="432.82" font-size="23" fill="#15382f" font-weight="680" text-anchor="middle">401 / 403 · ditolak</text></g>
+<g id="node-ready-failed" class="flow-node" data-shape="terminal"><title>503 · ruang terkunci</title><rect x="486" y="399.5" width="380" height="51" rx="25.5" fill="#f9e9dc" stroke="#c29e87" stroke-width="2"/><text x="676" y="433.16" font-size="24" fill="#15382f" font-weight="680" text-anchor="middle">503 · ruang terkunci</text></g>
+<circle id="junction-parse-split" cx="1563" cy="320" r="5.5" fill="#38695a"/>
+<circle id="junction-parse-merge" cx="2083" cy="320" r="5.5" fill="#38695a"/>
+<g id="node-selected" class="flow-node" data-shape="rect"><title>Pertanyaan + pilihan aktif · hanya berkas terpilih</title><rect x="2508" y="525.5" width="420" height="77" rx="12" fill="#e8f2e9" stroke="#84a692" stroke-width="2"/><text x="2718" y="559.52" font-size="28" fill="#15382f" font-weight="680" text-anchor="middle">Pertanyaan + pilihan aktif</text><text x="2718" y="587.52" font-size="23" fill="#52695f" font-weight="500" text-anchor="middle">hanya berkas terpilih</text></g>
+<g id="node-available" class="flow-node" data-shape="diamond"><title>Tersedia?</title><path d="M2055 564L2220 515L2385 564L2220 613Z" fill="#f4e8cb" stroke="#b79963" stroke-width="2.5"/><text x="2220" y="573.52" font-size="28" fill="#15382f" font-weight="680" text-anchor="middle">Tersedia?</text></g>
+<g id="node-history" class="flow-node" data-shape="rect"><title>Validasi ≤8 rujukan lama · pilihan aktif + hash sumber</title><rect x="1642.5" y="525" width="365" height="78" rx="12" fill="#fbfcf6" stroke="#9ab5a4" stroke-width="2"/><text x="1825" y="559.5" font-size="25" fill="#15382f" font-weight="680" text-anchor="middle">Validasi ≤8 rujukan lama</text><text x="1825" y="585.5" font-size="21" fill="#52695f" font-weight="500" text-anchor="middle">pilihan aktif + hash sumber</text></g>
+<g id="node-decision" class="flow-node" data-shape="diamond"><title>Decision: pilih rute sesuai pertanyaan dan sumber aktif.</title><path d="M1277.5 564L1425 516L1572.5 564L1425 612Z" fill="#f4e8cb" stroke="#b79963" stroke-width="2.5"/><text x="1425" y="573.52" font-size="28" fill="#15382f" font-weight="680" text-anchor="middle">Pilih rute</text></g>
+<g id="node-expired" class="flow-node" data-shape="terminal"><title>404 · hilang / kedaluwarsa</title><rect x="2000" y="655" width="440" height="52" rx="26" fill="#f9e9dc" stroke="#c29e87" stroke-width="2"/><text x="2220" y="689.16" font-size="24" fill="#15382f" font-weight="680" text-anchor="middle">404 · hilang / kedaluwarsa</text></g>
+<g id="node-next-turn-entry" class="flow-node" data-shape="terminal"><title>Tanya lagi</title><rect x="2745.5" y="653.5" width="189" height="53" rx="26.5" fill="#15382f" stroke="#15382f" stroke-width="2"/><text x="2840" y="688.16" font-size="24" fill="#fff" font-weight="680" text-anchor="middle">Tanya lagi</text></g>
+<g id="node-route-direct" class="flow-node" data-shape="rect"><title>Langsung ke hasil · katalog / klarifikasi / buka [n]</title><rect x="91.5" y="642.5" width="345" height="77" rx="12" fill="#e8f2e9" stroke="#84a692" stroke-width="2"/><text x="264" y="676.84" font-size="26" fill="#15382f" font-weight="680" text-anchor="middle">Langsung ke hasil</text><text x="264" y="702.84" font-size="21" fill="#52695f" font-weight="500" text-anchor="middle">katalog / klarifikasi / buka [n]</text></g>
+<g id="node-route-analytics" class="flow-node" data-shape="rect"><title>Hitung · angka</title><rect x="494" y="642.5" width="252" height="77" rx="12" fill="#e8f2e9" stroke="#84a692" stroke-width="2"/><text x="620" y="676.84" font-size="26" fill="#15382f" font-weight="680" text-anchor="middle">Hitung</text><text x="620" y="702.84" font-size="21" fill="#52695f" font-weight="500" text-anchor="middle">angka</text></g>
+<g id="node-route-retrieval" class="flow-node" data-shape="rect"><title>Telusuri · narasi</title><rect x="784.5" y="642.5" width="257" height="77" rx="12" fill="#e9f1f4" stroke="#91afbb" stroke-width="2"/><text x="913" y="676.84" font-size="26" fill="#15382f" font-weight="680" text-anchor="middle">Telusuri</text><text x="913" y="702.84" font-size="21" fill="#52695f" font-weight="500" text-anchor="middle">narasi</text></g>
+<g id="node-route-plot" class="flow-node" data-shape="rect"><title>Grafik · seri</title><rect x="1076.5" y="642.5" width="227" height="77" rx="12" fill="#e8f2e9" stroke="#84a692" stroke-width="2"/><text x="1190" y="676.84" font-size="26" fill="#15382f" font-weight="680" text-anchor="middle">Grafik</text><text x="1190" y="702.84" font-size="21" fill="#52695f" font-weight="500" text-anchor="middle">seri</text></g>
+<g id="node-route-mixed" class="flow-node" data-shape="rect"><title>Hitung + telusuri · angka + penyebab</title><rect x="1344.5" y="642.5" width="319" height="77" rx="12" fill="#f2ecf4" stroke="#b6a2bd" stroke-width="2"/><text x="1504" y="676.84" font-size="26" fill="#15382f" font-weight="680" text-anchor="middle">Hitung + telusuri</text><text x="1504" y="702.84" font-size="21" fill="#52695f" font-weight="500" text-anchor="middle">angka + penyebab</text></g>
+<circle id="junction-dispatch-direct" cx="264" cy="621" r="5.5" fill="#38695a"/>
+<circle id="junction-dispatch-analytics" cx="620" cy="621" r="5.5" fill="#38695a"/>
+<circle id="junction-dispatch-retrieval" cx="913" cy="621" r="5.5" fill="#38695a"/>
+<circle id="junction-dispatch-plot" cx="1190" cy="621" r="5.5" fill="#38695a"/>
+<circle id="junction-dispatch-mixed" cx="1504" cy="621" r="5.5" fill="#38695a"/>
+<g id="node-execute-calculation" class="flow-node" data-shape="terminal"><title>Hitung</title><rect x="78" y="855" width="128" height="56" rx="28" fill="#15382f" stroke="#15382f" stroke-width="2"/><text x="142" y="891.16" font-size="24" fill="#fff" font-weight="680" text-anchor="middle">Hitung</text></g>
+<g id="node-decimal" class="flow-node" data-shape="rect"><title>Baris sumber · Decimal · kosong ≠ nol</title><rect x="221.5" y="843" width="355" height="80" rx="12" fill="#e8f2e9" stroke="#84a692" stroke-width="2"/><text x="399" y="878.52" font-size="28" fill="#15382f" font-weight="680" text-anchor="middle">Baris sumber</text><text x="399" y="906.52" font-size="23" fill="#52695f" font-weight="500" text-anchor="middle">Decimal · kosong ≠ nol</text></g>
+<circle id="junction-calc-fork" cx="660" cy="883" r="5.5" fill="#38695a"/>
+<g id="node-aggregates" class="flow-node" data-shape="rect"><title>Σ / rata-rata / min / maks</title><rect x="700" y="808.5" width="440" height="53" rx="12" fill="#e8f2e9" stroke="#84a692" stroke-width="2"/><text x="920" y="843.5" font-size="25" fill="#15382f" font-weight="680" text-anchor="middle">Σ / rata-rata / min / maks</text></g>
+<g id="node-fy-trend" class="flow-node" data-shape="rect"><title>Banding FY / tren tahunan</title><rect x="700" y="871" width="440" height="58" rx="12" fill="#e8f2e9" stroke="#84a692" stroke-width="2"/><text x="920" y="908.5" font-size="25" fill="#15382f" font-weight="680" text-anchor="middle">Banding FY / tren tahunan</text></g>
+<g id="node-reconcile" class="flow-node" data-shape="rect"><title>Rekonsiliasi neraca / kas / laba</title><rect x="1249" y="912" width="530" height="52" rx="12" fill="#e8f2e9" stroke="#84a692" stroke-width="2"/><text x="1514" y="946.5" font-size="25" fill="#15382f" font-weight="680" text-anchor="middle">Rekonsiliasi neraca / kas / laba</text></g>
+<g id="node-verified-values" class="flow-node" data-shape="rect"><title>Nilai terverifikasi · sel · baris · periode</title><rect x="1812" y="845.5" width="400" height="75" rx="12" fill="#e8f2e9" stroke="#84a692" stroke-width="2"/><text x="2012" y="878.52" font-size="28" fill="#15382f" font-weight="680" text-anchor="middle">Nilai terverifikasi</text><text x="2012" y="906.52" font-size="23" fill="#52695f" font-weight="500" text-anchor="middle">sel · baris · periode</text></g>
+<g id="node-calculation-to-result" class="flow-node" data-shape="terminal"><title>Ke hasil</title><rect x="2350" y="815.5" width="180" height="49" rx="24.5" fill="#15382f" stroke="#15382f" stroke-width="2"/><text x="2440" y="848.16" font-size="24" fill="#fff" font-weight="680" text-anchor="middle">Ke hasil</text></g>
+<g id="node-annual-to-synthesis" class="flow-node" data-shape="terminal"><title>Ke sintesis</title><rect x="2344.5" y="900.5" width="191" height="49" rx="24.5" fill="#15382f" stroke="#15382f" stroke-width="2"/><text x="2440" y="933.16" font-size="24" fill="#fff" font-weight="680" text-anchor="middle">Ke sintesis</text></g>
+<g id="node-mixed-join" class="flow-node" data-shape="rect"><title>Hitung + telusuri</title><rect x="2595" y="896.5" width="314" height="57" rx="12" fill="#f2ecf4" stroke="#b6a2bd" stroke-width="2"/><text x="2752" y="933.5" font-size="25" fill="#15382f" font-weight="680" text-anchor="middle">Hitung + telusuri</text></g>
+<circle id="junction-calculation-join" cx="1770" cy="883" r="5.5" fill="#38695a"/>
+<circle id="junction-calculation-output" cx="2270" cy="883" r="5.5" fill="#38695a"/>
+<g id="node-execute-search" class="flow-node" data-shape="terminal"><title>Telusuri</title><rect x="74.5" y="1033" width="141" height="56" rx="28" fill="#15382f" stroke="#15382f" stroke-width="2"/><text x="145" y="1069.16" font-size="24" fill="#fff" font-weight="680" text-anchor="middle">Telusuri</text></g>
+<circle id="junction-rank-fork" cx="234" cy="1061" r="5.5" fill="#38695a"/>
+<g id="node-lexical" class="flow-node" data-shape="rect"><title>Peringkat leksikal · istilah · metadata · halaman · metrik · periode</title><rect x="250.5" y="986" width="501" height="64" rx="12" fill="#e9f1f4" stroke="#91afbb" stroke-width="2"/><text x="501" y="1013.5" font-size="25" fill="#15382f" font-weight="680" text-anchor="middle">Peringkat leksikal</text><text x="501" y="1039.5" font-size="21" fill="#52695f" font-weight="500" text-anchor="middle">istilah · metadata · halaman · metrik · periode</text></g>
+<g id="node-embedding" class="flow-node" data-shape="rect"><title>Jalur vektor aktif bila pilihan berkas memiliki indeks model embedding yang sesuai. Ambil 24 tetangga terdekat dengan ef 64.</title><rect x="250.5" y="1069" width="501" height="70" rx="12" fill="#e9f1f4" stroke="#91afbb" stroke-width="2"/><text x="501" y="1099" font-size="25" fill="#15382f" font-weight="680" text-anchor="middle">Embedding 2 · model cocok</text><text x="501" y="1126" font-size="22" fill="#52695f" font-weight="500" text-anchor="middle">768D · HNSW K24 / ef64</text></g>
+<g id="node-rrf-upload" class="flow-node" data-shape="rect"><title>Gabung peringkat · RRF · k = 30</title><rect x="833" y="1021.5" width="270" height="79" rx="12" fill="#e9f1f4" stroke="#91afbb" stroke-width="2"/><text x="968" y="1056.52" font-size="28" fill="#15382f" font-weight="680" text-anchor="middle">Gabung peringkat</text><text x="968" y="1084.52" font-size="23" fill="#52695f" font-weight="500" text-anchor="middle">RRF · k = 30</text></g>
+<g id="node-rank-picks" class="flow-node" data-shape="rect"><title>Rujukan lama dahulu · lalu terbaik per berkas</title><rect x="1176" y="1021" width="394" height="80" rx="12" fill="#e9f1f4" stroke="#91afbb" stroke-width="2"/><text x="1373" y="1056.52" font-size="28" fill="#15382f" font-weight="680" text-anchor="middle">Rujukan lama dahulu</text><text x="1373" y="1084.52" font-size="23" fill="#52695f" font-weight="500" text-anchor="middle">lalu terbaik per berkas</text></g>
+<g id="node-dedup" class="flow-node" data-shape="rect"><title>Hapus duplikat · (doc, ordinal)</title><rect x="1640" y="1022" width="364" height="78" rx="12" fill="#e9f1f4" stroke="#91afbb" stroke-width="2"/><text x="1822" y="1056.52" font-size="28" fill="#15382f" font-weight="680" text-anchor="middle">Hapus duplikat</text><text x="1822" y="1084.52" font-size="23" fill="#52695f" font-weight="500" text-anchor="middle">(doc, ordinal)</text></g>
+<g id="node-pack" class="flow-node" data-shape="rect"><title>Pada rute campuran, gabungkan angka terverifikasi dan bukti naratif penyebab. Baris perhitungan diprioritaskan di paket akhir.</title><rect x="2135" y="1019" width="480" height="84" rx="12" fill="#e8f2e9" stroke="#84a692" stroke-width="2"/><text x="2375" y="1056.52" font-size="28" fill="#15382f" font-weight="680" text-anchor="middle">Paket ≤16 bukti</text><text x="2375" y="1084.52" font-size="23" fill="#52695f" font-weight="500" text-anchor="middle">baris hitungan lebih dahulu</text></g>
+<g id="node-retrieval-to-synthesis" class="flow-node" data-shape="terminal"><title>Ke sintesis</title><rect x="2730" y="1034" width="192" height="54" rx="27" fill="#15382f" stroke="#15382f" stroke-width="2"/><text x="2826" y="1069.16" font-size="24" fill="#fff" font-weight="680" text-anchor="middle">Ke sintesis</text></g>
+<circle id="junction-rank-merge" cx="794" cy="1061" r="5.5" fill="#38695a"/>
+<g id="node-execute-plot" class="flow-node" data-shape="terminal"><title>Grafik</title><rect x="77.5" y="1227" width="127" height="56" rx="28" fill="#15382f" stroke="#15382f" stroke-width="2"/><text x="141" y="1263.16" font-size="24" fill="#fff" font-weight="680" text-anchor="middle">Grafik</text></g>
+<g id="node-pdf-series" class="flow-node" data-shape="diamond"><title>Coba seri dari koordinat teks PDF asli. Nilai dan lokasi harus berasal dari passage yang sama, bukan OCR atau prosa jawaban.</title><path d="M232.5 1255L440 1209L647.5 1255L440 1301Z" fill="#f4e8cb" stroke="#b79963" stroke-width="2.5"/><text x="440" y="1263.5" font-size="25" fill="#15382f" font-weight="680" text-anchor="middle">Koordinat teks PDF?</text></g>
+<g id="node-grid-series" class="flow-node" data-shape="diamond"><title>Grid FY / lebar?</title><path d="M731 1255L956 1208L1181 1255L956 1302Z" fill="#f4e8cb" stroke="#b79963" stroke-width="2.5"/><text x="956" y="1263.5" font-size="25" fill="#15382f" font-weight="680" text-anchor="middle">Grid FY / lebar?</text></g>
+<g id="node-plot-table" class="flow-node" data-shape="rect"><title>plot_table · parameter saja</title><rect x="1279.5" y="1217" width="361" height="76" rx="12" fill="#f2ecf4" stroke="#b6a2bd" stroke-width="2"/><text x="1460" y="1250.52" font-size="28" fill="#15382f" font-weight="680" text-anchor="middle">plot_table</text><text x="1460" y="1278.52" font-size="23" fill="#52695f" font-weight="500" text-anchor="middle">parameter saja</text></g>
+<g id="node-points" class="flow-node" data-shape="rect"><title>Titik bersumber · nilai + lokasi per titik</title><rect x="1725.5" y="1216" width="379" height="78" rx="12" fill="#e8f2e9" stroke="#84a692" stroke-width="2"/><text x="1915" y="1250.52" font-size="28" fill="#15382f" font-weight="680" text-anchor="middle">Titik bersumber</text><text x="1915" y="1278.52" font-size="23" fill="#52695f" font-weight="500" text-anchor="middle">nilai + lokasi per titik</text></g>
+<g id="node-render" class="flow-node" data-shape="rect"><title>Flint → Chart.js · konfigurasi → grafik</title><rect x="2179.5" y="1216" width="401" height="78" rx="12" fill="#e8f2e9" stroke="#84a692" stroke-width="2"/><text x="2380" y="1250.52" font-size="28" fill="#15382f" font-weight="680" text-anchor="middle">Flint → Chart.js</text><text x="2380" y="1278.52" font-size="23" fill="#52695f" font-weight="500" text-anchor="middle">konfigurasi → grafik</text></g>
+<g id="node-plot-view" class="flow-node" data-shape="terminal"><title>Ke hasil</title><rect x="2690" y="1228" width="200" height="54" rx="27" fill="#15382f" stroke="#15382f" stroke-width="2"/><text x="2790" y="1263.16" font-size="24" fill="#fff" font-weight="680" text-anchor="middle">Ke hasil</text></g>
+<circle id="junction-chart-join" cx="956" cy="1178" r="5.5" fill="#38695a"/>
+<g id="node-endpoint-comparison" class="flow-node" data-shape="rect"><title>Bandingkan titik awal / akhir</title><rect x="2065" y="1301.5" width="526" height="49" rx="12" fill="#f2ecf4" stroke="#b6a2bd" stroke-width="2"/><text x="2328" y="1334.16" font-size="24" fill="#15382f" font-weight="680" text-anchor="middle">Bandingkan titik awal / akhir</text></g>
+<g id="node-ambiguous" class="flow-node" data-shape="terminal"><title>Ambigu? Tanpa grafik</title><rect x="1269" y="1303" width="402" height="44" rx="22" fill="#f9e9dc" stroke="#c29e87" stroke-width="2"/><text x="1470" y="1332.82" font-size="23" fill="#15382f" font-weight="680" text-anchor="middle">Ambigu? Tanpa grafik</text></g>
+<g id="node-synthesis-entry" class="flow-node" data-shape="terminal"><title>Ke sintesis</title><rect x="70.5" y="1497" width="161" height="56" rx="28" fill="#15382f" stroke="#15382f" stroke-width="2"/><text x="151" y="1533.16" font-size="24" fill="#fff" font-weight="680" text-anchor="middle">Ke sintesis</text></g>
+<g id="node-synthesize" class="flow-node" data-shape="rect"><title>Sintesis model terpilih · Flash-Lite atau Hydrogen</title><rect x="263" y="1484.5" width="440" height="81" rx="12" fill="#f2ecf4" stroke="#b6a2bd" stroke-width="2"/><text x="483" y="1520.52" font-size="28" fill="#15382f" font-weight="680" text-anchor="middle">Sintesis model terpilih</text><text x="483" y="1548.52" font-size="23" fill="#52695f" font-weight="500" text-anchor="middle">Flash-Lite atau Hydrogen</text></g>
+<g id="node-tool-needed" class="flow-node" data-shape="diamond"><title>Alat?</title><path d="M744.5 1525L882 1475L1019.5 1525L882 1575Z" fill="#f4e8cb" stroke="#b79963" stroke-width="2.5"/><text x="882" y="1534.18" font-size="27" fill="#15382f" font-weight="680" text-anchor="middle">Alat?</text></g>
+<g id="node-pdf-review" class="flow-node" data-shape="rect"><title>Tinjau usulan PDF · maksimal 1×</title><rect x="1085" y="1489.5" width="336" height="71" rx="12" fill="#f2ecf4" stroke="#b6a2bd" stroke-width="2"/><text x="1253" y="1520.5" font-size="25" fill="#15382f" font-weight="680" text-anchor="middle">Tinjau usulan PDF</text><text x="1253" y="1546.5" font-size="21" fill="#52695f" font-weight="500" text-anchor="middle">maksimal 1×</text></g>
+<g id="node-document-tools" class="flow-node" data-shape="rect"><title>Alat dokumen · list_parts · search · read_part · nearby · table_rows · inspect_visual</title><rect x="1560" y="1472.5" width="584" height="105" rx="12" fill="#f2ecf4" stroke="#b6a2bd" stroke-width="2"/><text x="1852" y="1506.86" font-size="29" fill="#15382f" font-weight="680" text-anchor="middle">Alat dokumen</text><text x="1852" y="1534.86" font-size="23" fill="#52695f" font-weight="500" text-anchor="middle">list_parts · search · read_part</text><text x="1852" y="1562.86" font-size="23" fill="#52695f" font-weight="500" text-anchor="middle">nearby · table_rows · inspect_visual</text></g>
+<g id="node-novel-evidence" class="flow-node" data-shape="diamond"><title>Baru?</title><path d="M2196 1525L2344 1476L2492 1525L2344 1574Z" fill="#f4e8cb" stroke="#b79963" stroke-width="2.5"/><text x="2344" y="1534.18" font-size="27" fill="#15382f" font-weight="680" text-anchor="middle">Baru?</text></g>
+<g id="node-repack" class="flow-node" data-shape="rect"><title>Kemas ulang · bukti + hasil alat</title><rect x="2555" y="1488" width="320" height="74" rx="12" fill="#e8f2e9" stroke="#84a692" stroke-width="2"/><text x="2715" y="1520.52" font-size="28" fill="#15382f" font-weight="680" text-anchor="middle">Kemas ulang</text><text x="2715" y="1548.52" font-size="23" fill="#52695f" font-weight="500" text-anchor="middle">bukti + hasil alat</text></g>
+<g id="node-citation-gate" class="flow-node" data-shape="terminal"><title>Uji sitasi</title><rect x="796.5" y="1630" width="171" height="52" rx="26" fill="#15382f" stroke="#15382f" stroke-width="2"/><text x="882" y="1664.16" font-size="24" fill="#fff" font-weight="680" text-anchor="middle">Uji sitasi</text></g>
+<circle id="junction-review-exit" cx="882" cy="1610" r="5.5" fill="#38695a"/>
+<circle id="junction-tool-signature" cx="1436" cy="1525" r="5.5" fill="#38695a"/>
+<circle id="junction-stop-repeat" cx="1436" cy="1656" r="5.5" fill="#38695a"/>
+<g id="node-validation-entry" class="flow-node" data-shape="terminal"><title>Uji sitasi</title><rect x="68.5" y="1802.5" width="149" height="55" rx="27.5" fill="#15382f" stroke="#15382f" stroke-width="2"/><text x="143" y="1838.16" font-size="24" fill="#fff" font-weight="680" text-anchor="middle">Uji sitasi</text></g>
+<g id="node-citation-check" class="flow-node" data-shape="rect"><title>Periksa sitasi [n] · ID di paket saat ini</title><rect x="249.5" y="1790" width="395" height="80" rx="12" fill="#e8f2e9" stroke="#84a692" stroke-width="2"/><text x="447" y="1825.52" font-size="28" fill="#15382f" font-weight="680" text-anchor="middle">Periksa sitasi [n]</text><text x="447" y="1853.52" font-size="23" fill="#52695f" font-weight="500" text-anchor="middle">ID di paket saat ini</text></g>
+<g id="node-numeric-policy" class="flow-node" data-shape="diamond"><title>Uji angka?</title><path d="M695 1830L855 1779L1015 1830L855 1881Z" fill="#f4e8cb" stroke="#b79963" stroke-width="2.5"/><text x="855" y="1838.84" font-size="26" fill="#15382f" font-weight="680" text-anchor="middle">Uji angka?</text></g>
+<g id="node-numeric-check" class="flow-node" data-shape="rect"><title>Uji angka hanya untuk perhitungan terverifikasi, pertanyaan campuran, atau tindak lanjut analitis. Alasan pada jawaban campuran memerlukan rujukan naratif.</title><rect x="1102.5" y="1789" width="445" height="82" rx="12" fill="#e8f2e9" stroke="#84a692" stroke-width="2"/><text x="1325" y="1825.68" font-size="27" fill="#15382f" font-weight="680" text-anchor="middle">Cocokkan angka</text><text x="1325" y="1852.68" font-size="22" fill="#52695f" font-weight="500" text-anchor="middle">hitungan sah / campuran / lanjutan</text></g>
+<g id="node-passes" class="flow-node" data-shape="diamond"><title>Lolos?</title><path d="M1628 1830L1793 1777.5L1958 1830L1793 1882.5Z" fill="#f4e8cb" stroke="#b79963" stroke-width="2.5"/><text x="1793" y="1839.52" font-size="28" fill="#15382f" font-weight="680" text-anchor="middle">Lolos?</text></g>
+<g id="node-valid-answer" class="flow-node" data-shape="rect"><title>Jawaban tervalidasi</title><rect x="2023" y="1793.5" width="354" height="73" rx="12" fill="#e8f2e9" stroke="#84a692" stroke-width="2"/><text x="2200" y="1838.84" font-size="26" fill="#15382f" font-weight="680" text-anchor="middle">Jawaban tervalidasi</text></g>
+<g id="node-partial-possible" class="flow-node" data-shape="diamond"><title>Ada bukti?</title><path d="M1625.5 1965L1793 1915.5L1960.5 1965L1793 2014.5Z" fill="#f4e8cb" stroke="#b79963" stroke-width="2.5"/><text x="1793" y="1973.5" font-size="25" fill="#15382f" font-weight="680" text-anchor="middle">Ada bukti?</text></g>
+<g id="node-grounded-partial" class="flow-node" data-shape="rect"><title>Parsial bersumber · hanya bukti sah</title><rect x="2023" y="1927" width="354" height="76" rx="12" fill="#e8f2e9" stroke="#84a692" stroke-width="2"/><text x="2200" y="1959.84" font-size="26" fill="#15382f" font-weight="680" text-anchor="middle">Parsial bersumber</text><text x="2200" y="1987.84" font-size="23" fill="#52695f" font-weight="500" text-anchor="middle">hanya bukti sah</text></g>
+<g id="node-502" class="flow-node" data-shape="terminal"><title>502 · tanpa dukungan</title><rect x="1097.5" y="1937.5" width="441" height="55" rx="27.5" fill="#f9e9dc" stroke="#c29e87" stroke-width="2"/><text x="1318" y="1973.16" font-size="24" fill="#15382f" font-weight="680" text-anchor="middle">502 · tanpa dukungan</text></g>
+<g id="node-show-answer" class="flow-node" data-shape="rect"><title>Tampilkan hasil · jawaban · rujukan</title><rect x="2553.5" y="1791.5" width="355" height="77" rx="12" fill="#15382f" stroke="#15382f" stroke-width="2"/><text x="2731" y="1825.52" font-size="28" fill="#fff" font-weight="680" text-anchor="middle">Tampilkan hasil</text><text x="2731" y="1853.52" font-size="23" fill="#cbe5d6" font-weight="500" text-anchor="middle">jawaban · rujukan</text></g>
+<g id="node-inspect-source" class="flow-node" data-shape="rect"><title>Buka sumber asli · [n] / titik → sel atau halaman</title><rect x="2553.5" y="1927.5" width="355" height="75" rx="12" fill="#e8f2e9" stroke="#84a692" stroke-width="2"/><text x="2731" y="1960.84" font-size="26" fill="#15382f" font-weight="680" text-anchor="middle">Buka sumber asli</text><text x="2731" y="1986.84" font-size="21" fill="#52695f" font-weight="500" text-anchor="middle">[n] / titik → sel atau halaman</text></g>
+<g id="node-follow-question" class="flow-node" data-shape="terminal"><title>Tanya lagi</title><rect x="2791" y="2025.5" width="174" height="49" rx="24.5" fill="#15382f" stroke="#15382f" stroke-width="2"/><text x="2878" y="2058.16" font-size="24" fill="#fff" font-weight="680" text-anchor="middle">Tanya lagi</text></g>
+<circle id="junction-result-join" cx="2469" cy="1830" r="5.5" fill="#38695a"/>
+<g id="node-provider-outage" class="flow-node" data-shape="rect"><title>Penyedia tidak tersedia</title><rect x="119.5" y="1937.5" width="483" height="59" rx="12" fill="#f9e9dc" stroke="#c29e87" stroke-width="2"/><text x="361" y="1975.5" font-size="25" fill="#15382f" font-weight="680" text-anchor="middle">Penyedia tidak tersedia</text></g>
+<g id="node-lock" class="flow-node" data-shape="terminal"><title>503 · kunci ruang</title><rect x="652.5" y="1939.5" width="381" height="55" rx="27.5" fill="#f9e9dc" stroke="#c29e87" stroke-width="2"/><text x="843" y="1975.5" font-size="25" fill="#15382f" font-weight="680" text-anchor="middle">503 · kunci ruang</text></g>
+<g id="node-issuer" class="flow-node" data-shape="rect"><title>issuer</title><rect x="3148" y="397" width="260" height="62" rx="12" fill="#f6f2e7" stroke="#aba68a" stroke-width="2"/><text x="3278" y="437.52" font-size="28" fill="#15382f" font-weight="680" text-anchor="middle">issuer</text></g>
+<g id="node-published-doc" class="flow-node" data-shape="rect"><title>document</title><rect x="3148" y="508" width="260" height="62" rx="12" fill="#f6f2e7" stroke="#aba68a" stroke-width="2"/><text x="3278" y="548.52" font-size="28" fill="#15382f" font-weight="680" text-anchor="middle">document</text></g>
+<g id="node-chunk" class="flow-node" data-shape="rect"><title>chunk</title><rect x="3148" y="619" width="260" height="62" rx="12" fill="#f6f2e7" stroke="#aba68a" stroke-width="2"/><text x="3278" y="659.52" font-size="28" fill="#15382f" font-weight="680" text-anchor="middle">chunk</text></g>
+<g id="node-current-fact" class="flow-node" data-shape="rect"><title>fact</title><rect x="3502.5" y="508" width="215" height="62" rx="12" fill="#f6f2e7" stroke="#aba68a" stroke-width="2"/><text x="3610" y="548.52" font-size="28" fill="#15382f" font-weight="680" text-anchor="middle">fact</text></g>
+<g id="node-previous-fact" class="flow-node" data-shape="rect"><title>fact</title><rect x="3502.5" y="619" width="215" height="62" rx="12" fill="#f6f2e7" stroke="#aba68a" stroke-width="2"/><text x="3610" y="659.52" font-size="28" fill="#15382f" font-weight="680" text-anchor="middle">fact</text></g>
+<g id="node-reference-ask" class="flow-node" data-shape="terminal"><title>/api/ask</title><rect x="3093" y="799" width="298" height="62" rx="31" fill="#15382f" stroke="#15382f" stroke-width="2"/><text x="3242" y="839.52" font-size="28" fill="#fff" font-weight="680" text-anchor="middle">/api/ask</text></g>
+<g id="node-ref-arpu" class="flow-node" data-shape="diamond"><title>ARPU?</title><path d="M3436.5 830L3563 785.5L3689.5 830L3563 874.5Z" fill="#f4e8cb" stroke="#b79963" stroke-width="2.5"/><text x="3563" y="838.84" font-size="26" fill="#15382f" font-weight="680" text-anchor="middle">ARPU?</text></g>
+<g id="node-ref-planner" class="flow-node" data-shape="rect"><title>Pilih rencana fiskal</title><rect x="3106.5" y="911.5" width="417" height="65" rx="12" fill="#f6f2e7" stroke="#aba68a" stroke-width="2"/><text x="3315" y="952.5" font-size="25" fill="#15382f" font-weight="680" text-anchor="middle">Pilih rencana fiskal</text></g>
+<g id="node-arpu-hop" class="flow-node" data-shape="terminal"><title>Baca seri</title><rect x="3574" y="919" width="156" height="50" rx="25" fill="#15382f" stroke="#15382f" stroke-width="2"/><text x="3652" y="952.16" font-size="24" fill="#fff" font-weight="680" text-anchor="middle">Baca seri</text></g>
+<circle id="junction-ref-exec" cx="3315" cy="1007" r="5.5" fill="#38695a"/>
+<g id="node-fy-tools" class="flow-node" data-shape="rect"><title>Alat fakta FY · peringkat · tren · banding emiten</title><rect x="3083" y="1038.5" width="310" height="97" rx="12" fill="#f6f2e7" stroke="#aba68a" stroke-width="2"/><text x="3238" y="1069.84" font-size="26" fill="#15382f" font-weight="680" text-anchor="middle">Alat fakta FY</text><text x="3238" y="1095.84" font-size="21" fill="#52695f" font-weight="500" text-anchor="middle">peringkat · tren</text><text x="3238" y="1121.84" font-size="21" fill="#52695f" font-weight="500" text-anchor="middle">banding emiten</text></g>
+<g id="node-ref-search" class="flow-node" data-shape="rect"><title>BM25 + vektor · leksikal · 192D · HNSW</title><rect x="3427" y="1038.5" width="332" height="97" rx="12" fill="#e9f1f4" stroke="#91afbb" stroke-width="2"/><text x="3593" y="1069.84" font-size="26" fill="#15382f" font-weight="680" text-anchor="middle">BM25 + vektor</text><text x="3593" y="1095.84" font-size="21" fill="#52695f" font-weight="500" text-anchor="middle">leksikal · 192D</text><text x="3593" y="1121.84" font-size="21" fill="#52695f" font-weight="500" text-anchor="middle">HNSW</text></g>
+<g id="node-ref-rrf" class="flow-node" data-shape="rect"><title>Gabung peringkat · RRF k60 · ≤4 halaman</title><rect x="3427" y="1171" width="332" height="70" rx="12" fill="#e9f1f4" stroke="#91afbb" stroke-width="2"/><text x="3593" y="1201.5" font-size="25" fill="#15382f" font-weight="680" text-anchor="middle">Gabung peringkat</text><text x="3593" y="1227.5" font-size="21" fill="#52695f" font-weight="500" text-anchor="middle">RRF k60 · ≤4 halaman</text></g>
+<g id="node-ref-result" class="flow-node" data-shape="rect"><title>Jawaban + sumber publik</title><rect x="3182" y="1271.5" width="456" height="63" rx="12" fill="#f6f2e7" stroke="#aba68a" stroke-width="2"/><text x="3410" y="1311.84" font-size="26" fill="#15382f" font-weight="680" text-anchor="middle">Jawaban + sumber publik</text></g>
+<g id="node-reference-timeseries" class="flow-node" data-shape="terminal"><title>/api/timeseries</title><rect x="3098.5" y="1453.5" width="383" height="63" rx="31.5" fill="#15382f" stroke="#15382f" stroke-width="2"/><text x="3290" y="1494.18" font-size="27" fill="#fff" font-weight="680" text-anchor="middle">/api/timeseries</text></g>
+<g id="node-arpu-window-entry" class="flow-node" data-shape="terminal"><title>Baca seri</title><rect x="3575.5" y="1460" width="159" height="50" rx="25" fill="#15382f" stroke="#15382f" stroke-width="2"/><text x="3655" y="1493.16" font-size="24" fill="#fff" font-weight="680" text-anchor="middle">Baca seri</text></g>
+<g id="node-window" class="flow-node" data-shape="rect"><title>Jendela tanpa planner · awal ≤ observed_at ≤ akhir · ASC</title><rect x="3149" y="1543" width="550" height="82" rx="12" fill="#f6f2e7" stroke="#aba68a" stroke-width="2"/><text x="3424" y="1579.68" font-size="27" fill="#15382f" font-weight="680" text-anchor="middle">Jendela tanpa planner</text><text x="3424" y="1606.68" font-size="22" fill="#52695f" font-weight="500" text-anchor="middle">awal ≤ observed_at ≤ akhir · ASC</text></g>
+<circle id="junction-arpu-window-join" cx="3424" cy="1528" r="5.5" fill="#38695a"/>
+<g id="node-arpu-observations" class="flow-node" data-shape="db"><title>observation:[$series, $at] · observed_at: datetime · UNIQUE(series, observed_at)</title><path d="M3111.5 1682.5C3111.5 1662.5 3736.5 1662.5 3736.5 1682.5V1787.5C3736.5 1807.5 3111.5 1807.5 3111.5 1787.5Z" fill="#e8f2e9" stroke="#84a692" stroke-width="2.5"/><path d="M3111.5 1682.5C3111.5 1702.5 3736.5 1702.5 3736.5 1682.5" fill="none" stroke="#84a692" stroke-width="2"/><text x="3424" y="1728.2" font-size="30" fill="#15382f" font-weight="680" text-anchor="middle">observation:[$series, $at]</text><text x="3424" y="1755.2" font-size="22" fill="#52695f" font-weight="500" text-anchor="middle">observed_at: datetime</text><text x="3424" y="1782.2" font-size="22" fill="#52695f" font-weight="500" text-anchor="middle">UNIQUE(series, observed_at)</text></g>
+<g id="node-arpu-delta" class="flow-node" data-shape="rect"><title>Delta di Python · nilai akhir − awal · khusus /api/ask</title><rect x="3087.5" y="1850.5" width="317" height="103" rx="12" fill="#f6f2e7" stroke="#aba68a" stroke-width="2"/><text x="3246" y="1883.84" font-size="26" fill="#15382f" font-weight="680" text-anchor="middle">Delta di Python</text><text x="3246" y="1910.84" font-size="22" fill="#52695f" font-weight="500" text-anchor="middle">nilai akhir − awal</text><text x="3246" y="1937.84" font-size="22" fill="#52695f" font-weight="500" text-anchor="middle">khusus /api/ask</text></g>
+<g id="node-arpu-record-links" class="flow-node" data-shape="rect"><title>observation.series bertipe record&lt;operating_series&gt;; operating_series.report bertipe record&lt;document&gt;. Keduanya rujukan rekaman, bukan tabel relasi graf.</title><rect x="3428" y="1850.5" width="340" height="103" rx="12" fill="#f6f2e7" stroke="#aba68a" stroke-width="2"/><text x="3598" y="1884.5" font-size="25" fill="#15382f" font-weight="680" text-anchor="middle">Referensi rekaman</text><text x="3598" y="1910.5" font-size="21" fill="#52695f" font-weight="500" text-anchor="middle">series → operating_series</text><text x="3598" y="1936.5" font-size="21" fill="#52695f" font-weight="500" text-anchor="middle">report → document</text></g>
+<circle id="junction-arpu-data-fork" cx="3424" cy="1825" r="5.5" fill="#38695a"/>
+<g id="node-arpu-result" class="flow-node" data-shape="rect"><title>Contoh: 46,0 ribu Rp/pelanggan/bulan · Triwulan II 2026 · TLKM · PDF hlm. 10</title><rect x="3144" y="1993" width="560" height="70" rx="12" fill="#e8f2e9" stroke="#84a692" stroke-width="2"/><text x="3424" y="2023.34" font-size="26" fill="#15382f" font-weight="680" text-anchor="middle">Contoh: 46,0 ribu Rp/pelanggan/bulan</text><text x="3424" y="2050.34" font-size="22" fill="#52695f" font-weight="500" text-anchor="middle">Triwulan II 2026 · TLKM · PDF hlm. 10</text></g>
+<circle id="junction-arpu-deliver" cx="3424" cy="1975" r="5.5" fill="#38695a"/>
+<text x="453" y="306" font-size="22" fill="#52695f" font-weight="600" text-anchor="middle">ya</text>
+<text x="674" y="254" font-size="22" fill="#52695f" font-weight="600" text-anchor="middle">indeks + penyedia</text>
+<text x="2015" y="548" font-size="22" fill="#52695f" font-weight="600" text-anchor="middle">ya</text>
+<text x="2302" y="914" font-size="22" fill="#52695f" font-weight="600" text-anchor="middle">tren</text>
+<text x="2738" y="867" font-size="22" fill="#52695f" font-weight="600" text-anchor="middle">campuran</text>
+<text x="691" y="1240" font-size="22" fill="#52695f" font-weight="600" text-anchor="middle">tidak</text>
+<text x="1232" y="1240" font-size="22" fill="#52695f" font-weight="600" text-anchor="middle">tidak</text>
+<text x="1185" y="1171" font-size="20" fill="#38695a" font-weight="600" text-anchor="middle">seri asli ditemukan</text>
+<text x="536" y="1332" font-size="22" fill="#72547b" font-weight="600" text-anchor="middle">Lanjutan: bangun ulang seri, bukan teks lama.</text>
+<text x="1490" y="1506" font-size="20" fill="#72547b" font-weight="600" text-anchor="middle">inspect</text>
+<text x="1490" y="1549" font-size="20" fill="#72547b" font-weight="600" text-anchor="middle">/ search</text>
+<text x="1378" y="1450" font-size="20" fill="#72547b" font-weight="600" text-anchor="middle">tanpa tinjauan</text>
+<text x="748" y="1627" font-size="22" fill="#52695f" font-weight="600" text-anchor="middle">selesai / batas</text>
+<text x="1121" y="1601" font-size="20" fill="#72547b" font-weight="600" text-anchor="middle">finish</text>
+<text x="2100" y="1647" font-size="22" fill="#72547b" font-weight="600" text-anchor="middle">tanpa bukti baru</text>
+<text x="1548" y="1647" font-size="22" fill="#72547b" font-weight="600" text-anchor="middle">usulan berulang</text>
+<text x="1847" y="1607" font-size="21" fill="#72547b" font-weight="600" text-anchor="middle">inspect_visual: kuota OCR baru 1×</text>
+<text x="1300" y="1757" font-size="20" fill="#52695f" font-weight="600" text-anchor="middle">lainnya: sitasi saja</text>
+<text x="1990" y="1816" font-size="22" fill="#52695f" font-weight="600" text-anchor="middle">ya</text>
+<text x="641" y="2046" font-size="23" fill="#965235" font-weight="600" text-anchor="middle">Buka kembali setelah uji kesiapan.</text>
+<text x="3367" y="478" font-size="21" fill="#345f78" font-weight="600" text-anchor="middle">published</text>
+<text x="3380" y="589" font-size="21" fill="#345f78" font-weight="600" text-anchor="middle">contains_chunk</text>
+<text x="3464" y="502" font-size="21" fill="#345f78" font-weight="600" text-anchor="middle">sourced_from</text>
+<text x="3521" y="614" font-size="20" fill="#345f78" font-weight="600" text-anchor="middle">previous_period</text>
+<text x="3426" y="878" font-size="20" fill="#345f78" font-weight="600" text-anchor="middle">tidak</text>
+<text x="3700" y="884" font-size="20" fill="#345f78" font-weight="600" text-anchor="middle">ya</text>
 </svg>
