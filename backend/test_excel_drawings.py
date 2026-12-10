@@ -18,6 +18,7 @@ from . import uploads
 from .gemini import ProviderUnavailable
 from .ingest import extract
 from .store import EvidenceStore
+from .test_web import fake_embeddings, mock_online_engine
 
 
 def workbook_with_drawings():
@@ -47,15 +48,14 @@ def workbook_with_drawings():
 
 
 class DrawingTest(unittest.TestCase):
-    def test_native_table_survives_unavailable_google_and_index_can_be_retried(self):
+    def test_internal_native_index_can_be_upgraded_after_unavailable_google(self):
         data, _ = workbook_with_drawings()
         store = EvidenceStore(None)
         self.addCleanup(store.close)
         uploads.initialize(store)
+        # The non-HTTP helper still supports local/offline indexing for native fixtures.
         with (
-            patch.object(
-                uploads, "ocr", side_effect=ProviderUnavailable("offline")
-            ) as reader,
+            patch.object(uploads, "ocr", side_effect=ProviderUnavailable("offline")) as reader,
             patch.object(uploads, "embed", side_effect=ProviderUnavailable("offline")),
         ):
             first = uploads.save(store, "chat", "cabang.xlsx", data, True)
@@ -69,7 +69,7 @@ class DrawingTest(unittest.TestCase):
             patch.object(
                 uploads,
                 "embed",
-                side_effect=lambda texts: [[0.01] * uploads.DIM for _ in texts],
+                side_effect=fake_embeddings,
             ),
         ):
             repeated = uploads.save(store, "chat", "cabang.xlsx", data, True)
@@ -98,15 +98,26 @@ class DrawingTest(unittest.TestCase):
             tempfile.TemporaryDirectory() as folder,
             patch.object(service, "database", Path(folder) / "db"),
             patch.dict(os.environ, SPEKTRUM_ACCESS_CODE="test-only"),
+            mock_online_engine(),
+            patch.object(uploads, "ocr", return_value="Keterangan"),
+            patch.object(uploads, "embed", side_effect=fake_embeddings),
             TestClient(service.app) as http,
         ):
             owner = {"Authorization": "Bearer test-only", "X-Chat-Token": "a" * 64}
+            # Required OCR failure must leave no half-indexed document to deduplicate on retry.
+            with patch.object(uploads, "ocr", side_effect=ProviderUnavailable("offline")) as reader:
+                failure = http.post("/api/uploads", headers=owner | {"X-Filename": "cabang.xlsx"}, content=data)
+            self.assertEqual(failure.status_code, 503, failure.text)
+            self.assertEqual(failure.json()["code"], "provider_unavailable")
+            reader.assert_called_once()
+            self.assertEqual(http.post("/api/uploads/library", headers=owner).json(), [])
             upload = http.post(
                 "/api/uploads",
                 headers=owner | {"X-Filename": "cabang.xlsx"},
                 content=data,
             )
             self.assertEqual(upload.status_code, 200, upload.text)
+            self.assertEqual(upload.json()["model"], uploads.MODEL)
             doc = {"doc": upload.json()["doc"]}
             preview = http.post("/api/uploads/read", headers=owner, json=doc).json()
             visuals = [p for p in preview["passages"] if p.get("visual")]

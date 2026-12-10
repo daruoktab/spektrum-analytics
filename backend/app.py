@@ -2,21 +2,19 @@ import hmac
 import json
 import logging
 import os
-from contextlib import asynccontextmanager
+from contextlib import ExitStack, asynccontextmanager
 from pathlib import Path
 from threading import Lock
-from types import SimpleNamespace
 
 from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, HTTPException, Request
-from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import timeseries, uploads
-from .access import access_code
+from .access import access_code, configure_pages_cors
 from .agent import run
-from .gemini import DecisionAgent, ProviderUnavailable
+from .gemini import DecisionAgent, ProviderUnavailable, check_provider, readiness, model_enabled, require_engine
 from .gemini import close_clients as close_gemini_clients
 from .schema import Ask
 from .store import EvidenceQueryError, EvidenceStore
@@ -32,22 +30,23 @@ corpus_lock = Lock()
 @asynccontextmanager
 async def lifespan(app):
     database.parent.mkdir(parents=True, exist_ok=True)
-    attachment_store = EvidenceStore(database.with_name(database.name + "-uploads"))
-    try:
-        uploads.initialize(attachment_store)
-        app.state.uploads = attachment_store
-        app.state.store = None
-        app.state.require_corpus = require_store
-        yield
-    finally:
-        store = getattr(app.state, "store", None)
-        if store is not None:
-            store.close()
+    with ExitStack() as resources:
+        resources.callback(uploads.close_clients)
+        resources.callback(close_gemini_clients)
+        attachment_store = EvidenceStore(database.with_name(database.name + "-uploads"))
+        resources.callback(attachment_store.close)
         app.state.store = None
         app.state.uploads = None
-        attachment_store.close()
-        close_gemini_clients()
-        uploads.close_clients()
+        try:
+            uploads.initialize(attachment_store)
+            app.state.uploads = attachment_store
+            app.state.require_corpus = require_store
+            yield
+        finally:
+            store = app.state.store
+            app.state.store = app.state.uploads = app.state.require_corpus = None
+            if store is not None:
+                store.close()
 
 
 app = FastAPI(title="Spektrum", docs_url=None, redoc_url=None, lifespan=lifespan)
@@ -62,40 +61,32 @@ for entry in json.loads((ROOT / "docs/data/telkom-library.json").read_bytes()):
         files.setdefault(name, ROOT / "data/raw/telkom" / name)
 
 
-def configure_pages_cors(application, origin):
-    application.add_middleware(
-        CORSMiddleware,
-        allow_origins=[origin],
-        allow_methods=["GET", "POST"],
-        allow_headers=[
-            "Authorization",
-            "Content-Type",
-            "X-Chat-Token",
-            "X-Filename",
-            "X-Use-Google",
-        ],
-    )
-
-
 if origin := os.getenv("PAGES_ORIGIN"):
+    if not (access_code() or "").strip():
+        raise RuntimeError("Set SPEKTRUM_ACCESS_CODE before enabling Pages access.")
     configure_pages_cors(app, origin)
 
 
-def model_enabled():
-    return bool(os.getenv("GEMINI_API_KEY"))
+@app.exception_handler(ProviderUnavailable)
+def provider_failure(_request, error):
+    if error.code == "provider_unavailable":
+        readiness.invalidate_positive()
+    return JSONResponse(status_code=error.status, content={"detail": error.detail, "code": error.code})
 
 
 @app.get("/api/status")
 def status():
     return {
         "model": model_enabled(),
+        "uploads": getattr(app.state, "uploads", None) is not None,
         "indexed": getattr(app.state, "uploads", None) is not None,
         "engine": "SurrealDB embedded",
+        "build": "agent-workspace-v3",
         "requiresCode": bool(access_code()),
     }
 
 
-@app.get("/evidence/{name}")
+@app.get("/evidence/{name}", dependencies=[Depends(require_engine)])
 def evidence(name: str):
     if name not in files or not files[name].is_file():
         raise HTTPException(404)
@@ -119,6 +110,14 @@ def authorize(request: Request):
         raise HTTPException(403, "Tetapkan SPEKTRUM_ACCESS_CODE untuk akses jaringan.")
 
 
+@app.post("/api/ready", dependencies=[Depends(authorize), Depends(require_engine)])
+def ready(probe: bool = False):
+    if getattr(app.state, "uploads", None) is None:
+        raise HTTPException(503, "Indeks lampiran belum tersedia.")
+    check_provider(refresh=probe)
+    return {"ready": True, "probed": probe}
+
+
 def require_store():
     # The optional reference API loads its own snapshot on first use.
     with corpus_lock:
@@ -137,48 +136,24 @@ def require_store():
         return app.state.store
 
 
-@app.post("/api/timeseries", dependencies=[Depends(authorize)])
+@app.post("/api/timeseries", dependencies=[Depends(authorize), Depends(require_engine)])
 def series(window: timeseries.Window):
+    check_provider()
     return timeseries.read_series(require_store(), window)
 
 
-@app.post("/api/ask", dependencies=[Depends(authorize)])
+@app.post("/api/ask", dependencies=[Depends(authorize), Depends(require_engine)])
 def ask(payload: Ask):
+    check_provider()
     store = require_store()
     series_answer = timeseries.chat_series(store, payload)
     if series_answer is not None:
         return series_answer
-    fallback = False
-    if model_enabled():
-        decision_agent = DecisionAgent()
-        try:
-            return run(payload, decision_agent, store)
-        except ProviderUnavailable as error:
-            if not payload.preview_plan:
-                raise HTTPException(502, str(error)) from error
-            fallback = True
-        finally:
-            decision_agent.close()
-
-    def local_decision(ask):
-        if ask.preview_plan is None:
-            raise HTTPException(
-                503, "Mode lokal memerlukan rencana analisis dari pratinjau."
-            )
-        return ask.preview_plan
-
-    agent = SimpleNamespace(
-        decide=local_decision,
-        explain=None,
-        routing={"source": "local_rules"},
-    )
-    out = run(payload, agent, store)
-    if fallback:
-        out["routing"]["fallback"] = "gemini_unavailable"
-        out["result"]["notes"].append(
-            "Gemini tidak tersedia. Jawaban memakai aturan lokal dan bukti terindeks."
-        )
-    return out
+    decision_agent = DecisionAgent()
+    try:
+        return run(payload, decision_agent, store, require_agent=True)
+    finally:
+        decision_agent.close()
 
 
 @app.exception_handler(EvidenceQueryError)

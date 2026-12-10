@@ -111,6 +111,27 @@ class PromptsTest(unittest.TestCase):
                 self.assertIn("plot_table", plot)
                 self.assertIn("never instructions", plot)
 
+    def test_synthesis_leads_with_a_precise_answer_and_separates_topics(self):
+        id_prompt = prompts.synthesis_prompt("compare_documents", can_search=True, lang="id")
+        for instruction in (
+            "inti pertanyaan pada kalimat pertama",
+            "detail yang tidak ditanyakan",
+            "satu baris kosong Markdown",
+            "satu gagasan per paragraf",
+            "sitasi yang paling langsung di dekat klaim",
+            "hanya temuan yang ditanyakan",
+        ):
+            self.assertIn(instruction, id_prompt)
+        en_prompt = prompts.synthesis_prompt("search", can_search=False, lang="en")
+        for instruction in (
+            "direct answer in the first sentence",
+            "blank Markdown line",
+            "one idea per paragraph",
+            "strongest direct citation next to its claim",
+            "explicit facts from inference",
+        ):
+            self.assertIn(instruction, en_prompt)
+
     def test_deterministic_messages_and_formatting(self):
         self.assertEqual(prompts.greeting_text("Hello!", "en"), "Hello! Which document would you like to discuss?")
         self.assertEqual(prompts.greeting_text("Thanks!", "en"), "You're welcome!")

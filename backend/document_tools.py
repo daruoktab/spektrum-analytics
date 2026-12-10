@@ -5,7 +5,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, model_validator
 
-from .gemini import ProviderUnavailable
+from .engine import ProviderInvalidResponse, ProviderUnavailable
 
 
 class DocumentToolRequest(BaseModel):
@@ -237,6 +237,8 @@ class DocumentTools:
         self.inspections += 1
         try:
             text = self.ocr(data, visual["mime"]).strip()[:6000]
+        except ProviderInvalidResponse:
+            return ToolResult("ocr_unreadable")
         except ProviderUnavailable:
             return ToolResult("ocr_unavailable")
         if not text or text.casefold() in {"[tidak terbaca]", "[unreadable]"}:

@@ -42,6 +42,7 @@ from .excel_regions import (
     text_blocks,
 )
 from .schema import METRICS
+from .upload_reconciliation import accounting_checks, conflict_items, render_check, statement_operands
 
 FORMATS = {
     ".ppt",
@@ -398,18 +399,27 @@ def excel_blocks(sheet):
     yield from text_blocks("Sheet " + sheet.title, rows)
 
 
-def idx_workbook_blocks(sheets, warnings, limit):
+def idx_workbook_blocks(sheets, warnings, limit, *, years, unit):
     sections = []
+    operands = []
     for sheet in sheets:
         try:
-            blocks = list(
-                text_blocks("Sheet " + sheet.title, occupied_excel_rows(sheet))
-            )
+            rows = occupied_excel_rows(sheet)
+            operands.extend(statement_operands(sheet.title, rows, years))
+            blocks = list(text_blocks("Sheet " + sheet.title, rows))
         except ValueError as error:
             warnings.append(str(error) + " Lembar kerja tambahan ini dilewati.")
             continue
         if blocks:
             sections.append((sheet.title, blocks))
+
+    # Reserve complete source-cell identities before the per-sheet text quota truncates tails.
+    for check in accounting_checks(operands, unit):
+        if limit <= 0:
+            break
+        refs = ', '.join(f"{c['sheet']}!{c['ref']}" for c in check['cells'].values())
+        yield f"Rekonsiliasi · {refs}", render_check(check, 'id'), 'teks', None, {'accounting_check': check}
+        limit -= 1
 
     # Share the supplemental budget across visible sheets, retaining capacity
     # for the normalized facts and visual evidence in this workbook.
@@ -446,6 +456,39 @@ def decode_text(data, tabular, warnings):
     if tabular and re.search(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]", text):
         raise ValueError("Tabel mengandung karakter kontrol yang tidak didukung.")
     return text
+
+
+def csv_delimiter(stream, warnings):
+    def consistency(delimiter):
+        stream.seek(0)
+        widths = []
+        try:
+            # Use logical records so quoted separators and newlines are parsed as
+            # field content. Skip blank records, but never scan past the table row limit.
+            for row in islice(csv.reader(stream, delimiter=delimiter), 3000):
+                if any(value.strip() for value in row):
+                    widths.append(len(row))
+                    if len(widths) == 32:
+                        break
+        except csv.Error:
+            # A wrong separator can create an unreadably long field. The final
+            # reader still reports a parse error if the selected separator fails.
+            return 0
+        if not widths or widths[0] <= 1:
+            return 0
+        matches = widths.count(widths[0])
+        # table_blocks uses the first nonempty record as the header. Require at
+        # least one corroborating record and allow a minority of ragged rows.
+        if matches < 2 or 3 * matches < 2 * len(widths):
+            return 0
+        return matches / len(widths)
+
+    comma, semicolon = (consistency(delimiter) for delimiter in (",", ";"))
+    if comma and comma == semicolon:
+        warnings.append("Pemisah CSV ambigu; tabel dibaca dengan pemisah koma.")
+    # A wider split is not stronger evidence. Favor standard CSV on a tie or
+    # when neither candidate is supported, including ordinary one-column files.
+    return ";" if semicolon > comma else ","
 
 
 _UUENCODE_BLOCK = re.compile(
@@ -625,8 +668,9 @@ def extract(name, data, ocr=None, *, markdown_sections=None, pdf_info=None):
     warnings = []
     visual_calls = 0
     visual_cache = {}
+    extra_pdf_items = {}
 
-    def add(loc, text, method="teks", grid=None, *, export=True):
+    def add(loc, text, method="teks", grid=None, metadata=None, *, export=True):
         text = text.strip()
         if not text:
             return
@@ -655,6 +699,7 @@ def extract(name, data, ocr=None, *, markdown_sections=None, pdf_info=None):
                     "method": method,
                     "ordinal": len(chunks),
                     **({"grid": grid} if grid else {}),
+                    **({"metadata": metadata} if metadata else {}),
                 }
             )
         if len(chunks) > MAX_CHUNKS:
@@ -922,6 +967,13 @@ def extract(name, data, ocr=None, *, markdown_sections=None, pdf_info=None):
             if not text.strip():
                 text = page.extract_text() or ""
             if text.strip():
+                # Table layout can insert adjacent columns mid-parenthesis. Recover only
+                # exact numbered items present in the PDF's ordered text, never join guesses.
+                if re.search(r'\b(?:[12]H|H[12]|Q[1-4])\s+(?:19|20)\d{2}\s*\(', text, re.I):
+                    in_layout = set(conflict_items(text))
+                    for item, quote in dict.fromkeys(conflict_items(page.extract_text() or '')):
+                        if (item, quote) not in in_layout and len(extra_pdf_items) < MAX_CHUNKS:
+                            extra_pdf_items[(f'{loc} · item {item}', quote)] = None
                 page_markdown(loc, text)
                 if pdf_info is not None:
                     pdf_info["digital"].append(n - 1)
@@ -1222,8 +1274,13 @@ def extract(name, data, ocr=None, *, markdown_sections=None, pdf_info=None):
                     warnings.append(
                         "Lembar kerja tersembunyi dilewati: " + ", ".join(hidden) + "."
                     )
+                # The profile already verified reporting currency, period dates and fiscal columns.
+                fiscal_grid = next((c['grid'] for c in chunks if c.get('grid', {}).get('fiscal_periods')), {})
+                years = {('current' if p['source_header'].startswith('CurrentYear') else 'prior'): p['year']
+                         for p in fiscal_grid.get('fiscal_periods', ())}
                 for block in idx_workbook_blocks(
-                    visible, warnings, MAX_CHUNKS - len(chunks) - 18
+                    visible, warnings, MAX_CHUNKS - len(chunks) - 18,
+                    years=years, unit=fiscal_grid.get('source_unit'),
                 ):
                     add(*block)
             else:
@@ -1242,29 +1299,14 @@ def extract(name, data, ocr=None, *, markdown_sections=None, pdf_info=None):
         tabular = suffix in {".csv", ".tsv"}
         plain_text = decode_text(data, tabular, warnings)
         if tabular:
-
-            def csv_rows(delimiter):
-                return csv.reader(
-                    io.StringIO(plain_text, newline=""), delimiter=delimiter
-                )
-
-            def header_width(delimiter):
-                return len(
-                    next(
-                        (
-                            row
-                            for row in csv_rows(delimiter)
-                            if any(v.strip() for v in row)
-                        ),
-                        (),
-                    )
-                )
-
             try:
+                text_stream = io.StringIO(plain_text, newline="")
                 delimiter = (
-                    "\t" if suffix == ".tsv" else max((",", ";"), key=header_width)
+                    "\t" if suffix == ".tsv" else csv_delimiter(text_stream, warnings)
                 )
-                for block in table_blocks(csv_rows(delimiter), "Tabel"):
+                text_stream.seek(0)
+                rows = csv.reader(text_stream, delimiter=delimiter)
+                for block in table_blocks(rows, "Tabel"):
                     add(*block)
             except csv.Error as error:
                 raise ValueError(
@@ -1283,6 +1325,8 @@ def extract(name, data, ocr=None, *, markdown_sections=None, pdf_info=None):
                 )
     if suffix == ".xlsx":
         excel_drawings(data, image, add, warnings)
+    for loc, quote in islice(extra_pdf_items, MAX_CHUNKS - len(chunks)):
+        add(loc, quote, export=False)
     if not chunks:
         if not ocr and suffix in {".pdf", ".png", ".jpeg", ".jpg", ".docx", ".pptx"}:
             raise ValueError(

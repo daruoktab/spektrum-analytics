@@ -1,5 +1,6 @@
 {
   "name": "spektrum",
+  "description": "Chatbot analitik untuk data operasional dan dokumen, dengan jawaban yang dapat ditelusuri ke sumber.",
   "private": true,
   "type": "module",
   "engines": {

@@ -4,15 +4,27 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#f8faf8" />
-    <meta name="description" content="Tanyakan isi dokumen di Spektrum dan periksa sumber jawaban, seperti kutipan dari laporan atau rentang sel dalam tabel." />
-    <title>Chat dokumen · Spektrum</title>
+    <meta name="description" content="Analisis data dan dokumen melalui percakapan di Spektrum. Bandingkan angka dan telusuri jawaban ke tabel atau kutipan sumber." />
+    <title>Ruang analisis · Spektrum</title>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M4 7h7l2 2h7M4 12h4l2 2h10M4 17h9l2 2h5' fill='none' stroke='%23163b2a' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
     <link rel="stylesheet" href="./chat.css" />
-    <link rel="stylesheet" href="./workspace.css?v=12" />
+    <link rel="stylesheet" href="./workspace.css?v=14" />
   </head>
   <body class="workspace-page">
-    <a class="skip-link" href="#question">Ke kolom pertanyaan</a>
-    <div class="chat-shell">
+    <main id="engine-gate" aria-labelledby="gate-title">
+      <div class="gate-card">
+        <a class="brand" href="./"><span class="logo" aria-hidden="true"><svg><use href="#icon-brand" /></svg></span>Spektrum</a>
+        <h1 id="gate-title" tabindex="-1">Ruang analisis belum aktif</h1>
+        <p id="gate-message" role="status">Ruang kerja memerlukan koneksi ke Gemini.</p>
+        <form id="gate-form">
+          <label id="code-label" hidden>Kode akses<input id="code" type="password" autocomplete="off" aria-describedby="code-help" /><small id="code-help"></small></label>
+          <button type="submit" id="gate-retry" class="action" disabled>Periksa kembali</button>
+        </form>
+        <noscript><p>Aktifkan JavaScript untuk memeriksa koneksi.</p></noscript>
+      </div>
+    </main>
+    <a hidden class="skip-link" href="#question">Ke kolom pertanyaan</a>
+    <div class="chat-shell" hidden inert>
       <header class="mobile-bar">
         <button class="icon-button" id="nav-toggle" type="button" aria-label="Buka menu ruang kerja" aria-controls="sidebar" aria-expanded="false">
           <svg aria-hidden="true"><use href="#icon-menu" /></svg>
@@ -23,30 +35,30 @@
       <nav id="sidebar" aria-label="Ruang kerja" tabindex="-1">
         <div class="sidebar-heading">
           <a class="brand" href="./"><span class="logo" aria-hidden="true"><svg><use href="#icon-brand" /></svg></span>Spektrum</a>
+          <button class="icon-button" id="sidebar-toggle" type="button" aria-label="Sembunyikan menu ruang kerja" aria-controls="sidebar-content" aria-expanded="true" title="Sembunyikan menu ruang kerja">
+            <svg aria-hidden="true"><use href="#icon-menu" /></svg>
+          </button>
           <button class="icon-button" id="nav-close" type="button" aria-label="Tutup menu ruang kerja"><svg aria-hidden="true"><use href="#icon-close" /></svg></button>
         </div>
-        <button class="new" id="new" type="button">
-          <svg aria-hidden="true"><use href="#icon-plus" /></svg>
-          Percakapan baru
-        </button>
-        <h2 id="threads-title">Percakapan</h2>
-        <div id="threads" aria-labelledby="threads-title"></div>
-        <div class="explore-links">
-          <h2>Ruang dokumen</h2>
-          <a class="side-link" data-view="berkas" href="#berkas"><svg aria-hidden="true"><use href="#icon-folder" /></svg>Berkas percakapan</a>
+        <div id="sidebar-content">
+          <button class="new" id="new" type="button">
+            <svg aria-hidden="true"><use href="#icon-plus" /></svg>
+            Percakapan baru
+          </button>
+          <h2 id="threads-title">Percakapan</h2>
+          <div id="threads" aria-labelledby="threads-title"></div>
+          <div class="explore-links">
+            <h2>Ruang dokumen</h2>
+            <a class="side-link" data-view="berkas" href="#berkas"><svg aria-hidden="true"><use href="#icon-folder" /></svg>Berkas percakapan</a>
+          </div>
+          <a class="side-link architecture-link" href="./#arsitektur"><svg aria-hidden="true"><use href="#icon-external" /></svg>Arsitektur</a>
         </div>
-        <a class="side-link architecture-link" href="./#arsitektur"><svg aria-hidden="true"><use href="#icon-external" /></svg>Arsitektur</a>
       </nav>
       <main class="workspace-content">
         <section class="workspace" id="percakapan" aria-label="Ruang percakapan">
           <div class="chat-main">
             <header class="chat-header">
-              <div class="chat-heading">
-                <button class="icon-button" id="sidebar-toggle" type="button" aria-label="Sembunyikan menu ruang kerja" aria-controls="sidebar" aria-expanded="true">
-                  <svg aria-hidden="true"><use href="#icon-menu" /></svg>
-                </button>
-                <strong id="heading">Percakapan baru</strong>
-              </div>
+              <strong id="heading">Percakapan baru</strong>
               <button id="sources-toggle" type="button" aria-expanded="false" aria-controls="sources">
                 <svg aria-hidden="true"><use href="#icon-layers" /></svg>
                 Sumber <b id="count">0</b>
@@ -55,16 +67,16 @@
             <div id="scroll">
               <section id="welcome" aria-labelledby="welcome-title">
                 <span class="symbol" aria-hidden="true"><svg><use href="#icon-file" /></svg></span>
-                <h1 id="welcome-title">Tanya tentang dokumen Anda</h1>
-                <p>Unggah dokumen atau tempel kutipan untuk membahas isinya. Anda bisa mencari kutipan, menghitung angka dari tabel, dan membuka sumber jawaban.</p>
-                <button id="welcome-attach" class="upload-target" type="button">
+                <h1 id="welcome-title">Apa yang ingin Anda analisis?</h1>
+                <p>Mulai dari tabel atau laporan Anda. Bandingkan angka antarperiode, lalu tanyakan bukti apa yang membantu menjelaskan perubahannya.</p>
+                <button id="welcome-attach" aria-describedby="cloud-notice" class="upload-target" type="button">
                   <span class="upload-icon" aria-hidden="true"><svg><use href="#icon-upload" /></svg></span>
-                  <span><strong>Unggah dokumen</strong><small>Atau seret berkas ke sini</small></span>
+                  <span><strong>Unggah dokumen</strong><small>Atau seret berkas untuk diproses Gemini</small></span>
                   <svg class="upload-arrow" aria-hidden="true"><use href="#icon-arrow" /></svg>
                 </button>
                 <p id="file-types" class="file-types">PDF, Word, PowerPoint, Excel, CSV, TSV, teks, PNG, dan JPEG. Maksimal 8 berkas per percakapan dan 8 MiB per berkas.</p>
                 <div id="suggest" aria-label="Contoh pertanyaan">
-                  <button type="button" data-question="Ringkas temuan utama dokumen ini dan tunjukkan kutipannya.">Ringkas dokumen</button>
+                  <button type="button" data-question="Bandingkan dua periode terakhir pada tabel ini. Metrik apa yang paling berubah? Sebutkan periode, satuan, dan baris sumbernya.">Bandingkan periode</button>
                   <button type="button" data-question="Berapa total kolom ">Hitung total kolom</button>
                   <button type="button" data-question="Tunjukkan bagian dokumen yang membahas ">Temukan kutipan</button>
                   <button type="button" data-question="Bagaimana cara menggunakan ruang dokumen ini?">Cara menggunakan ruang dokumen</button>
@@ -93,11 +105,12 @@
             <div class="composer-wrap">
               <div id="status" role="status"></div>
               <p id="ask-status" role="status"></p>
+              <button type="button" id="ask-status-cancel" class="text-link" hidden>Berhenti menunggu</button>
               <form id="composer">
                 <label class="visually-hidden" for="question">Pertanyaan</label>
-                <textarea id="question" rows="2" maxlength="800" placeholder="Tanya tentang dokumen atau tempel kutipan…"></textarea>
+                <textarea id="question" aria-describedby="cloud-notice" rows="2" maxlength="800" placeholder="Tanya tentang dokumen atau tempel kutipan…"></textarea>
                 <div class="compose-tools">
-                  <button type="button" class="icon-button" id="attach" title="Lampirkan berkas" aria-label="Lampirkan berkas">
+                  <button type="button" class="icon-button" id="attach" aria-describedby="cloud-notice" title="Lampirkan berkas" aria-label="Lampirkan berkas">
                     <svg aria-hidden="true"><use href="#icon-clip" /></svg>
                   </button>
                   <button type="button" id="compose-sources" aria-controls="sources" aria-expanded="false" hidden>
@@ -108,27 +121,19 @@
                   </button>
                 </div>
               </form>
-              <div class="connection-line">
-                <p id="connection" role="status">Memeriksa layanan unggahan…</p>
-                <button type="button" id="access-settings" class="text-link" hidden>Masukkan kode akses</button>
-                <button type="button" id="enable-gemini" class="text-link" hidden aria-describedby="enable-gemini-help">Aktifkan Gemini</button>
-                <button type="button" id="retry-connection" class="text-link" hidden>Periksa koneksi</button>
-                <button type="button" id="retry-ask" class="text-link" hidden>Coba kirim lagi</button>
-              </div>
-              <p id="enable-gemini-help" hidden>Gemini akan memproses unggahan, pertanyaan, konteks percakapan, dan cuplikan dari sumber terpilih.</p>
-              <p id="cloud-notice" class="visually-hidden" hidden>Gemini memproses unggahan, pertanyaan, konteks percakapan, dan cuplikan dari sumber terpilih.</p>
+              <p id="cloud-notice" class="privacy-note">Gemini memproses unggahan, pertanyaan, konteks percakapan, dan cuplikan dari sumber terpilih.</p>
             </div>
           </div>
         </section>
         <section id="berkas" class="file-room" aria-labelledby="files-title" hidden>
           <a class="collection-back" href="#percakapan">Kembali ke chat</a>
           <header><div><h1 id="files-title" tabindex="-1">Berkas percakapan</h1><p id="collection-scope"></p></div>
-            <button id="collection-attach" class="action" type="button">Unggah berkas</button></header>
-          <div id="collection-mode" class="collection-mode" hidden>
+            <button id="collection-attach" aria-describedby="collection-cloud-notice" class="action" type="button">Unggah berkas</button></header>
+          <div id="collection-mode" class="collection-mode">
             <p id="collection-cloud-notice">Berkas yang diunggah diproses oleh Gemini.</p>
           </div>
           <p id="collection-status" role="status"></p>
-          <button type="button" id="collection-retry" class="text-link" hidden>Periksa koneksi</button>
+          <button type="button" id="collection-status-cancel" class="text-link" hidden>Berhenti menunggu</button>
           <div id="file-groups"></div>
         </section>
       </main>
@@ -144,16 +149,13 @@
         </div>
         <div id="sources-view" class="right-pane-body" role="tabpanel" aria-labelledby="tab-sources">
           <p id="source-help">Centang berkas yang ingin dipakai untuk menjawab pertanyaan berikutnya.</p>
-          <p id="source-availability" role="status" hidden></p>
           <p id="source-status" role="status" hidden></p>
-          <button type="button" id="source-retry" class="text-link" hidden>Periksa koneksi</button>
+          <button type="button" id="source-status-cancel" class="text-link" hidden>Berhenti menunggu</button>
           <p id="library-empty">Belum ada dokumen yang diunggah.</p>
           <div id="library"></div>
-          <button id="panel-attach" class="new" type="button"><svg aria-hidden="true"><use href="#icon-plus" /></svg>Lampirkan dokumen</button>
-          <label id="code-label" hidden>
-            Kode akses<input id="code" type="password" autocomplete="off" aria-describedby="source-availability" />
-          </label>
-          <p id="cloud-help" hidden>Gemini memproses unggahan, pertanyaan, konteks percakapan, dan cuplikan dari sumber terpilih.</p>
+          <button id="panel-attach" aria-describedby="cloud-help" class="new" type="button"><svg aria-hidden="true"><use href="#icon-plus" /></svg>Lampirkan dokumen</button>
+          <button id="source-settings" type="button" class="text-link" hidden>Pengaturan kode akses</button>
+          <p id="cloud-help" class="privacy-note">Gemini memproses unggahan, pertanyaan, konteks percakapan, dan cuplikan dari sumber terpilih.</p>
           <button id="delete" class="delete" type="button">Hapus percakapan dan lampiran</button>
         </div>
         <div id="document-host" class="right-pane-body reader-host" role="tabpanel" aria-labelledby="tab-document" hidden></div>
@@ -208,6 +210,6 @@
       <symbol id="icon-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></symbol>
       <symbol id="icon-check" viewBox="0 0 24 24"><path d="m5 12 5 5L20 7"/></symbol>
     </svg>
-    <script type="module" src="./chat.js?v=12"></script>
+    <script type="module" src="./chat.js?v=14"></script>
   </body>
 </html>

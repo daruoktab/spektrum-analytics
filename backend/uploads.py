@@ -9,8 +9,9 @@ import re
 import secrets
 import xml.etree.ElementTree as ET
 from collections import Counter
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 from datetime import UTC, datetime, timedelta
+from dataclasses import replace
 from decimal import Decimal
 from json import JSONDecodeError
 from pathlib import Path
@@ -32,14 +33,21 @@ from starlette.concurrency import run_in_threadpool
 
 from . import configure, prompts
 from .document_tools import DocumentToolRequest, DocumentTools
-from .gemini import DecisionAgent, ProviderUnavailable, provider_operation
+from .upload_followup import (
+    analytical_followup, chart_request, endpoint_comparison, reference_markers,
+    requested_marker, unsupported_rewrite_literals,
+)
+from .engine import EngineNotConfigured, ProviderInvalidResponse, ProviderUnavailable, model_enabled, require_engine
+from .gemini import DecisionAgent, check_provider, provider_operation
 from .ingest import decode_text, extract
 from .pdf_markdown import (
     add_passage_metadata,
     enrich_figures,
+    organize_page,
     render_markdown,
     select_figures,
 )
+from .passage_identity import MAX_PACKED_PASSAGES, passage_source_key
 from .retrieval import canonical_terms
 from .schema import Ask, Interpretation
 from .store import EvidenceQueryError
@@ -52,6 +60,7 @@ from .upload_charts import (
     year_column,
 )
 from .upload_decisions import AGGREGATIONS, ANNUAL_ACTIONS, decide_upload
+from .upload_fiscal import FISCAL_COMPARE, fiscal_comparison
 from .upload_tables import _text_value, aggregate, aggregate_column
 
 router = APIRouter(prefix="/api/uploads")
@@ -59,13 +68,12 @@ MODEL = configure.EMBEDDING_MODEL
 DIM = configure.EMBEDDING_DIM
 MAX_BYTES = 8 * 1024 * 1024
 MAX_CHAT_UPLOADS = 8
-MAX_PACKED_PASSAGES = 16
 SYNTHESIS_TIMEOUT_MS = 90_000
 MIN_READABLE_VERSION = dict.fromkeys((".xlsx", ".csv", ".tsv", ".ppt", ".pptx"), 1)
 EXTRACTION_VERSIONS = (
     MIN_READABLE_VERSION
-    | dict.fromkeys((".xlsx", ".docx", ".doc", ".pptx", ".ppt"), 2)
-    | {".pdf": 5}
+    | dict.fromkeys((".xlsx", ".csv", ".docx", ".doc", ".pptx", ".ppt"), 2)
+    | {".pdf": 7, ".xlsx": 3}
 )
 PUBLIC_METADATA = ("doc", "name", "chunks", "warnings", "model")
 CITATION_GROUP = re.compile(r"\[(\d+(?:\s*,\s*\d+)+)\]")
@@ -82,9 +90,8 @@ _CLIENTS_LOCK = Lock()
 
 
 def _get_client(timeout_ms: int = 45_000) -> genai.Client:
-    key = os.getenv("GEMINI_API_KEY")
-    if not key:
-        raise ProviderUnavailable("GEMINI_API_KEY belum disetel.")
+    require_engine()
+    key = os.environ["GEMINI_API_KEY"].strip()
     cache_key = (key, timeout_ms)
     with _CLIENTS_LOCK:
         cached = _CLIENTS.get(cache_key)
@@ -114,9 +121,11 @@ def client(timeout_ms: int = 45_000):
 
 def close_clients():
     with _CLIENTS_LOCK:
-        while _CLIENTS:
-            _, cached = _CLIENTS.popitem()
-            cached.close()
+        clients = list(_CLIENTS.values())
+        _CLIENTS.clear()
+    with ExitStack() as closing:
+        for cached in clients:
+            closing.callback(cached.close)
 
 
 def embed(texts):
@@ -135,7 +144,7 @@ def embed(texts):
             if len(vectors) != len(batch) or any(
                 len(v) != DIM or not all(map(math.isfinite, v)) for v in vectors
             ):
-                raise ProviderUnavailable(
+                raise ProviderInvalidResponse(
                     "Vektor Google tidak sesuai dengan jumlah chunk."
                 )
             result.extend(vectors)
@@ -195,10 +204,14 @@ def initialize(store):
     prune_expired(store)
 
 
-def scope(request):
+def scope(request, *, read=False, engine=True):
     token = request.headers.get("X-Chat-Token", "")
     if not re.fullmatch(r"[a-f0-9]{64}", token):
         raise HTTPException(400, "Identitas percakapan tidak valid.")
+    if read:
+        check_provider()
+    elif engine:
+        require_engine()
     return hashlib.sha256(token.encode()).hexdigest()
 
 
@@ -216,11 +229,6 @@ def upload_excerpt(passage):
     if len(content) > 160:
         content = content[:157].rstrip() + "…"
     return f"{passage['location']} · {content}"
-
-
-def passage_source_key(passage):
-    identity = [passage["location"], passage["method"], passage["body"]]
-    return hashlib.sha256(json.dumps(identity, ensure_ascii=False).encode()).hexdigest()
 
 
 def component_inventory(chunks, name):
@@ -297,7 +305,7 @@ def indexed_upload(store, fields, name, version, cloud, data):
     return None, False
 
 
-def save(store, owner, name, data, cloud):
+def save(store, owner, name, data, cloud, *, require_agent=False):
     doc = hashlib.sha256(data).hexdigest()
     fields = {"scope": owner, "doc": doc}
     version = extraction_version(name)
@@ -332,9 +340,11 @@ def save(store, owner, name, data, cloud):
             pdf_info=pdf_info,
         )
     except ValueError as error:
-        if ocr_error and str(error).startswith("Spektrum belum menemukan"):
+        if ocr_error and (require_agent or str(error).startswith("Spektrum belum menemukan")):
             raise ocr_error from error
         raise
+    if require_agent and ocr_error:
+        raise ocr_error
     retry_figures = False
     pdf_export = {}
     if pdf_info is not None and cloud:
@@ -356,12 +366,24 @@ def save(store, owner, name, data, cloud):
             lambda page, items: select_figures(client, page, items),
             warnings,
             read_chart,
+            require_agent=require_agent,
         )
+        if require_agent and ocr_error:
+            raise ocr_error
     add_passage_metadata(name, chunks)
     if pdf_info is not None:
         rotations = pdf_info["rotations"]
         markdown, pages = render_markdown(
-            name, sections, chunks, rotations, pdf_info["orientations"]
+            name,
+            sections,
+            chunks,
+            rotations,
+            pdf_info["orientations"],
+            organize=(lambda n, body: organize_page(client, hydrogen_model(), n, body))
+            if cloud else None,
+            digital_pages=pdf_info["digital"],
+            warnings=warnings,
+            require_agent=require_agent,
         )
         pdf_export = {"markdown": markdown, "pages": pages}
     if ocr_error:
@@ -375,6 +397,8 @@ def save(store, owner, name, data, cloud):
                 [f"title: {name} {r['location']} | text: {r['body']}" for r in chunks]
             )
         except ProviderUnavailable:
+            if require_agent:
+                raise
             warnings.append(
                 "Indeks semantik belum tersedia. Berkas dapat ditelusuri dengan kata kunci. Unggah ulang untuk membuat indeks semantik."
             )
@@ -425,6 +449,7 @@ def save(store, owner, name, data, cloud):
 
 
 class Reference(BaseModel):
+    evidence_id: int | None = Field(default=None, strict=True, ge=1, le=9999)
     doc: str = Field(pattern=r"^[a-f0-9]{64}$")
     ordinal: int = Field(ge=0)
     source_key: str | None = Field(default=None, pattern=r"^[a-f0-9]{64}$")
@@ -443,13 +468,13 @@ def library(request: Request):
     return request.app.state.uploads.query(
         "SELECT doc,name,chunks,model,warnings,components FROM attachment "
         "WHERE scope=$scope AND expires_at > time::now() ORDER BY name",
-        {"scope": scope(request)},
+        {"scope": scope(request, read=True)},
     )
 
 
 def read_attachment(request, selection, *, original=False, archive=False):
     store = request.app.state.uploads
-    fields = {"scope": scope(request), "doc": selection.doc}
+    fields = {"scope": scope(request, read=True), "doc": selection.doc}
     columns = (
         "name,original"
         if original
@@ -578,7 +603,7 @@ def resolve_reference(store, owner, reference):
 @router.post("/visual")
 def read_visual(selection: Reference, request: Request):
     store = request.app.state.uploads
-    owner = scope(request)
+    owner = scope(request, read=True)
     with store.lock:
         passage = resolve_reference(store, owner, selection)
         visual = (passage or {}).get("visual")
@@ -623,7 +648,7 @@ class UploadInterpretation(Interpretation):
         ids = out.get("evidence_ids")
         if ids is None:
             out["evidence_ids"] = []
-        elif isinstance(ids, list):
+        elif isinstance(ids, list) and all(type(i) is int for i in ids):
             out["evidence_ids"] = list(dict.fromkeys(ids))[:MAX_PACKED_PASSAGES]
         sq = out.get("search_query")
         if sq is None:
@@ -692,12 +717,16 @@ def conversation_answer(q, decision, names=None):
             )
             text = (response.text or "").strip()
             if not text:
-                raise ProviderUnavailable("Hydrogen tidak memberikan jawaban.")
+                raise ProviderInvalidResponse("Hydrogen tidak memberikan jawaban.")
+    except ProviderInvalidResponse:
+        return simple_answer(default) | {"fallback": "invalid_synthesis"}
     except ProviderUnavailable:
         return simple_answer(default) | {"fallback": "hydrogen_unavailable"}
     if action == "write":
         supplied = q.question + ("\n" + q.previous if decision.followup else "")
-        if set(CITATION_MARKER.findall(text)) - set(CITATION_MARKER.findall(supplied)):
+        allowed_literals = supplied + ("\n" + q.previous_answer if decision.followup else "")
+        if (set(CITATION_MARKER.findall(text)) - set(CITATION_MARKER.findall(supplied))
+                or unsupported_rewrite_literals(text, allowed_literals)):
             return simple_answer(
                 prompts.message("invalid_write_citations", lang)
             ) | {"fallback": "invalid_synthesis"}
@@ -740,8 +769,10 @@ def answer(
     if require_agent and not q.cloud:
         raise HTTPException(
             409,
-            "Aktifkan Google AI untuk bertanya kepada agen dokumen. Berkas tetap dapat dibuka.",
+            "Aktifkan Google AI untuk bertanya kepada agen dokumen.",
         )
+    if require_agent:
+        check_provider()
     params = {"scope": owner, "docs": q.documents}
     docs = (
         store.query(
@@ -769,41 +800,42 @@ def answer(
     decision = None
     decision_fallback = None
     if q.cloud:
-        if os.getenv("GEMINI_API_KEY"):
+        if model_enabled():
             try:
                 decision = decide_upload(store, params, names, q, client)
             except ProviderUnavailable:
+                if require_agent:
+                    raise
                 decision_fallback = "decision_unavailable"
         else:
             decision_fallback = "google_unconfigured"
         if decision_fallback:
             if require_agent:
-                raise HTTPException(
-                    503,
-                    "Agen dokumen belum dapat terhubung ke Gemini. Coba lagi setelah layanan tersedia.",
-                )
+                raise EngineNotConfigured()
             q = q.model_copy(update={"cloud": False, "previous_answer": ""})
+    if names and decision:
+        # A prior answer, including any bracketed numbers, is not new source evidence.
+        if (marker := requested_marker(q.question)) is not None:
+            # Respect the exact printed marker, even when it was not retained.
+            decision = replace(decision, action='reopen', reference=marker, source=None)
+        elif analytical_followup(q, decision) and decision.action in {"plot", "write", "search"} and not chart_request(q.question):
+            decision = replace(decision, action="search", followup=True)
+        elif chart_request(q.question) and decision.action in {"write", "search", "summarize", "annual", FISCAL_COMPARE}:
+            decision = replace(decision, action="plot")
     result = execute_upload(
-        store, params, q, docs, names, decision, corpus_store, load_corpus
+        store, params, q, docs, names, decision, corpus_store, load_corpus, require_agent=require_agent
     )
     cite_passages(store, owner, docs, result["evidence"])
     local_fallback = result.pop("fallback", None)
     fallback = decision_fallback or local_fallback
     lang = selected_language(decision)
-    if require_agent and fallback in {
-        "hydrogen_unavailable",
-        "plot_unavailable",
-        "invalid_synthesis",
-    }:
-        if fallback != "invalid_synthesis":
-            raise HTTPException(
-                503,
-                prompts.message("agent_unavailable", lang),
-            )
-        raise HTTPException(
-            502,
-            prompts.message("agent_unverified", lang),
-        )
+    if require_agent and fallback in {"hydrogen_unavailable", "plot_unavailable", "embedding_unavailable"}:
+        raise ProviderUnavailable()
+    if require_agent and fallback == "invalid_synthesis":
+        scoped = {row["id"] for row in result.get("evidence", []) if row.get("source_key") and row.get("doc") in names}
+        grounded = result.get("partial") and result.get("used") and set(result["used"]) <= scoped
+        if not grounded:
+            raise ProviderInvalidResponse()
     if decision:
         result["routing"] = decision.trace()
         if rounds := result.pop("retrieval_rounds", None):
@@ -860,7 +892,7 @@ def cite_passages(store, owner, docs, evidence):
             row["source_key"] = source_key
 
 
-def execute_upload(store, params, q, docs, names, decision, corpus_store, load_corpus):
+def execute_upload(store, params, q, docs, names, decision, corpus_store, load_corpus, *, require_agent=False):
     lang = selected_language(decision)
     if decision and decision.action in {
         "greet",
@@ -877,19 +909,11 @@ def execute_upload(store, params, q, docs, names, decision, corpus_store, load_c
         params = params | {"docs": [decision.source]}
         docs = [d for d in docs if d["doc"] == decision.source]
         names = {d["doc"]: d["name"] for d in docs}
-    reopen = re.fullmatch(
-        r"(?:buka|lihat|tampilkan)\s+(?:sumber|kutipan)\s*\[?(\d{1,2})\]?(?: tadi)?[.!?]?",
-        q.question.strip(),
-        re.IGNORECASE,
-    )
-    ref_num = (
-        decision.reference
-        if decision is not None and decision.action == "reopen"
-        else (int(reopen[1]) if decision is None and reopen is not None else None)
-    )
+    ref_num = requested_marker(q.question)
+    if ref_num is None and decision is not None and decision.action == 'reopen':
+        ref_num = decision.reference
     if ref_num is not None:
-        index = ref_num - 1
-        ref = q.references[index] if 0 <= index < len(q.references) else None
+        ref = reference_markers(q.references).get(ref_num)
         hit = None
         if ref is not None and ref.doc in names:
             hit = resolve_reference(store, params["scope"], ref)
@@ -921,7 +945,7 @@ def execute_upload(store, params, q, docs, names, decision, corpus_store, load_c
         corpus_store = load_corpus()
     fiscal, plan, corpus_error = fiscal_context(corpus_store, q)
     result = search_answer(
-        store, params, q, docs, names, fiscal, corpus_error, decision
+        store, params, q, docs, names, fiscal, corpus_error, decision, require_agent=require_agent
     )
     if fiscal:
         result["fiscal"] = fiscal
@@ -929,7 +953,7 @@ def execute_upload(store, params, q, docs, names, decision, corpus_store, load_c
     return result
 
 
-def search_answer(store, params, q, docs, names, fiscal, corpus_error, decision=None):
+def search_answer(store, params, q, docs, names, fiscal, corpus_error, decision=None, *, require_agent=False):
     action = decision.action if decision else None
     lang = selected_language(decision)
     follow = (
@@ -941,7 +965,26 @@ def search_answer(store, params, q, docs, names, fiscal, corpus_error, decision=
             re.IGNORECASE,
         )
     )
+    prior_keys = []
+    if follow:
+        for ref in reference_markers(q.references).values():
+            if ref.doc in names and (hit := resolve_reference(store, params['scope'], ref)):
+                prior_keys.append((hit['doc'], hit['ordinal'], passage_source_key(hit)))
+    if (not q.corpus and any(Path(n).suffix.lower() in {'.xlsx', '.csv', '.tsv'} for n in names.values())
+            and action not in {FISCAL_COMPARE, 'annual', 'annual_investigate', 'plot'}):
+        from .period_metrics import verified_period_answer
+        grid_rows = store.query('SELECT doc,location,body,ordinal,method,grid FROM passage '
+                                'WHERE scope=$scope AND doc IN $docs AND grid IS NOT NONE ORDER BY ordinal', params)
+        previous = q.previous if follow and (prior_keys or not q.references) else ''
+        if result := verified_period_answer(q.question, previous, grid_rows, names, lang=lang):
+            return result
     prior_calculation = None
+    if decision is not None and action == FISCAL_COMPARE:
+        result = (
+            fiscal_comparison(store, params, names, decision.fiscal_table, lang=lang)
+            if decision.fiscal_table else None
+        )
+        return result or simple_answer(prompts.message("fiscal_compare_unavailable", lang))
     if decision is not None and action in AGGREGATIONS and decision.table and decision.column:
         blocks = store.query(
             "SELECT grid,doc,ordinal FROM passage WHERE scope=$scope AND doc=$doc AND grid.table=$table AND grid.header=$headers",
@@ -1016,8 +1059,14 @@ def search_answer(store, params, q, docs, names, fiscal, corpus_error, decision=
         if names
         else []
     )
+    if not q.corpus and not q.previous and action in {None, 'search', 'investigate', 'compare_documents'}:
+        from .upload_reconciliation import verified_source_answer
+        if result := verified_source_answer(q.question, rows, names, lang=lang):
+            return result
     query = q.question
     by_id = {(r["doc"], r["ordinal"]): r for r in rows}
+    prior_keys = [(doc, ordinal) for doc, ordinal, key in prior_keys
+                  if (doc, ordinal) in by_id and passage_source_key(by_id[doc, ordinal]) == key]
     if q.previous and follow:
         query = q.previous + "\n" + query
     mixed = action == "annual_investigate"
@@ -1031,12 +1080,14 @@ def search_answer(store, params, q, docs, names, fiscal, corpus_error, decision=
         years=years if mixed else (),
     )
     ranks = {k: 1 / (30 + i) for i, k in enumerate(lexical, 1)}
-    use_ai = q.cloud and bool(os.getenv("GEMINI_API_KEY"))
+    use_ai = q.cloud and model_enabled()
     fallback = None
     if use_ai and any(d["model"] == MODEL for d in docs):
         try:
             vector = embed(["task: question answering | query: " + query])[0]
         except ProviderUnavailable:
+            if require_agent:
+                raise
             fallback = "embedding_unavailable"
         else:
             hits = store.query(
@@ -1061,41 +1112,43 @@ def search_answer(store, params, q, docs, names, fiscal, corpus_error, decision=
     first_per_file = {}
     for key in ordered:
         first_per_file.setdefault(key[0], key)
-    picks = list(dict.fromkeys([*first_per_file.values(), *ordered]))
+    picks = list(dict.fromkeys([*prior_keys, *first_per_file.values(), *ordered]))
     evidence = pack_evidence(picks, by_id, names, verified)
-    if use_ai and action == "plot":
-        try:
-            chart = chart_for_question(
-                store,
-                params,
-                names,
-                q.question,
-                q.previous if follow else "",
-                evidence,
-                client,
-                model=fast_model(),
-                lang=lang,
-            )
-        except ProviderUnavailable:
-            fallback = fallback or "plot_unavailable"
-        if chart:
-            chart_id = (chart["doc"], chart["ordinal"])
-            evidence = pack_evidence([chart_id, *picks], by_id, names)
-            return {
-                "text": prompts.message(
-                    "plot_caption",
-                    lang,
-                    y=chart["y"],
-                    x=chart["x"],
-                    file=chart["file"],
-                ),
-                "chart": chart,
-                "evidence": public_evidence(evidence),
-                "used": [1],
-            }
+    prior_plot = bool(decision and analytical_followup(q, decision) and chart_request(q.previous)
+                      and re.search(r'\b(first|pertama|awal)\b', q.question, re.I)
+                      and re.search(r'\b(last|terakhir|akhir)\b', q.question, re.I)
+                      and (prior_keys or not q.references))
+    if use_ai and (action == 'plot' or prior_plot):
+        query_plot = q.previous if prior_plot else q.question
+        scoped_names = ({d: names[d] for d, _ in prior_keys} if prior_plot and prior_keys else names)
+        plot_params = params | {'docs': list(scoped_names)}
+        plot_rows = [r for r in rows if r['doc'] in scoped_names]
+        plot = None
+        if any(n.lower().endswith('.pdf') for n in scoped_names.values()):
+            from .document_plot import document_plot_for_question
+            plot = document_plot_for_question(store, plot_params, scoped_names, query_plot, plot_rows, lang=lang)
+        if not plot and any(r.get('tabular') for r in plot_rows):
+            try:
+                found = chart_for_question(store, plot_params, scoped_names, query_plot,
+                                           q.previous if follow and not prior_plot else '',
+                                           [r for r in evidence if r['doc'] in scoped_names], client,
+                                           model=fast_model(), lang=lang)
+            except ProviderUnavailable:
+                if require_agent:
+                    raise
+                fallback = 'plot_unavailable'
+            else:
+                plot = chart_response(found, by_id, names, lang) if found else None
+        if plot:
+            if prior_plot:
+                if calculation := endpoint_comparison(q.question, plot, lang):
+                    return calculation
+            else:
+                return plot
     elif (
         use_ai
         and chart is None
+        and not (decision and analytical_followup(q, decision))
         and action in {"compare_documents", "search", "summarize", "investigate"}
         and any(row["tabular"] for row in by_id.values())
         and re.search(
@@ -1116,13 +1169,37 @@ def search_answer(store, params, q, docs, names, fiscal, corpus_error, decision=
                 model=fast_model(),
                 lang=lang,
             )
+        except ProviderInvalidResponse:
+            # An optional plot is not required for a verified text answer.
+            chart = None
         except ProviderUnavailable:
+            if require_agent:
+                raise
             chart = None
     if use_ai and action != "plot" and (evidence or by_id or mixed):
         tools = DocumentTools(store, params["scope"], names, by_id, match_passages, ocr)
         result = interpret_evidence(
-            q, decision, evidence, chart, verified, fiscal, prior_calculation, tools
+            q, decision, evidence, chart, verified, fiscal, prior_calculation, tools, require_agent=require_agent
         )
+        if chart and not verified:
+            source_plot = chart_response(chart, by_id, names, lang)
+            packed_keys = {(r['doc'], r['ordinal']) for r in result['evidence']}
+            if source_plot and len(packed_keys.union((r['doc'], r['ordinal']) for r in source_plot['evidence'])) <= MAX_PACKED_PASSAGES:
+                # An optional chart must not displace cited rows or exceed the evidence budget.
+                # Tool rounds can reorder evidence IDs. Bind points only after synthesis.
+                evidence_ids = {(r['doc'], r['ordinal']): r['id'] for r in result['evidence']}
+                chart_ids = []
+                for row in source_plot['evidence']:
+                    key = (row['doc'], row['ordinal'])
+                    if key not in evidence_ids:
+                        evidence_ids[key] = len(result['evidence']) + 1
+                        result['evidence'].append(row | {'id': evidence_ids[key]})
+                    chart_ids.append(evidence_ids[key])
+                for point in chart['points']:
+                    point['evidence_id'] = evidence_ids[chart['doc'], point['ordinal']]
+                result['used'] = list(dict.fromkeys([*result['used'], *chart_ids]))
+            else:
+                result.pop('chart', None)
         if fallback:
             result.setdefault("fallback", fallback)
         return result
@@ -1143,9 +1220,32 @@ def search_answer(store, params, q, docs, names, fiscal, corpus_error, decision=
     }
     if action == "plot":
         result["text"] = prompts.message("plot_unavailable", lang)
+        rows_for_excerpt = relevant_excerpts(q, evidence, decision)
+        if rows_for_excerpt:
+            excerpt, result['used'] = excerpt_answer(rows_for_excerpt, lang)
+            result['text'] += '\n\n' + excerpt
+            result['partial'] = True
     if fallback:
         result["fallback"] = fallback
     return result
+
+
+def chart_response(chart, by_id, names, lang):
+    doc = chart['doc']
+    ordinals = list(dict.fromkeys([chart['ordinal'], *chart.get('ordinals', []),
+                                  *(p['ordinal'] for p in chart['points'] if 'ordinal' in p)]))
+    if doc not in names or any((doc, o) not in by_id for o in ordinals):
+        return None
+    # No top-k truncation: every block contributing points must remain clickable.
+    evidence = [by_id[doc, o] | {'name': names[doc], 'id': i} for i, o in enumerate(ordinals, 1)]
+    ids = {row['ordinal']: row['id'] for row in evidence}
+    for point in chart['points']:
+        o = point.get('ordinal', chart['ordinal'])
+        row = by_id[doc, o]
+        point.update(ordinal=o, evidence_id=ids[o], source_key=passage_source_key(row))
+    caption = prompts.message('plot_caption', lang, y=chart['y'], x=chart['x'], file=chart['file'])
+    return {'text': caption + ' ' + ' '.join(f'[{i}]' for i in ids.values()), 'chart': chart,
+            'evidence': public_evidence(evidence), 'used': list(ids.values())}
 
 
 def match_passages(by_id, names, query, *, metric="", years=()):
@@ -1240,7 +1340,7 @@ def pack_evidence(picks, by_id, names, computed=None):
         for r in (computed or {}).get("evidence", [])
     }
     extra_keys = [key for key in picks if key not in computed_rows]
-    if extra_keys and len(computed_rows) > MAX_PACKED_PASSAGES - min(
+    if not (computed or {}).get('chart') and extra_keys and len(computed_rows) > MAX_PACKED_PASSAGES - min(
         2, len(extra_keys)
     ):
         keep = max(1, MAX_PACKED_PASSAGES - min(6, len(extra_keys)))
@@ -1258,6 +1358,16 @@ def public_evidence(evidence):
     return [{k: v for k, v in row.items() if k != "tabular"} for row in evidence]
 
 
+def relevant_excerpts(q, evidence, decision):
+    # A semantic nearest neighbour alone is not sufficient to label an outage response grounded.
+    # Require a literal topic match in passage text (not just a filename or location).
+    query = (q.previous + " " if decision and decision.followup else "") + q.question
+    rows = {(r['doc'], r['ordinal']): r for r in evidence if r.get('body', '').strip()}
+    ranked = match_passages({k: r | {'location': '', 'metadata': {}} for k, r in rows.items()},
+                            {r['doc']: '' for r in rows.values()}, query)
+    return [rows[k] for k in ranked[:2]]
+
+
 def excerpt_answer(evidence, lang=prompts.DEFAULT_LANGUAGE):
     excerpts = evidence[:2]
     if not excerpts:
@@ -1271,6 +1381,10 @@ def excerpt_answer(evidence, lang=prompts.DEFAULT_LANGUAGE):
     return prompts.message("excerpt_header", lang, bullets="\n".join(bullets)), [
         r["id"] for r in excerpts
     ]
+
+
+class UnverifiedSynthesis(ValueError):
+    """A model response arrived but its structured answer cannot be verified."""
 
 
 def ask_for_synthesis(
@@ -1296,7 +1410,9 @@ def ask_for_synthesis(
             "tahun_kalender_sekarang": jakarta_year(),
             "tindakan": action,
             "hasil_terverifikasi": verified["text"] if verified else None,
-            **previous_context(q, decision and decision.followup),
+            # Historical text can contain stale citation IDs and client-supplied numbers.
+            # Use the prior question for intent; facts come only from freshly scoped passages.
+            **({"pertanyaan_sebelumnya": q.previous} if decision and decision.followup else {}),
             "kutipan": [
                 row | {"file": aliases[row["doc"]]}
                 if row["doc"] in aliases
@@ -1348,12 +1464,12 @@ def ask_for_synthesis(
             if not text:
                 if attempt == 0:
                     continue
-                raise ProviderUnavailable("Hydrogen tidak memberikan sintesis.")
+                raise UnverifiedSynthesis("empty_response")
             try:
                 return UploadInterpretation.model_validate_json(text)
-            except (ValidationError, JSONDecodeError):
+            except (ValidationError, JSONDecodeError) as error:
                 if attempt == 1:
-                    raise
+                    raise UnverifiedSynthesis("invalid_response_schema") from error
 
 
 def numeric_forms(literal, *, indonesian=False, english=False):
@@ -1377,13 +1493,16 @@ def numeric_forms(literal, *, indonesian=False, english=False):
     return forms
 
 
-def check_synthesis(result, evidence, verified, mixed, *, lang=prompts.DEFAULT_LANGUAGE):
+def check_synthesis(result, evidence, verified, mixed, *, lang=prompts.DEFAULT_LANGUAGE, recheck_history=False):
     lang = prompts.normalize_language(lang)
     prose = CITATION_GROUP.sub(
         lambda group: " ".join(f"[{n.strip()}]" for n in group[1].split(",")),
         result.commentary.strip(),
     )
-    inline_ids = {int(i) for i in re.findall(r"\[(\d+)\]", prose)}
+    markers = re.findall(r"\[(\d+)\]", prose)
+    if any(len(marker) > len(str(MAX_PACKED_PASSAGES)) for marker in markers):
+        return None
+    inline_ids = {int(i) for i in markers}
     if mixed and result.evidence_gap and not inline_ids and not result.evidence_ids:
         return prompts.message("no_cause_evidence", lang), []
     if (
@@ -1394,7 +1513,7 @@ def check_synthesis(result, evidence, verified, mixed, *, lang=prompts.DEFAULT_L
         return None
     if mixed and not any(not evidence[i - 1]["tabular"] for i in inline_ids):
         return None
-    if verified or mixed:
+    if verified or mixed or recheck_history:
         allowed = set()
         for number in NUMBER_LITERAL.findall(verified["text"] if verified else ""):
             allowed.update(
@@ -1409,7 +1528,7 @@ def check_synthesis(result, evidence, verified, mixed, *, lang=prompts.DEFAULT_L
         for i in inline_ids:
             for number in NUMBER_LITERAL.findall(evidence[i - 1].get("location", "")):
                 allowed.update(numeric_forms(number))
-            if mixed and not evidence[i - 1]["tabular"]:
+            if recheck_history or (mixed and not evidence[i - 1]["tabular"]):
                 for number in NUMBER_LITERAL.findall(evidence[i - 1]["body"]):
                     allowed.update(numeric_forms(number, english=(lang == "en")))
         body = re.sub(
@@ -1423,7 +1542,8 @@ def check_synthesis(result, evidence, verified, mixed, *, lang=prompts.DEFAULT_L
             for n in NUMBER_LITERAL.findall(body)
         ):
             return None
-    return prose, list(dict.fromkeys(result.evidence_ids))
+    # Only visible citations count as used evidence, not spare IDs from the model.
+    return prose, list(dict.fromkeys(int(i) for i in markers))
 
 
 def review_pdf_evidence(q, request, evidence, answer):
@@ -1473,13 +1593,14 @@ def review_pdf_evidence(q, request, evidence, answer):
 
 
 def interpret_evidence(
-    q, decision, evidence, chart, verified, fiscal, prior_calculation, tools=None
+    q, decision, evidence, chart, verified, fiscal, prior_calculation, tools=None, *, require_agent=False
 ):
     action = decision.action if decision else None
     lang = selected_language(decision)
     mixed = action == "annual_investigate"
     rounds = 0
     fallback = None
+    validation_status = None
     checked = None
     current = evidence
     trace, outputs = [], []
@@ -1502,12 +1623,16 @@ def interpret_evidence(
                 tool_outputs=outputs,
                 can_search=can_search,
             )
-            latest = check_synthesis(result, current, verified, mixed, lang=lang)
+            latest = check_synthesis(result, current, verified, mixed, lang=lang,
+                                     recheck_history=bool(decision and analytical_followup(q, decision)))
+            if not latest:
+                validation_status = 'citation_or_number_mismatch'
             if latest or checked is None:
                 evidence, checked = current, latest
             if not latest and checked:
-                fallback = "invalid_synthesis"
-            elif latest and fallback == "invalid_synthesis":
+                # The last accepted draft still has the evidence it was checked against.
+                fallback = "refinement_unverified"
+            elif latest and fallback == "refinement_unverified":
                 fallback = None
             if not can_search:
                 break
@@ -1524,7 +1649,11 @@ def interpret_evidence(
                     review = review_pdf_evidence(
                         q, request, current, latest[0] if latest else None
                     )
+                except ProviderInvalidResponse:
+                    review = "unavailable"
                 except ProviderUnavailable:
+                    if require_agent:
+                        raise
                     review = "unavailable"
                 trace.append(
                     {
@@ -1546,6 +1675,8 @@ def interpret_evidence(
                 break
             handled.add(signature)
             step = tools.run(request)
+            if require_agent and step.status == "ocr_unavailable":
+                raise ProviderUnavailable()
             aliases = {doc: file for file, doc in tools.files.items()}
             sources = [
                 {
@@ -1590,11 +1721,19 @@ def interpret_evidence(
                 },
             ]
             current = updated
+    except UnverifiedSynthesis as error:
+        validation_status = str(error)
+        fallback = "refinement_unverified" if checked else "invalid_synthesis"
+    except ProviderInvalidResponse:
+        validation_status = "invalid_response_schema"
+        fallback = "refinement_unverified" if checked else "invalid_synthesis"
     except ProviderUnavailable:
-        if checked is None:
-            fallback = "hydrogen_unavailable"
+        if require_agent:
+            raise
+        validation_status = 'provider_unavailable'
+        fallback = "hydrogen_unavailable"
     if not checked:
-        fallback = fallback or ("invalid_synthesis" if evidence else None)
+        fallback = fallback or ('invalid_synthesis' if evidence or (validation_status and result.evidence_ids) else None)
     if mixed:
         trend = (
             verified["text"]
@@ -1605,7 +1744,7 @@ def interpret_evidence(
         if checked:
             explanation, narrative_ids = checked
         else:
-            excerpts = [r for r in evidence if not r["tabular"]][:2]
+            excerpts = relevant_excerpts(q, [r for r in evidence if not r["tabular"]], decision)
             narrative_ids = []
             explanation = prompts.message("no_cause_evidence", lang)
             if excerpts:
@@ -1619,8 +1758,8 @@ def interpret_evidence(
             text = verified["scope_note"] + "\n\n" + text
     elif verified:
         text, ids = verified["text"], verified["used"]
-    elif fallback == "hydrogen_unavailable":
-        text, ids = excerpt_answer(evidence, lang=lang)
+    elif fallback in {"hydrogen_unavailable", "invalid_synthesis"}:
+        text, ids = excerpt_answer(relevant_excerpts(q, evidence, decision), lang=lang)
     else:
         text, ids = prompts.message("insufficient_evidence", lang), []
     return {
@@ -1629,6 +1768,9 @@ def interpret_evidence(
         "used": ids,
         **({"chart": chart} if chart else {}),
         **({"fallback": fallback} if fallback else {}),
+        **({"verification": {'stage': 'synthesis', 'reason': validation_status, 'used': ids}}
+           if fallback and validation_status else {}),
+        **({"partial": True} if fallback and ids else {}),
         **({"retrieval_rounds": rounds} if tools else {}),
         **({"tool_trace": trace} if trace else {}),
     }
@@ -1640,12 +1782,9 @@ async def upload(request: Request):
     name = Path(unquote(request.headers.get("X-Filename", "")).replace("\\", "/")).name[
         :160
     ]
-    cloud = request.headers.get("X-Use-Google") == "1"
-    if cloud and not os.getenv("GEMINI_API_KEY"):
-        raise HTTPException(
-            503,
-            "Google AI belum tersedia. Matikan opsi Google AI untuk memproses berkas secara lokal.",
-        )
+    if request.headers.get("X-Use-Google", "1") != "1":
+        raise HTTPException(409, "Aktifkan Google AI untuk mengunggah berkas.")
+    await run_in_threadpool(check_provider)
     data = bytearray()
     async for piece in request.stream():
         if len(data) + len(piece) > MAX_BYTES:
@@ -1653,10 +1792,8 @@ async def upload(request: Request):
         data.extend(piece)
     try:
         return await run_in_threadpool(
-            save, request.app.state.uploads, owner, name, bytes(data), cloud
+            save, request.app.state.uploads, owner, name, bytes(data), True, require_agent=True
         )
-    except ProviderUnavailable as e:
-        raise HTTPException(502, str(e)) from e
     except EvidenceQueryError as e:
         raise HTTPException(503, "Indeks lampiran belum dapat menyimpan file.") from e
     except BadZipFile as e:
@@ -1688,7 +1825,7 @@ def fiscal_context(corpus_store, q):
             r"\b(tadi|tersebut|sebelumnya|angka itu)\b", q.question, re.IGNORECASE
         ):
             plan = ask.trail.excel
-        elif q.cloud and os.getenv("GEMINI_API_KEY"):
+        elif q.cloud and model_enabled():
             agent = DecisionAgent()
             try:
                 plan = agent.decide(ask)
@@ -1737,6 +1874,6 @@ def ask_upload(q: Question, request: Request):
 def clear(request: Request):
     request.app.state.uploads.query(
         "BEGIN TRANSACTION; DELETE passage WHERE scope=$scope; DELETE attachment WHERE scope=$scope; COMMIT TRANSACTION;",
-        {"scope": scope(request)},
+        {"scope": scope(request, engine=False)},
     )
     return {"cleared": True}

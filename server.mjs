@@ -5,7 +5,6 @@ import { resolve, extname, sep, basename } from "node:path";
 import { fileURLToPath } from "node:url";
 import { modelConfigured, modelPlan } from "./server/model.mjs";
 import { catalog, valid } from "./docs/lib/catalog.js";
-import { localPlan } from "./docs/lib/planner.js";
 import { findEvidenceSql } from "./server/evidence-sql.mjs";
 import { liveQuery } from "./server/live-query.mjs";
 import { DatabaseSync } from "node:sqlite";
@@ -30,27 +29,6 @@ for (const entry of archive) {
     evidenceFiles.set(entry.file, resolve(raw, "telkom", entry.file));
   }
 }
-const indexPath = findEvidenceSql();
-const sqlite = new DatabaseSync(":memory:");
-const indexed = indexPath !== null;
-if (indexPath) {
-  sqlite.exec(await readFile(indexPath, "utf8"));
-  sqlite.exec("PRAGMA query_only=ON");
-}
-const database = {
-  prepare(statement) {
-    return {
-      bind(...params) {
-        return {
-          all() {
-            return { results: sqlite.prepare(statement).all(...params) };
-          },
-        };
-      },
-    };
-  },
-};
-const model = process.env;
 const types = {
   ".html": "text/html",
   ".js": "text/javascript",
@@ -72,7 +50,21 @@ const types = {
   ".pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
   ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
 };
-const server = createServer(async (req, res) => {
+export function createReferenceServer({ model, sqlite }) {
+  const database = sqlite && {
+    prepare(statement) {
+      return {
+        bind(...params) {
+          return { all: () => ({ results: sqlite.prepare(statement).all(...params) }) };
+        },
+      };
+    },
+  };
+  return createServer((req, res) => handleRequest(req, res, model, database));
+}
+
+async function handleRequest(req, res, model, database) {
+  const indexed = Boolean(database);
   const send = (s, v, type = "application/json") => {
     res.writeHead(s, {
       "Content-Type": type.startsWith("text/") || type === "application/json" ? type + "; charset=utf-8" : type,
@@ -116,8 +108,10 @@ const server = createServer(async (req, res) => {
         return send(403, "{}");
       if (!req.headers["content-type"]?.startsWith("application/json"))
         return send(415, "{}");
-      if (url.pathname === "/api/ask" ? !indexed : !modelConfigured(model))
-        return send(503, "{}");
+      if (!modelConfigured(model))
+        return send(503, '{"error":"Model belum dikonfigurasi."}');
+      if (url.pathname === "/api/ask" && !indexed)
+        return send(503, '{"error":"Indeks bukti tidak tersedia."}');
       let body = "";
       for await (const chunk of req) {
         body += chunk;
@@ -140,9 +134,7 @@ const server = createServer(async (req, res) => {
             payload.previousQuestion.length > 800))
       )
         return send(400, "{}");
-      const plan = modelConfigured(model)
-        ? await modelPlan(payload.question, payload.context, db, model)
-        : localPlan(payload.question, payload.context, db);
+      const plan = await modelPlan(payload.question, payload.context, db, model);
       if (url.pathname === "/api/ask")
         return send(
           200,
@@ -152,7 +144,7 @@ const server = createServer(async (req, res) => {
               plan,
               payload.question,
               payload.previousQuestion ?? "",
-              modelConfigured(model) ? model : null,
+              model,
             ),
           ),
         );
@@ -176,7 +168,17 @@ const server = createServer(async (req, res) => {
   } catch {
     send(502, '{"error":"Cannot process plan"}');
   }
-});
-server.listen(Number(process.env.PORT || 4173), "127.0.0.1", () =>
-  console.log("Spektrum: http://127.0.0.1:" + server.address().port),
-);
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const indexPath = findEvidenceSql();
+  const sqlite = indexPath ? new DatabaseSync(":memory:") : null;
+  if (sqlite) {
+    sqlite.exec(await readFile(indexPath, "utf8"));
+    sqlite.exec("PRAGMA query_only=ON");
+  }
+  const server = createReferenceServer({ model: process.env, sqlite });
+  server.listen(Number(process.env.PORT || 4173), "127.0.0.1", () =>
+    console.log("Spektrum: http://127.0.0.1:" + server.address().port),
+  );
+}

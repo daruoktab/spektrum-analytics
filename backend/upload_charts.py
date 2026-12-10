@@ -8,11 +8,14 @@ from decimal import Decimal
 from typing import Literal
 
 from google.genai import types
+from openpyxl.utils import get_column_letter
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from . import configure, prompts
 from .gemini import provider_operation
+from .passage_identity import MAX_PACKED_PASSAGES, passage_source_key
 from .retrieval import ALIASES
+from .structured_plot import MAX_POINTS, structured_chart
 from .upload_tables import _SUMMARY_LABEL, _cell_value
 
 
@@ -89,9 +92,13 @@ def chart_for_question(
     model=None,
     lang=prompts.DEFAULT_LANGUAGE,
 ):
+    schemas = table_schemas(store, params)
+    handled, chart = structured_chart(store, params, names, schemas, question, lang)
+    if handled:
+        return chart
     tables = {
         f"T{i}": row
-        for i, row in enumerate(table_schemas(store, params)[:32], 1)
+        for i, row in enumerate(schemas[:32], 1)
         if len(row["columns"]) >= 2
     }
     if not tables:
@@ -113,24 +120,35 @@ def chart_for_question(
     return _read_plot(store, params, names, tables[plan.table_id], plan)
 
 
-def _read_plot(store, params, names, ref, plan, *, minimum_points=2):
+def _read_plot(
+    store, params, names, ref, plan, *, minimum_points=2, through_year=None, sources=None
+):
+    """Read points and their native coordinates from one consistent scoped query.
+
+    Annual callers also collect the exact source passages for the returned points.
+    Rows after a requested cutoff do not consume either the point or citation budget.
+    """
     headers = ref["columns"]
     wanted = [plan.x, plan.y] + ([plan.filter_column] if plan.filter_column else [])
     if (
-        plan.x == plan.y
+        ref["doc"] not in params["docs"]
+        or ref["doc"] not in names
+        or plan.x == plan.y
         or bool(plan.filter_column) != bool(plan.filter_value)
         or any(headers.count(h) != 1 for h in wanted)
     ):
         return None
+    columns = "doc,location,body,ordinal,method,grid" if sources is not None else "ordinal,grid"
     blocks = store.query(
-        "SELECT ordinal,grid FROM passage WHERE scope=$scope AND doc=$doc AND grid.table=$table ORDER BY ordinal",
+        f"SELECT {columns} FROM passage WHERE scope=$scope AND doc=$doc AND grid.table=$table ORDER BY ordinal",
         {"scope": params["scope"], "doc": ref["doc"], "table": ref["name"]},
     )
     x, y = headers.index(plan.x), headers.index(plan.y)
     filt = headers.index(plan.filter_column) if plan.filter_column else None
     points, labels = [], set()
     unit = None
-    first_ordinal = None
+    ordinals = {}
+    first_later_year = None
     for block in blocks:
         grid = block["grid"]
         if grid["header"] != headers:
@@ -154,7 +172,14 @@ def _read_plot(store, params, names, ref, plan, *, minimum_points=2):
             parsed = _cell_value(
                 str(row[y]).strip(), grid.get("cell_types", {}).get(f"{offset}:{y}")
             )
-            if not label or label in labels or parsed is None or len(points) >= 200:
+            if through_year is not None:
+                if not re.fullmatch(r"[0-9]{4}", label):
+                    return None
+                if int(label) > through_year:
+                    if parsed is not None and math.isfinite(float(parsed[0])):
+                        first_later_year = min(label, first_later_year or label)
+                    continue
+            if not label or label in labels or parsed is None or len(points) >= MAX_POINTS:
                 return None
             value, current_unit = parsed
             if (unit is not None and current_unit != unit) or not math.isfinite(
@@ -162,20 +187,36 @@ def _read_plot(store, params, names, ref, plan, *, minimum_points=2):
             ):
                 return None
             unit = current_unit
-            if first_ordinal is None:
-                first_ordinal = block["ordinal"]
+            ordinal = block["ordinal"]
+            if ordinal not in ordinals:
+                if len(ordinals) >= MAX_PACKED_PASSAGES:
+                    return None
+                ordinals[ordinal] = None
+                if sources is not None:
+                    sources[ordinal] = {
+                        field: block[field] for field in ("doc", "ordinal", "location", "method", "body")
+                    }
             labels.add(label)
-            points.append(
-                {"label": label, "value": str(value), "row": grid["first"] + offset}
-            )
+            row_number = grid["first"] + offset
+            column = grid.get("first_column", 1) + y
+            address = f"{get_column_letter(column)}{row_number}"
+            points.append({
+                "label": label, "value": str(value), "row": row_number,
+                "column": column, "cell": f"{grid['sheet']}!{address}" if grid.get("sheet") else address,
+                "ordinal": ordinal,
+            })
     if len(points) < minimum_points:
+        if first_later_year and not points and sources is not None:
+            # Internal status for the existing before-first-year message, not a chart.
+            return {"first_later_year": first_later_year, "points": []}
         return None
     return {
         "kind": plan.kind,
         "doc": ref["doc"],
         "file": names[ref["doc"]],
         "table": ref["name"],
-        "ordinal": first_ordinal,
+        "ordinal": points[0]["ordinal"],
+        "ordinals": list(ordinals),
         "x": plan.x,
         "y": plan.y,
         "unit": unit,
@@ -260,7 +301,11 @@ def annual_result(
 ):
     lang = prompts.normalize_language(lang)
     plan = PlotColumns(table_id="T1", x=x, y=y, kind="line")
-    chart = _read_plot(store, params, names, schema, plan, minimum_points=1)
+    sources = {}
+    chart = _read_plot(
+        store, params, names, schema, plan, minimum_points=1,
+        through_year=target_year, sources=sources,
+    )
     if not chart or not all(
         re.fullmatch(r"[0-9]{4}", p["label"]) for p in chart["points"]
     ):
@@ -277,20 +322,18 @@ def annual_result(
     if target_year is not None:
         if str(target_year) not in {p["label"] for p in points}:
             intro.append(prompts.annual_missing_year_note(target_year, lang))
-        available = [p for p in points if int(p["label"]) <= target_year]
-        if not available:
+        if not points:
             return {
-                "text": " ".join(
-                    intro + [prompts.annual_start_note(chart["file"], points[0]["label"], lang)]
-                ),
+                "text": " ".join(intro + [prompts.annual_start_note(
+                    names[schema["doc"]], chart["first_later_year"], lang
+                )]),
                 "used": [],
                 "evidence": [],
             }
-        if available[-1]["label"] != str(target_year):
+        if points[-1]["label"] != str(target_year):
             intro.append(
-                prompts.annual_latest_before_note(target_year, available[-1]["label"], lang)
+                prompts.annual_latest_before_note(target_year, points[-1]["label"], lang)
             )
-        points = chart["points"] = available
     scope_note = " ".join(intro)
     first, last = points[0], points[-1]
     previous = points[-2] if len(points) >= 2 else None
@@ -309,19 +352,18 @@ def annual_result(
         )
     )
     text = " ".join(intro)
-    sources = store.query(
-        "SELECT doc,location,body,ordinal,method,grid.first AS start_row,array::len(grid.rows) AS row_count "
-        "FROM passage WHERE scope=$scope AND doc=$doc AND grid.table=$table ORDER BY ordinal",
-        {"scope": params["scope"], "doc": chart["doc"], "table": chart["table"]},
-    )
-    cited_rows = {p["row"] for p in (first, last, previous, peak) if p}
+    # Points are now in display order, not necessarily source-row order. Only
+    # these windows may receive citation IDs, including non-extrema in the middle.
+    chart["ordinals"] = list(dict.fromkeys(p["ordinal"] for p in points))
+    chart["ordinal"] = chart["ordinals"][0]
     evidence = []
-    for source in sources:
-        if any(
-            source["start_row"] <= row < source["start_row"] + source["row_count"]
-            for row in cited_rows
-        ):
-            evidence.append(source | {"id": len(evidence) + 1, "name": chart["file"]})
+    for i, ordinal in enumerate(chart["ordinals"], 1):
+        source = sources[ordinal]
+        source.update(id=i, name=chart["file"], source_key=passage_source_key(source))
+        evidence.append(source)
+    for point in points:
+        source = sources[point["ordinal"]]
+        point.update(evidence_id=source["id"], source_key=source["source_key"])
     ids = [item["id"] for item in evidence]
     return {
         "text": text + " " + " ".join(f"[{i}]" for i in ids),

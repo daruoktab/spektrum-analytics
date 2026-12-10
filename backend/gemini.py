@@ -6,15 +6,19 @@ from json import JSONDecodeError
 from google import genai
 from google.genai import errors, types
 
-try:
-    from google.genai._interactions import APIError as DecisionsAPIError
-except ImportError:
-    DecisionsAPIError = errors.APIError
-from google.genai.decisions import ChoiceAnswer
-from httpx2 import RequestError
 from pydantic import ValidationError
 
+try:
+    from google.genai._interactions import APIError as DecisionsAPIError
+    from google.genai._interactions import APIResponseValidationError as DecisionsValidationError
+except ImportError:
+    DecisionsAPIError = errors.APIError
+    DecisionsValidationError = ValidationError
+from google.genai.decisions import ChoiceAnswer
+from httpx2 import RequestError
+
 from . import configure, prompts
+from .engine import ProviderInvalidResponse, ProviderUnavailable, ReadinessCache, model_enabled, require_engine
 from .schema import Ask, Interpretation, Plan
 
 logger = logging.getLogger(__name__)
@@ -35,8 +39,13 @@ LLM_TIERS = {
 }
 
 
-class ProviderUnavailable(RuntimeError):
-    """The model request failed or returned an unusable response."""
+def probe_provider():
+    # Bounded provider metadata check. No generation, user data, or automatic retries.
+    with provider_operation("readiness"), genai.Client(
+        api_key=os.environ["GEMINI_API_KEY"].strip(),
+        http_options=types.HttpOptions(timeout=5000, retry_options=types.HttpRetryOptions(attempts=1)),
+    ) as api:
+        api.models.list(config=types.ListModelsConfig(page_size=1))
 
 
 @contextmanager
@@ -52,7 +61,7 @@ def provider_operation(operation=None):
     ) as error:
         if operation:
             detail = (
-                error.errors(include_url=False)[:3]
+                error.error_count()
                 if isinstance(error, ValidationError)
                 else getattr(error, "code", None)
                 or getattr(error, "status_code", None)
@@ -63,21 +72,30 @@ def provider_operation(operation=None):
                 type(error).__name__,
                 detail,
             )
-        raise ProviderUnavailable(
-            "Gemini tidak dapat menyelesaikan permintaan."
-        ) from error
+        status = getattr(error, "status_code", None) or getattr(error, "code", None)
+        invalid = isinstance(error, (ValidationError, JSONDecodeError, DecisionsValidationError)) or (
+            isinstance(status, int) and 400 <= status < 500 and status not in {401, 403, 408, 429}
+        )
+        failure = ProviderInvalidResponse if invalid else ProviderUnavailable
+        raise failure(failure.detail) from error
+
+
+readiness = ReadinessCache()
+
+
+def check_provider(*, refresh=False):
+    require_engine()
+    readiness.check(os.environ["GEMINI_API_KEY"].strip(), probe_provider, refresh=refresh)
 
 
 def close_clients():
-    pass
+    readiness.reset()
 
 
 class DecisionAgent:
     def __init__(self):
-        key = os.getenv("GEMINI_API_KEY")
-        if not key:
-            raise ProviderUnavailable("GEMINI_API_KEY belum disetel.")
-        self.key = key
+        require_engine()
+        self.key = os.environ["GEMINI_API_KEY"].strip()
         self.router = configure.FAST_MODEL
         self.writer = configure.SYNTHESIS_MODEL
         self.decision_model = configure.DECISION_MODEL
@@ -125,7 +143,7 @@ class DecisionAgent:
         )
         text = (result.text or "").strip()
         if not text:
-            raise ProviderUnavailable("Gemini tidak memberikan respons.")
+            raise ProviderInvalidResponse("Gemini tidak memberikan respons.")
         return schema.model_validate_json(text)
 
     def decide(self, ask: Ask) -> Plan:
@@ -159,7 +177,7 @@ class DecisionAgent:
                 or route.choice not in ROUTES
                 or not 0 <= route.confidence <= 1
             ):
-                raise ProviderUnavailable("Gemini belum menghasilkan rute yang valid.")
+                raise ProviderInvalidResponse("Gemini belum menghasilkan rute yang valid.")
             llm = answers.get("llm")
             tier = None
             if llm is not None:
@@ -168,7 +186,7 @@ class DecisionAgent:
                     or llm.choice not in LLM_TIERS
                     or not 0 <= llm.confidence <= 1
                 ):
-                    raise ProviderUnavailable(
+                    raise ProviderInvalidResponse(
                         "Gemini belum memilih tingkat model yang valid."
                     )
                 tier = llm.choice
@@ -181,7 +199,7 @@ class DecisionAgent:
                     or lang_ans.choice not in prompts.LANGUAGE_CRITERIA
                     or not 0 <= lang_ans.confidence <= 1
                 ):
-                    raise ProviderUnavailable(
+                    raise ProviderInvalidResponse(
                         "Gemini belum memilih bahasa yang valid."
                     )
                 lang_choice = lang_ans.choice

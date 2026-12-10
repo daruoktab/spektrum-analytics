@@ -1,6 +1,6 @@
 # Panduan Spektrum
 
-Buka **Ruang chat** dari beranda. Mulai percakapan untuk menyiapkan koleksi berkas yang ingin Anda bahas. [Beranda](index.html) · [Buka ruang chat](chat.html)
+Buka **Ruang chat** dari beranda. Mengunggah, membuka, dan membahas berkas memerlukan koneksi ke FastAPI dan Gemini. Jika diminta, masukkan **Kode akses** pada layar **Ruang analisis belum aktif**, lalu pilih **Periksa kembali**. Pada GitHub Pages tanpa API, beranda dan diagram dapat dibaca, tetapi ruang chat tidak terbuka. [Beranda](index.html) · [Buka ruang chat](chat.html)
 
 ## Menganalisis lampiran
 
@@ -11,7 +11,7 @@ Buka **Ruang chat** dari beranda. Mulai percakapan untuk menyiapkan koleksi berk
 
 Spektrum menerima tabel XLSX, CSV, dan TSV, dokumen PDF, DOCX, Markdown, dan TXT, serta presentasi PPTX. Format DOC dan PPT lama dapat dibaca jika server menyediakan LibreOffice. Pembacaan teks pada JPG, JPEG, PNG, serta materi visual dalam dokumen yang didukung menggunakan Google AI.
 
-Spektrum membaca teks PDF digital dan menyusunnya sebagai Markdown per halaman. Tabel yang dikenali dari tata letak tampil bersama teks dan visual yang dipilih Decision. Hydrogen dapat menyalin teks dari halaman pindai atau gambar. Untuk hitungan kolom, Spektrum memakai baris dari tabel terstruktur.
+Spektrum membaca teks PDF digital dan menyusunnya sebagai Markdown per halaman. Hydrogen menata judul, paragraf, dan daftar hingga tiga halaman digital yang memenuhi batas ukuran per unggahan, tanpa menulis ulang teks sumber. Tabel dan gambar yang dikenali tetap terpisah dengan lokasi asalnya. Jika penataan tidak bisa dipakai, pembaca tetap menampilkan hasil ekstraksi asli. Pada halaman pindai atau gambar, Hydrogen menyalin dan menata teks pada panggilan OCR yang sama. Untuk hitungan kolom, Spektrum memakai baris dari tabel terstruktur. Pada workbook BEI yang dikenali, Anda juga dapat meminta nilai, sel, dan perubahan untuk satu metrik di dua tahun fiskal yang disebutkan.
 
 Satu lembar kerja dapat memuat beberapa tabel serta gambar tertanam. Pada workbook tahunan BEI yang dikenali, pembaca menampilkan tujuh grid dengan nilai dua tahun fiskal dan alamat sel asli. Isi tambahan dari lembar yang terlihat dapat dicari sebagai teks dalam batas indeks. Buka **Catatan pembacaan berkas** untuk melihat bagian yang dilewati atau cakupan yang dibatasi.
 
@@ -27,7 +27,9 @@ Untuk tabel dengan kolom tahun dan satu nilai per tahun, coba “Jelaskan tren J
 
 Gemini Decision memilih tindakan berdasarkan pertanyaan dan sumber yang Anda pilih. Jika perlu menyusun jawaban, Decision juga memilih Flash-Lite untuk tugas singkat atau Hydrogen untuk analisis yang lebih mendalam. Saat menjelaskan tren, Spektrum dapat menghitung perubahan dari tabel dan mencari keterangan di laporan. Jika bukti awal dari PDF belum cukup, Decision dapat menilai usulan pemeriksaan tambahan sebelum agen menjawab.
 
-Google dapat menerima isi berkas untuk indeks semantik atau OCR, serta pertanyaan, konteks percakapan, kutipan, dan gambar yang diperiksa saat menjawab. Jika agen tidak tersedia, Anda tetap dapat membuka koleksi dan mengelola berkas selama layanan berkas terhubung. Pilih **Periksa koneksi** jika layanan belum terhubung, atau **Coba kirim lagi** jika pengiriman pertanyaan gagal. Untuk percakapan lama yang menyimpan pilihan untuk menonaktifkan Gemini, pilih **Aktifkan Gemini** agar dapat mengirim pertanyaan.
+Google dapat menerima isi berkas untuk indeks semantik, OCR, atau penataan Markdown, serta pertanyaan, konteks percakapan, kutipan, dan gambar yang diperiksa saat menjawab.
+
+Jika ruang chat tertutup karena koneksi terputus atau Gemini tidak tersedia, pilih **Periksa kembali** pada layar **Ruang analisis belum aktif**. Pemeriksaan ini tidak mengirim ulang berkas atau pertanyaan. Setelah ruang terbuka, cek **Berkas percakapan** sebelum mengunggah ulang agar berkas tidak terkirim dua kali. Jika pertanyaan masih memerlukan jawaban, periksa drafnya lalu pilih **Kirim pertanyaan**. **Berhenti menunggu** mempertahankan draf pertanyaan; permintaan yang sudah sampai ke server mungkin masih diproses.
 
 ## Menyimpan dan menghapus
 

@@ -13,7 +13,7 @@ cp .env.example .env
 chmod 600 .env
 ```
 
-Tetapkan `SPEKTRUM_ACCESS_CODE` pada `.env` untuk mengakses operasi analisis dan lampiran. `--vm` mewajibkan kode meski FastAPI mendengarkan pada loopback. Antarmuka, status layanan, dan salinan sumber penerbit pada rute `/evidence/` dapat dibuka tanpa kode. Pada `.env`, cukup isi `GEMINI_API_KEY` untuk menyalakan agen dokumen; daftar ID model dikonfigurasi terpusat di [configure.py](configure.py), dan `DECISION_MODEL` (`gemini-decision-1`) secara dinamis memilih dalam satu panggilan apakah permintaan memakai `FAST_MODEL` (`gemini-3.5-flash-lite`) untuk tugas ringan atau `HYDROGEN_MODEL` (`gemini-4-hydrogen`) untuk penalaran/sintesis mendalam (sementara OCR visual memakai `HYDROGEN_MODEL` dan embedding memakai `EMBEDDING_MODEL` = `gemini-embedding-2`). [Contoh konfigurasi](../.env.example)
+Tetapkan `SPEKTRUM_ACCESS_CODE` pada `.env` untuk mengakses operasi analisis dan lampiran. `--vm` mewajibkan kode meski FastAPI mendengarkan pada loopback. Beranda dan `GET /api/status` terbuka tanpa kode. Salinan sumber penerbit di `/evidence/{name}` juga tidak meminta kode, tetapi rute itu mensyaratkan kunci Gemini terkonfigurasi di server; membaca salinan tidak memanggil model. Ruang chat memerlukan `GEMINI_API_KEY` di `.env` untuk unggahan, akses berkas, dan tanya-jawab. Daftar ID model dikonfigurasi terpusat di [configure.py](configure.py), dan `DECISION_MODEL` (`gemini-decision-1`) secara dinamis memilih dalam satu panggilan apakah permintaan memakai `FAST_MODEL` (`gemini-3.5-flash-lite`) untuk tugas ringan atau `HYDROGEN_MODEL` (`gemini-4-hydrogen`) untuk penalaran/sintesis mendalam (sementara OCR visual memakai `HYDROGEN_MODEL` dan embedding memakai `EMBEDDING_MODEL` = `gemini-embedding-2`). [Contoh konfigurasi](../.env.example)
 
 ```sh
 .venv/bin/python -m unittest discover -s backend -t .
@@ -24,7 +24,69 @@ Jalankan layanan dengan satu worker per direktori SurrealKV. Arahkan reverse pro
 
 ## Menghubungkan GitHub Pages
 
-Atur `PAGES_ORIGIN` ke origin situs Pages, misalnya `https://NAMA.github.io`, tanpa path repositori atau garis miring penutup. Di konfigurasi situs, isi `endpoint` dengan `https://DOMAIN-VM/api/`, termasuk garis miring penutup. Terbitkan ulang direktori `docs/`. Peramban menggunakan alamat itu untuk status, lampiran, dan permintaan ke agen dokumen, lalu mengirim kode dari panel **Sumber** melalui header `Authorization`. [Konfigurasi situs](../docs/live-config.json)
+**Pages hanya menyajikan berkas statis.** Tanpa API, beranda dan diagram tetap dapat dibuka di `https://NAMA.github.io/REPO/`, tetapi `/chat.html` hanya menampilkan layar **Ruang analisis belum aktif**; unggahan, pustaka server, dan tanya-jawab tidak tersedia. Browser menghubungi API secara langsung, bukan melalui GitHub. Jangan gunakan `localhost` sebagai endpoint Pages: itu menunjuk ke komputer pengunjung.
+
+### 1. Siapkan FastAPI lokal
+
+Dari root repo di Windows (PowerShell), siapkan lingkungan sekali. Perintah terakhir hanya menyalin contoh jika `.env` belum ada.
+
+```powershell
+uv venv --python 3.12 .venv
+uv pip sync --python .venv/Scripts/python.exe backend/requirements.txt
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+```
+
+Dengan editor lokal, isi `.env` (tidak di-commit):
+
+- `PAGES_ORIGIN`: origin frontend persis, misalnya `https://nama.github.io`. **Tanpa** `/REPO/`, `/` penutup, atau wildcard. Untuk domain kustom gunakan origin HTTPS domain tersebut. Origin berlaku untuk seluruh situs pada host itu, bukan hanya satu repo.
+- `SPEKTRUM_ACCESS_CODE`: kode acak panjang dan unik dari pengelola kata sandi. Berikan secara privat hanya kepada peserta demo. Ini autentikasi bersama, bukan akun per pengguna. CORS sendiri bukan autentikasi.
+- `GEMINI_API_KEY`: kunci untuk mengakses Gemini dari server. Ruang chat interaktif memerlukan layanan ini. Gunakan berkas sintetis untuk demo publik, bukan data rahasia.
+
+Jalankan dari root repo:
+
+```powershell
+.\.venv\Scripts\python.exe -m backend.serve --vm --host 127.0.0.1 --port 8080
+```
+
+Di Linux/macOS gunakan `.venv/bin/python` sebagai pengganti `.\.venv\Scripts\python.exe`. Jangan ganti `--vm` dengan server pengembangan tanpa kode. Saat ruang chat dibuka, `GET /api/status` hanya melaporkan konfigurasi dan keadaan indeks server; `model: true` berarti kunci disetel, bukan berarti Gemini telah diuji. Berikutnya, `POST /api/ready` memeriksa akses, konfigurasi kunci, indeks lampiran, dan koneksi ke penyedia. Dalam mode VM, permintaan ini serta operasi lampiran dan pertanyaan memerlukan kode akses.
+
+Server menyimpan sementara hasil pemeriksaan koneksi ke Gemini. Saat ruang dibuka atau operasi yang memerlukan Gemini dijalankan, server dapat meminta metadata model bila belum ada hasil pemeriksaan yang masih berlaku. Setelah gangguan penyedia terdeteksi, **Periksa kembali** memanggil `POST /api/ready?probe=true` untuk meminta pemeriksaan baru. Pemeriksaan metadata tidak menjalankan inferensi, mengirim data pengguna ke Gemini, atau memastikan kuota untuk analisis berikutnya. Ini bukan pemantauan berkala.
+
+### 2. Buka tunnel hanya saat siap berbagi
+
+Pasang ngrok dan hubungkan akun di komputer sendiri menurut [panduan resmi](https://ngrok.com/docs/getting-started/). Simpan authtoken ngrok pada konfigurasi lokal agen; jangan letakkan token atau kode Spektrum di URL, commit, Pages, atau GitHub Actions. Di terminal kedua:
+
+```sh
+ngrok http http://127.0.0.1:8080 --inspect=false
+```
+
+Salin **origin HTTPS publik** dari `Forwarding`, misalnya `https://contoh.ngrok-free.app`. `--inspect=false` menonaktifkan rekaman request pada inspektur lokal. Tunnel mengekspos layanan termasuk status, antarmuka dan sumber publik, bukan hanya `/api/`; dokumen unggahan tidak berada di `docs/`. Mesin, API, dan tunnel harus tetap menyala. Tutup tunnel dengan `Ctrl+C` setelah demo. Ngrok menangani lalu lintas tunnel. Ruang chat menggunakan Gemini; isi berkas, pertanyaan, dan kutipan sumber dapat dikirim ke Google.
+
+### 3. Atur Pages dan publikasikan sebagai pemilik repo
+
+1. Pastikan perubahan frontend, helper, dan workflow sudah ada di branch yang akan diterbitkan. Di **Settings → Pages → Build and deployment → Source**, pilih **GitHub Actions**.
+2. Di **Settings → Secrets and variables → Actions → Variables**, buat **repository variable** `SPEKTRUM_API_ENDPOINT` berisi origin HTTPS publik atau `https://contoh.ngrok-free.app/api/`. Ini alamat publik, **bukan secret**. Path selain `/api/`, userinfo, query, dan fragment ditolak. Jangan memasukkan kode akses, kunci Google, atau authtoken ngrok. Alternatif tanpa variable: isi hanya `endpoint` di [docs/live-config.json](../docs/live-config.json). Variable mengalahkan nilai file. Kosongkan keduanya untuk edisi statis.
+3. Push ke `main` memulai publikasi. Untuk menerbitkan ulang tanpa perubahan kode, gunakan **Actions → Publish Spektrum → Run workflow** pada `main`. Workflow mengetes Node, menyiapkan hanya berkas Git di `docs/`, dan menulis konfigurasi publik ke artefak. Bila alamat tunnel berubah, ubah variable dan jalankan ulang workflow; perubahan variable saja tidak mengubah situs yang telah terbit.
+4. Buka `https://NAMA.github.io/REPO/chat.html`. Pada layar **Ruang analisis belum aktif**, masukkan **Kode akses** dan pilih **Periksa kembali**. Kode hanya dipakai sebagai header `Authorization: Bearer …`, bukan URL atau konfigurasi statis. Untuk menguji alur lengkap, unggah TXT sintetis, buka pratinjau, lalu ajukan pertanyaan yang jawabannya ada di berkas itu.
+
+### Verifikasi dan diagnosis
+
+Dari root repo, sebelum publikasi, jalankan `node --test test/pages.test.mjs` dan `.\.venv\Scripts\python.exe -m unittest backend.test_pages` (Linux/macOS: `.venv/bin/python`). Uji ini tidak membuka tunnel. Untuk smoke test *setelah* tunnel dinyalakan, jalankan dari PowerShell, ganti dua origin contoh, tanpa menyertakan kredensial:
+
+```powershell
+$api = 'https://contoh.ngrok-free.app/api'
+$origin = 'https://nama.github.io'
+curl.exe -i "$api/status" -H "Origin: $origin" -H 'ngrok-skip-browser-warning: 1'
+curl.exe -i -X OPTIONS "$api/ready" -H "Origin: $origin" -H 'Access-Control-Request-Method: POST' -H 'Access-Control-Request-Headers: authorization,ngrok-skip-browser-warning'
+curl.exe -i -X POST "$api/ready" -H "Origin: $origin" -H 'ngrok-skip-browser-warning: 1'
+```
+
+Untuk konfigurasi demo, harapkan JSON status dengan `model: true`, `uploads: true`, `indexed: true`, dan `requiresCode: true`, preflight `200` dengan `Access-Control-Allow-Origin` persis origin frontend beserta header yang diminta, lalu POST tanpa kode `401`. Linux/macOS menggunakan `curl` sebagai pengganti `curl.exe`. Untuk pengujian POST yang berhasil, gunakan UI dan periksa status HTTP pada Network di DevTools tanpa membagikan header atau tangkapan layar berisi kode.
+
+- HTML peringatan alih-alih JSON: pastikan URL HTTPS tepat dan frontend terbaru. `GET /api/status` dan POST melalui domain ngrok bebas memakai `ngrok-skip-browser-warning: 1`; server mengizinkan header ini pada preflight. Tidak perlu mengandalkan cookie ‘Visit Site’. [Peringatan browser ngrok](https://ngrok.com/docs/pricing-limits/free-plan-limits/#removing-the-interstitial-page)
+- Jika ruang chat melaporkan Gemini tidak tersedia, periksa konfigurasi kunci, akses model, dan kuota di server. Setelah masalah ditangani, pilih **Periksa kembali** pada layar **Ruang analisis belum aktif**. Setelah ruang terbuka, periksa daftar berkas sebelum mengunggah ulang, atau kirim kembali pertanyaan yang masih memerlukan jawaban.
+- Preflight ditolak: cocokkan `PAGES_ORIGIN` dengan **origin Pages**, bukan alamat ngrok. Restart backend setelah mengubah `.env`. Jangan mengatasi CORS dengan `*` atau menonaktifkan keamanan browser.
+- `401` pada `/api/ready`: kode akses belum diberikan atau tidak cocok. Masukkan kode yang benar pada layar **Ruang analisis belum aktif**, lalu pilih **Periksa kembali**. Jika status tersedia namun UI meminta sambungkan ulang, pastikan `requiresCode` aktif; frontend menolak API lintas-origin tanpa kode. `502` atau tunnel offline: periksa FastAPI pada `127.0.0.1:8080`, port tunnel, koneksi komputer dan kuota. Untuk mencabut akses, hentikan tunnel, ganti kode dan restart backend.
 
 ## Analisis lampiran dan korpus referensi
 
@@ -59,7 +121,7 @@ FastAPI menyimpan berkas asli, hasil ekstraksi, dan embedding lampiran dalam dir
 
 Aplikasi memeriksa masa simpan saat membaca dokumen dan membersihkan rekaman kedaluwarsa pada startup atau unggahan. Untuk memperbarui indeks spreadsheet lama ketika antarmuka meminta, unggah kembali berkas di percakapan semula.
 
-Ekstraksi lokal tersedia untuk PDF berteks, DOCX, PPTX, XLSX, CSV, TSV, Markdown, dan TXT. Pasang LibreOffice dan sediakan `soffice` pada PATH akun layanan untuk mengonversi DOC dan PPT lama. Pengguna dapat mengelola koleksi dan membuka hasil ekstraksi selama layanan berkas terhubung. Dengan Google AI, server juga dapat membaca gambar dan halaman pindai serta membuat indeks semantik dengan Gemini Embedding 2. [Panduan lampiran](../docs/PANDUAN.md#menganalisis-lampiran)
+Sebagai bagian dari alur unggahan, server mengekstrak teks dan tabel dari PDF berteks, DOCX, PPTX, XLSX, CSV, TSV, Markdown, dan TXT. Pasang LibreOffice dan sediakan `soffice` pada PATH akun layanan untuk mengonversi DOC dan PPT lama. Server menggunakan Gemini untuk membaca gambar dan halaman pindai serta membuat indeks semantik dengan Gemini Embedding 2. [Panduan lampiran](../docs/PANDUAN.md#menganalisis-lampiran)
 
 ## Membangun ulang paket dan indeks
 

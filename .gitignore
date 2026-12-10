@@ -8,6 +8,7 @@ data/raw/
 !.env.example
 node_modules/
 .venv/
+.venv-dspy/
 __pycache__/
 dist/
 catatan-lokal/
@@ -19,3 +20,7 @@ catatan-lokal/
 data/index/
 .wrangler/
 .dev.vars*
+
+# Local assessment material and recorded answers are not public deliverables.
+/benchmark/demo/
+/experiments/dspy/

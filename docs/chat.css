@@ -211,8 +211,22 @@ aside p,
 pre {
   white-space: pre-wrap;
 }
-.turn p {
-  margin: 0.35em 0;
+.turn:not(.user) {
+  --answer-measure: 66ch;
+  text-align: start;
+}
+.turn:not(.user) .chat-markdown {
+  max-width: none;
+  margin-inline: 0;
+  font-family: inherit;
+  line-height: 1.68;
+}
+.turn:not(.user) > :is(.answer-header, p),
+.turn:not(.user) .chat-markdown > :is(p, ul, ol, blockquote, h1, h2, h3, h4, h5, h6, hr) {
+  max-width: var(--answer-measure);
+}
+.turn > p {
+  margin: .7em 0;
 }
 .turn details {
   font-size: 13px;

@@ -1,5 +1,12 @@
 import { describeComponents, downloadBlob, fileCategory } from "./lib/workspace-files.js";
 import { hasInlineImage, locatePassage, markdownDocument, sheetDocument } from "./lib/document-reader.js";
+import {
+  ASK_TIMEOUT_MS, UPLOAD_TIMEOUT_MS, askRecoveryMessage, postChatRequest,
+  runUploadBatch, uploadFeedback, withChatLock,
+} from "./lib/chat-recovery.js";
+import { groupChatCitations } from "./lib/chat-citations.js";
+import { boundedReferences, restoredReferences } from "./lib/chat-references.js";
+import { apiBaseFor, fetchApi } from "./lib/api-endpoint.js";
 const $ = (id) => document.getElementById(id);
 function node(tag, text, cls) {
   const n = document.createElement(tag);
@@ -9,7 +16,6 @@ function node(tag, text, cls) {
 }
 const key = "spektrum-chat-v1";
 const draftKey = key + "-drafts";
-const preparingMessage = "Memeriksa mode unggahan. Coba lagi setelah mode ditampilkan.";
 function fresh() {
   const token = Array.from(crypto.getRandomValues(new Uint8Array(32)), (n) =>
     n.toString(16).padStart(2, "0"),
@@ -19,23 +25,20 @@ function fresh() {
     title: "Percakapan baru",
     docs: [],
     turns: [],
-    cloud: null,
+    cloud: true,
     previousUpload: "",
   };
 }
-let chats, active;
-try {
-  ({ chats, active } = JSON.parse(sessionStorage.getItem(key)));
-} catch {}
-if (!chats?.[active]) {
-  chats = [fresh()];
-  active = 0;
+let chats, active, drafts = new Map();
+const current = () => chats?.[active];
+function restoreSession() {
+  if (chats) return;
+  try { ({ chats, active } = JSON.parse(sessionStorage.getItem(key))); } catch {}
+  if (!Array.isArray(chats) || !chats[active]) { chats = [fresh()]; active = 0; }
+  for (const chat of chats) chat.cloud = true;
+  try { drafts = new Map(JSON.parse(sessionStorage.getItem(draftKey))); } catch {}
+  persist();
 }
-const current = () => chats[active];
-let drafts = new Map();
-try {
-  drafts = new Map(JSON.parse(sessionStorage.getItem(draftKey)));
-} catch {}
 function rememberDraft(chat, value) {
   if (value) drafts.set(chat.token, value);
   else drafts.delete(chat.token);
@@ -44,50 +47,15 @@ function rememberDraft(chat, value) {
   } catch {}
 }
 const askFailures = new Map();
-let base, status = {}, busy = false, checkingService = true;
-const interruptedChats = new Set();
-let connection, sourceOpener, invalidCode = false;
-function isInterrupted(chat = current()) {
-  return Boolean(chat && interruptedChats.has(chat.token));
-}
-function canQueryLive() {
-  return Boolean(base && status.indexed && (!status.requiresCode || (!invalidCode && $("code").value.trim())));
-}
-function supportsUploads() {
-  return Boolean(base && status.indexed && status.uploads !== false);
-}
-function cloudEnabled(chat = current()) {
-  return Boolean(supportsUploads() && status.model && !isInterrupted(chat) && chat.cloud !== false);
-}
-function canAsk() {
-  return !checkingService && supportsUploads() && status.model && current().cloud !== false && canQueryLive();
-}
+let base, busy = false, workspaceLife, probe, codeOrigin, accessToken = "";
+let sourceOpener;
+function canQueryLive() { return Boolean(workspaceLife && !workspaceLife.signal.aborted); }
+const canAsk = canQueryLive;
 function syncSend() {
-  const hasQuestion = Boolean($("question").value.trim());
-  const interrupted = isInterrupted();
-  $("send").disabled = busy || !canAsk() || !hasQuestion || interrupted;
-  $("retry-ask").disabled = busy || !hasQuestion;
-}
-function requestAccessCode() {
-  openChat();
-  panel(true, true, "sources");
-  setStatus(invalidCode ? "" : "Masukkan kode akses di panel Sumber, lalu coba lagi.");
-  $("code").focus();
-}
-function unavailableUpload() {
-  if (activeView === "berkas") $("collection-status").textContent = "Layanan unggahan belum terhubung.";
-  if (!$("sources").hidden && rightPane === "sources") $("source-status").textContent = "Layanan unggahan belum terhubung.";
-  if ($("connection").parentElement.hidden) {
-    setStatus("Layanan unggahan belum terhubung. Coba lagi setelah koneksi tersedia.");
-  } else {
-    $("retry-connection").focus({ preventScroll: true });
-  }
-}
-function preparingUpload() {
-  if (activeView === "berkas") $("collection-status").textContent = preparingMessage;
-  setStatus(preparingMessage);
+  $("send").disabled = busy || !canAsk() || !$("question").value.trim();
 }
 function persist() {
+  if (!canQueryLive()) return;
   try {
     sessionStorage.setItem(key, JSON.stringify({ chats, active }));
   } catch {
@@ -112,21 +80,18 @@ function setRightPane(mode) {
   syncRightPaneTabs();
 }
 function syncSidebar() {
-  if (narrowLayout.matches) {
-    sidebarOverlay = false;
-    chatShell.classList.remove("sidebar-collapsed", "sidebar-overlay");
-    $("sidebar").classList.remove("overlay-open");
-    $("sidebar-toggle").setAttribute("aria-expanded", "false");
-    return;
-  }
-  if (!compactDesktop.matches || $("sources").hidden) sidebarOverlay = false;
-  chatShell.classList.toggle("sidebar-collapsed", sidebarCollapsed);
+  const mobile = narrowLayout.matches;
+  const mobileOpen = mobile && $("sidebar").classList.contains("open");
+  if (compactDesktop.matches && !$("sources").hidden) sidebarCollapsed = true;
+  else sidebarOverlay = false;
+  chatShell.classList.toggle("sidebar-collapsed", !mobile && sidebarCollapsed);
   chatShell.classList.toggle("sidebar-overlay", sidebarOverlay);
-  $("sidebar").classList.toggle("overlay-open", sidebarOverlay);
-  $("nav-backdrop").hidden = !sidebarOverlay;
-  const expanded = !sidebarCollapsed || sidebarOverlay;
-  $("sidebar-toggle").setAttribute("aria-expanded", String(expanded));
-  $("sidebar-toggle").setAttribute("aria-label", expanded ? "Sembunyikan menu ruang kerja" : "Tampilkan menu ruang kerja");
+  $("nav-backdrop").hidden = !mobileOpen && !sidebarOverlay;
+  const expanded = mobile ? mobileOpen : !sidebarCollapsed || sidebarOverlay;
+  const toggle = $("sidebar-toggle");
+  toggle.setAttribute("aria-expanded", String(expanded));
+  toggle.title = expanded ? "Sembunyikan menu ruang kerja" : "Tampilkan menu ruang kerja";
+  toggle.setAttribute("aria-label", toggle.title);
   syncDrawers();
 }
 function panel(open, focus = false, targetPane = null) {
@@ -134,10 +99,6 @@ function panel(open, focus = false, targetPane = null) {
   if (open && targetPane) rightPane = targetPane;
   $("sources").hidden = !open;
   $("sources-backdrop").hidden = !open || !narrowLayout.matches;
-  if (open && !narrowLayout.matches && compactDesktop.matches && !sidebarCollapsed) {
-    sidebarCollapsed = true;
-    sidebarOverlay = false;
-  }
   syncRightPaneTabs();
   syncSidebar();
   if (!focus) return;
@@ -159,44 +120,10 @@ function showThreads(open, focus = false) {
 }
 
 function showConnection() {
-  const available = supportsUploads();
-  const optedOut = current().cloud === false;
-  const interrupted = isInterrupted();
-  const usingGoogle = cloudEnabled();
-  const failure = askFailures.get(current().token);
-  let uploadMessage = "Gemini siap menganalisis dokumen.";
-  if (checkingService) uploadMessage = "Memeriksa layanan unggahan…";
-  else if (!available) uploadMessage = "Layanan unggahan belum terhubung.";
-  else if (invalidCode) uploadMessage = "Kode akses tidak valid. Masukkan kode yang benar.";
-  else if (!canQueryLive()) uploadMessage = "Masukkan kode akses untuk menganalisis dokumen.";
-  else if (optedOut) uploadMessage = "Gemini dinonaktifkan untuk percakapan ini. Berkas tetap dapat diunggah dan dibuka.";
-  else if (!status.model) uploadMessage = "Gemini tidak tersedia. Berkas tetap dapat diunggah dan dibuka.";
-  else if (interrupted) uploadMessage = "Permintaan sebelumnya terhenti. Klik Coba kirim lagi atau ubah pertanyaan.";
-  $("connection").textContent = uploadMessage;
-  $("connection").parentElement.hidden = usingGoogle;
-  $("enable-gemini").hidden = checkingService || !available || !status.model || !optedOut || !canQueryLive();
-  $("access-settings").hidden = checkingService || !available || canQueryLive();
-  $("retry-ask").hidden = !canAsk() || !isInterrupted();
-  $("ask-status").textContent = failure ?? "";
-  $("enable-gemini-help").hidden = $("enable-gemini").hidden;
-  $("cloud-help").hidden = !usingGoogle;
-  $("cloud-notice").hidden = !usingGoogle;
-  $("collection-mode").hidden = !usingGoogle;
-  for (const [control, notice] of Object.entries(cloudDescriptions)) {
-    if (usingGoogle) $(control).setAttribute("aria-describedby", notice);
-    else $(control).removeAttribute("aria-describedby");
-  }
-  $("retry-connection").hidden = checkingService || (available && status.model);
-  for (const id of ["source-retry", "collection-retry"]) $(id).hidden = checkingService || available;
-  $("source-availability").textContent = uploadMessage;
-  $("source-availability").hidden = available && canQueryLive();
-  $("code").setAttribute("aria-invalid", String(invalidCode));
+  if (!canQueryLive()) return;
+  $("ask-status").textContent = askFailures.get(current().token) ?? "";
   syncSend();
-  if (checkingService) return;
-  if ($("status").textContent === preparingMessage) setStatus("");
-  if ($("collection-status").textContent === preparingMessage) $("collection-status").textContent = "";
 }
-
 function drawAttachments() {
   const chat = current();
   const total = chat.docs.length;
@@ -232,25 +159,17 @@ const mountedVisuals = new Set();
 const visualCache = new Map();
 
 async function fetchVisualBlob(doc, ordinal, sourceKey, signal, chatToken = current().token) {
+  if (!canQueryLive()) throw Error("Ruang analisis belum aktif.");
   const cacheKey = `${chatToken}:${doc}:${ordinal}:${sourceKey ?? ""}`;
   if (visualCache.has(cacheKey)) return visualCache.get(cacheKey);
-  if (!base) throw Error("Layanan visual tidak terhubung.");
-  const headers = { "X-Chat-Token": chatToken, "Content-Type": "application/json" };
-  if ($("code").value.trim()) headers.Authorization = "Bearer " + $("code").value.trim();
-  const res = await fetch(new URL("uploads/visual", base), {
-    method: "POST",
-    headers,
-    body: JSON.stringify({ doc, ordinal, source_key: sourceKey }),
-    signal,
-  });
-  if (!res.ok) throw Object.assign(Error("Visual tidak tersedia"), { status: res.status });
-  const blob = await res.blob();
+  const blob = await api("uploads/visual", { doc, ordinal, source_key: sourceKey }, { "X-Chat-Token": chatToken }, true, signal);
   if (visualCache.size >= 80) visualCache.delete(visualCache.keys().next().value);
   visualCache.set(cacheKey, blob);
   return blob;
 }
 
 function draw() {
+  if (!canQueryLive()) return;
   for (const chart of mountedCharts) chart.destroy();
   mountedCharts.clear();
   for (const visual of mountedVisuals) visual.dispose();
@@ -396,46 +315,112 @@ function documentText(text) {
 function citationName(citation) {
   return citation.name ?? current().docs.find(file => file.doc === citation.doc)?.name ?? citation.title;
 }
-function chartFigure(plot) {
+function chartFigure(plot, language = plot?.language) {
+  const en = language === "en", locale = en ? "en-US" : "id-ID";
+  const text = value => typeof value === "string" ? value.trim() : "";
+  const validNumber = value => (typeof value === "string" || typeof value === "number") &&
+    /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(String(value)) && Number.isFinite(Number(value)) &&
+    (Number(value) !== 0 || !/[1-9]/.test(String(value).split(/e/i)[0]));
+  const labels = new Set();
+  if (!plot || !["line", "bar"].includes(plot.kind) || !text(plot.x) || !text(plot.y) ||
+      !Array.isArray(plot.points) || plot.points.length < 2 || plot.points.length > 200 ||
+      !plot.points.every(p => {
+        if (!p || !text(p.label) || labels.has(p.label) || !validNumber(p.value)) return false;
+        labels.add(p.label);
+        return true;
+      })) {
+    return node("p", en ? "Chart unavailable: the series is incomplete or invalid." :
+      "Grafik tidak tersedia: data tidak lengkap atau tidak valid.", "chart-status");
+  }
+  const units = { number: "", percent: "%", IDR: en ? "IDR" : "Rp",
+    "IDR billion": en ? "IDR billion" : "Rp miliar", "IDR million": en ? "IDR million" : "Rp juta" };
+  const rawUnit = text(plot.unit);
+  const unit = Object.hasOwn(units, rawUnit) ? units[rawUnit] : rawUnit;
+  const axis = text(plot.y), folded = axis.toLocaleLowerCase(locale), suffix = unit.toLocaleLowerCase(locale);
+  const includesUnit = !unit || folded === suffix || folded.endsWith(" " + suffix) || folded.endsWith("(" + suffix + ")");
+  const valueAxis = includesUnit ? axis : axis + " (" + unit + ")";
+  const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 20 });
+  const formatNumber = value => {
+    // Preserve the source decimal string; converting to Number first can round it.
+    const raw = String(value), [mantissa, exponent = "0"] = raw.toLowerCase().split("e");
+    const decimals = (mantissa.split(".")[1]?.length ?? 0) - Number(exponent);
+    return decimals > 20 ? raw.replace(".", en ? "." : ",") : number.format(value);
+  };
+  const file = { doc: plot.doc, name: plot.file }, pdf = /\.pdf$/i.test(file.name);
+  const sourceLocation = value => {
+    const name = locationName(value, en ? "en" : "id");
+    return en && pdf ? name.replace(/( · )tabel (?=\d)/gi, "$1Table ") : name;
+  };
+  const sources = plot.points.map(p => {
+    const target = {};
+    if (Number.isInteger(p.ordinal) && p.ordinal >= 0) target.ordinal = p.ordinal;
+    for (const key of ["location", "source_key"]) if (text(p[key])) target[key] = p[key];
+    const cell = !pdf && text(p.cell), table = text(p.table) || text(plot.table);
+    if (cell) target.cell = cell;
+    const cellRow = cell && /(?:^|!)\$?[A-Z]{1,3}\$?(\d+)$/i.exec(cell);
+    const row = Number.isInteger(p.row) ? p.row : cellRow ? Number(cellRow[1]) : null;
+    if (!pdf && row > 0 && table) Object.assign(target, { row, table });
+    if (text(p.table)) target.table = p.table;
+    const parts = [];
+    if (cell || target.row) {
+      if (table) parts.push(locationName(table, en ? "en" : "id"));
+      parts.push(cell || ((en ? "Row " : "Baris ") + row));
+    } else if (target.location) parts.push(sourceLocation(target.location));
+    const linked = file.doc && (target.source_key || target.location || (target.table && target.row));
+    const label = parts.join(" · ") || (linked ? (en ? "Open source" : "Buka sumber") : (en ? "Source unavailable" : "Sumber tidak tersedia"));
+    return { target, label, linked };
+  });
+  const formattedValues = plot.points.map(p => formatNumber(p.value));
   const figure = node("figure", null, "upload-chart");
-  const title = plot.y + " menurut " + plot.x;
+  figure.lang = en ? "en" : "id";
+  const title = valueAxis + (en ? " by " : " menurut ") + plot.x;
   figure.append(node("figcaption", title));
+  if (text(plot.filter)) figure.append(node("p", plot.filter));
   const frame = node("div", null, "chart-frame");
   const canvas = node("canvas");
   canvas.setAttribute("aria-label", title);
   canvas.setAttribute("role", "img");
   frame.append(canvas);
   figure.append(frame);
-  const file = { doc: plot.doc, name: plot.file };
-  const source = documentButton(file, "Buka sumber grafik · " + plot.table, "text-link", {
-    ordinal: plot.ordinal, table: plot.table, row: plot.points[0]?.row,
-  });
-  figure.append(source);
-  if (plot.filter) figure.append(node("p", plot.filter));
-  const data = details("Lihat " + plot.points.length + " nilai dan baris sumber");
+  const data = details(en ? "View " + plot.points.length + " values and their sources" :
+    "Lihat " + plot.points.length + " nilai dan sumbernya");
   const wrap = node("div", null, "table-wrap");
+  wrap.tabIndex = 0;
+  wrap.setAttribute("role", "region");
+  wrap.setAttribute("aria-label", title);
   const table = node("table");
+  table.append(node("caption", title, "visually-hidden"));
   const header = table.createTHead().insertRow();
-  for (const label of [plot.x, plot.y + (plot.unit === "number" ? "" : " (" + plot.unit + ")"), "Baris"]) {
+  for (const label of [plot.x, valueAxis, en ? "Source" : "Sumber"]) {
     const column = node("th", label);
     column.scope = "col";
     header.append(column);
   }
   const body = table.createTBody();
-  for (const p of plot.points) {
-    const row = body.insertRow();
-    for (const value of [p.label, p.value]) row.insertCell().textContent = value;
-    row.insertCell().append(documentButton(file, String(p.row), "text-link", {
-      location: plot.table + " · baris " + p.row, table: plot.table, row: p.row,
-    }));
-  }
+  plot.points.forEach((p, i) => {
+    const row = body.insertRow(), label = node("th", p.label);
+    label.scope = "row";
+    row.append(label);
+    row.insertCell().textContent = formattedValues[i];
+    const { linked, target, label: sourceLabel } = sources[i];
+    const source = row.insertCell();
+    if (linked) {
+      const button = documentButton(file, sourceLabel, "text-link", target);
+      button.setAttribute("aria-label", [en ? "Open source" : "Buka sumber", p.label, sourceLabel, file.name].filter(Boolean).join(" · "));
+      source.append(button);
+    } else source.textContent = sourceLabel;
+  });
   wrap.append(table);
   data.append(wrap);
   figure.append(data);
   import("./vendor/upload-chart.js").then(({ renderChart }) => {
-    if (canvas.isConnected) mountedCharts.add(renderChart(canvas, plot));
+    if (canvas.isConnected) mountedCharts.add(renderChart(canvas, plot, {
+      locale, valueAxis, formattedValues, sourceLabels: sources.map(s => s.linked ? s.label : ""),
+    }));
   }).catch(() => {
-    frame.replaceChildren(node("p", "Grafik tidak dapat ditampilkan. Nilai sumber tersedia pada tabel."));
+    frame.className = "chart-status";
+    frame.replaceChildren(node("p", en ? "Chart unavailable. The source values are in the table below." :
+      "Grafik tidak dapat ditampilkan. Nilai sumber tersedia pada tabel di bawah."));
     data.open = true;
   });
   return figure;
@@ -444,7 +429,7 @@ function chartFigure(plot) {
 const actionNames = {
   id: {
     search: "Cari kutipan", summarize: "Ringkas dokumen", compare_documents: "Bandingkan dokumen",
-    investigate: "Telusuri penyebab", annual: "Hitung perubahan tahunan",
+    investigate: "Telusuri penyebab", annual: "Hitung perubahan tahunan", fiscal_compare: "Bandingkan dua tahun fiskal",
     annual_investigate: "Hitung perubahan tahunan dan telusuri penyebabnya", plot: "Buat grafik dari tabel",
     sum: "Hitung total", average: "Hitung rata-rata", minimum: "Cari nilai minimum", maximum: "Cari nilai maksimum",
     reopen: "Buka kembali rujukan", catalog: "Daftar sumber", clarify: "Perjelas pertanyaan",
@@ -453,7 +438,7 @@ const actionNames = {
   },
   en: {
     search: "Search excerpts", summarize: "Summarize documents", compare_documents: "Compare documents",
-    investigate: "Investigate causes", annual: "Compute annual change",
+    investigate: "Investigate causes", annual: "Compute annual change", fiscal_compare: "Compare two fiscal years",
     annual_investigate: "Compute annual change and investigate causes", plot: "Plot table chart",
     sum: "Compute sum", average: "Compute average", minimum: "Find minimum", maximum: "Find maximum",
     reopen: "Reopen citation", catalog: "List sources", clarify: "Clarify question",
@@ -576,6 +561,7 @@ function render(turn) {
   }
   const answer = markdownDocument(turn.text, {
     preserveLines: true,
+    proseLanguage: lang,
     tableLabel: lang === "en" ? "Table in answer" : "Tabel dalam jawaban",
     citation(number, marker) {
       const source = citations.get(number);
@@ -583,6 +569,7 @@ function render(turn) {
     },
   });
   answer.classList.add("chat-markdown");
+  groupChatCitations(answer, lang);
   const header = node("div", null, "answer-header");
   const meta = node("div", null, "answer-meta");
   meta.append(node("div", "Spektrum", "answer-label"));
@@ -619,7 +606,7 @@ function render(turn) {
     wrap.append(table);
     block.append(wrap);
   }
-  if (turn.chart) block.append(chartFigure(turn.chart));
+  if (turn.chart) block.append(chartFigure(turn.chart, lang));
   const legacySearch = ["Kutipan yang sesuai ditemukan di bawah.", "Pencarian lokal menemukan kutipan terkait. Buka sumber di bawah untuk membaca isinya."].includes(turn.text);
   const localSearch = turn.localSearch || legacySearch;
   for (const note of turn.notes ?? []) block.append(node("p", note));
@@ -706,10 +693,8 @@ function locked(flag, note = "") {
     "welcome-attach",
     "question",
     "collection-attach",
-    "enable-gemini",
     "delete",
     "files",
-    "code",
     "panel-attach",
   ])
     $(id).disabled = flag;
@@ -717,29 +702,27 @@ function locked(flag, note = "") {
   $("composer").setAttribute("aria-busy", String(flag));
   for (const control of document.querySelectorAll("#library input, #threads button")) control.disabled = flag;
 }
-async function api(path, body, extra = {}, binary = false, signal) {
+function apiHeaders(body, extra) {
   const headers = { "X-Chat-Token": current().token, ...extra };
-  if ($("code").value.trim()) headers.Authorization = "Bearer " + $("code").value.trim();
+  if (accessToken) headers.Authorization = "Bearer " + accessToken;
   if (!(body instanceof File)) headers["Content-Type"] = "application/json";
-  let res;
+  return headers;
+}
+async function api(path, body, extra = {}, binary = false, signal) {
+  const life = workspaceLife;
+  if (!life) throw Error("Ruang analisis belum aktif.");
+  let res, data;
   try {
-    res = await fetch(new URL(path, base), {
-      method: "POST",
-      headers,
-      body: body instanceof File ? body : JSON.stringify(body),
-      signal,
+    res = await workspaceFetch(new URL(path, base), {
+      method: "POST", headers: apiHeaders(body, extra),
+      body: body instanceof File ? body : JSON.stringify(body), signal,
     });
+    data = binary && res.ok ? await res.blob() : await res.json();
   } catch (error) {
-    if (signal?.aborted) throw error;
-    base = undefined;
-    showConnection();
-    throw Error("Koneksi ke layanan unggahan terputus. Periksa koneksi, lalu coba lagi.");
+    if (life === workspaceLife && !signal?.aborted && error instanceof TypeError) closeWorkspace();
+    throw error;
   }
-  if (binary && res.ok) return res.blob();
-  let data = {};
-  try {
-    data = await res.json();
-  } catch {}
+  life.signal.throwIfAborted();
   if (!res.ok)
     throw Object.assign(Error(
       typeof data.detail === "string"
@@ -748,67 +731,75 @@ async function api(path, body, extra = {}, binary = false, signal) {
     ), { status: res.status });
   return data;
 }
-function rejectAccessCode(error) {
-  if (!status.requiresCode || error.status !== 401) return false;
-  invalidCode = true;
-  showConnection();
-  return true;
+const cancelControls = ["ask-status-cancel", "collection-status-cancel", "source-status-cancel"].map($);
+let chatOperation;
+function runChatOperation(operation) {
+  const controller = new AbortController();
+  return withChatLock((flag) => {
+    if (!flag && chatOperation !== controller) return;
+    chatOperation = flag ? controller : undefined;
+    for (const button of cancelControls) button.hidden = !flag;
+    locked(flag);
+  }, () => operation(controller.signal));
+}
+for (const button of cancelControls) button.onclick = () => chatOperation?.abort();
+async function chatRequest(endpoint, path, body, deadline, signal, extra = {}) {
+  const life = workspaceLife;
+  if (!life || endpoint !== base) throw Error("Ruang analisis belum aktif.");
+  try {
+    const data = await postChatRequest(new URL(path, endpoint), {
+      method: "POST", headers: apiHeaders(body, extra),
+      body: body instanceof File ? body : JSON.stringify(body), signal,
+    }, deadline, workspaceFetch);
+    life.signal.throwIfAborted();
+    return data;
+  } catch (error) {
+    if (error.kind === "disconnected" && life === workspaceLife) closeWorkspace();
+    throw error;
+  }
 }
 async function upload(files) {
   const chat = current();
-  if (busy || !files.length) return;
-  if (checkingService) return preparingUpload();
-  if (!supportsUploads()) {
-    unavailableUpload();
-    return;
-  }
-  if (!canQueryLive()) return requestAccessCode();
+  if (busy || !canQueryLive() || !files.length) return;
+  const life = workspaceLife;
   const opener = document.activeElement;
   const view = activeView;
+  const endpoint = base;
   ++libraryRevision;
-  locked(true);
-  const failures = [];
-  let succeeded = 0;
-  let rejected = false;
-  for (const [index, f] of files.entries()) {
-    const name = f.name;
-    try {
+  const result = await runChatOperation(async (signal) => {
+    const batch = await runUploadBatch(files, (file, index) => {
       setStatus("Memproses berkas " + (index + 1) + " dari " + files.length + "…");
       if (activeView === "berkas") $("collection-status").textContent = $("status").textContent;
-      if (f.size > 8 * 1024 * 1024) throw Error("Ukuran berkas melebihi 8 MiB.");
-      const d = await api("uploads", f, {
+      if (file.size > 8 * 1024 * 1024) throw Error("Ukuran berkas melebihi 8 MiB.");
+      return chatRequest(endpoint, "uploads", file, UPLOAD_TIMEOUT_MS, signal, {
         "Content-Type": "application/octet-stream",
-        "X-Filename": encodeURIComponent(f.name),
-        "X-Use-Google": cloudEnabled(chat) ? "1" : "0",
+        "X-Filename": encodeURIComponent(file.name),
+        "X-Use-Google": "1",
       });
-      const previous = chat.docs.find((x) => x.doc === d.doc);
-      const attachment = { ...d, selected: true };
+    }, (receipt) => {
+      const previous = chat.docs.find((x) => x.doc === receipt.doc);
+      const attachment = { ...receipt, selected: true };
       if (previous) Object.assign(previous, attachment);
       else chat.docs.push(attachment);
       if (chat.title === "Percakapan baru") chat.title = "Percakapan dokumen";
-      succeeded++;
       persist();
       draw();
-    } catch (e) {
-      failures.push(name + " — " + e.message);
-      rejected = rejectAccessCode(e) || rejected;
-    }
-  }
-  const summary = succeeded + " dari " + files.length + " berkas siap ditelusuri.";
-  if (succeeded) chat.turns.push({ upload: { ready: succeeded, total: files.length } });
-  persist();
-  locked(false);
+    });
+    if (life !== workspaceLife) return batch;
+    if (batch.succeeded) chat.turns.push({ upload: { ready: batch.succeeded, total: files.length } });
+    persist();
+    return batch;
+  });
+  if (life !== workspaceLife) return result;
   draw();
-  const feedback = [summary, ...failures].join(" ");
-  if (failures.length) setStatus(feedback);
-  if (activeView === "berkas") $("collection-status").textContent = feedback;
-  if (activeDrawer() === $("sources")) $("source-status").textContent = feedback;
-  if (rejected && activeView === "percakapan") requestAccessCode();
-  else if (activeView === view && document.activeElement === document.body) {
+  const feedback = uploadFeedback(files.length, result);
+  if (result.failures.length) setStatus(feedback);
+  $("collection-status").textContent = feedback;
+  if (activeView === view && (document.activeElement === document.body || cancelControls.includes(document.activeElement))) {
     if (opener !== document.body && opener?.getClientRects().length) opener.focus();
     else if (activeDrawer() === $("sources")) $("panel-attach").focus();
   }
-  return { succeeded, failures };
+  return result;
 }
 function setThinking(active, text = "Menelusuri dokumen…", question = "") {
   const container = $("pending-turn");
@@ -828,76 +819,74 @@ function setThinking(active, text = "Menelusuri dokumen…", question = "") {
     $("welcome").hidden = chat.docs.length > 0 || chat.turns.some(turn => turn.role === "user");
   }
 }
-async function submit(q, { retryingProvider = false } = {}) {
+async function submit(q) {
   const c = current();
-  if (busy || !q.trim() || !canAsk() || (isInterrupted(c) && !retryingProvider)) return;
+  if (busy || !q.trim() || !canAsk()) return;
   const docs = c.docs.filter((d) => d.selected).map((d) => d.doc);
   const previous = c.turns.findLast(turn => Array.isArray(turn.sourceDocs));
   const sameSources = previous?.sourceDocs.length === docs.length && previous.sourceDocs.every(doc => docs.includes(doc));
   const sharePrevious = sameSources && previous.sourceGoogle;
   askFailures.delete(c.token);
   showConnection();
-  locked(true);
-  setThinking(true, "Menelusuri dokumen…", q);
+  const endpoint = base;
+  rememberDraft(c, $("question").value);
   try {
-    const res = await api("uploads/ask", {
-      question: q,
-      previous: sharePrevious ? c.previousUpload : "",
-      previous_answer: sharePrevious ? previous.text?.slice(0, 2800) : undefined,
-      documents: docs,
-      cloud: true,
-      references: sameSources ? c.references ?? [] : [],
+    await runChatOperation(async (signal) => {
+      setThinking(true, "Menelusuri dokumen…", q);
+      const res = await chatRequest(endpoint, "uploads/ask", {
+        question: q,
+        previous: sharePrevious ? c.previousUpload : "",
+        previous_answer: sharePrevious ? previous.text?.slice(0, 2800) : undefined,
+        documents: docs,
+        cloud: true,
+        references: sameSources ? restoredReferences(c.references, previous.citations) : [],
+      }, ASK_TIMEOUT_MS, signal);
+      const uploaded = res.evidence.map((e) => {
+        return {
+          title: `[${e.id}] ${e.name} · ${e.location} · ${e.method}` +
+            (res.used.includes(e.id) ? " · dirujuk" : ""),
+          body: e.body,
+          doc: e.doc,
+          name: e.name,
+          location: e.location,
+          ordinal: e.ordinal,
+          source_key: e.source_key,
+          method: e.method,
+          format: e.format,
+          visual: e.visual,
+          metadata: e.metadata,
+        };
+      });
+      if (!c.turns.some(turn => turn.role === "user")) c.title = truncateTitle(q, 65) || "Percakapan dokumen";
+      c.turns.push({ role: "user", text: q }, {
+        role: "assistant",
+        text: res.text,
+        sourceDocs: docs,
+        sourceGoogle: true,
+        notes: res.notes ?? [],
+        citations: uploaded,
+        chart: res.chart,
+        trace: res.routing,
+      });
+      c.previousUpload = q;
+      c.references = boundedReferences(res.evidence, res.used);
+      $("question").value = "";
+      rememberDraft(c, "");
     });
-    const uploaded = res.evidence.map((e) => {
-      return {
-        title: `[${e.id}] ${e.name} · ${e.location} · ${e.method}` +
-          (res.used.includes(e.id) ? " · dirujuk" : ""),
-        body: e.body,
-        doc: e.doc,
-        name: e.name,
-        location: e.location,
-        ordinal: e.ordinal,
-        source_key: e.source_key,
-        method: e.method,
-        format: e.format,
-        visual: e.visual,
-        metadata: e.metadata,
-      };
-    });
-    if (!c.turns.some(turn => turn.role === "user")) c.title = truncateTitle(q, 65) || "Percakapan dokumen";
-    c.turns.push({ role: "user", text: q }, {
-      role: "assistant",
-      text: res.text,
-      sourceDocs: docs,
-      sourceGoogle: true,
-      notes: res.notes ?? [],
-      citations: uploaded,
-      chart: res.chart,
-      trace: res.routing,
-    });
-    c.previousUpload = q;
-    c.references = res.evidence
-      .filter((e) => Number.isInteger(e.ordinal))
-      .map(({ doc, ordinal, source_key }) => ({ doc, ordinal, source_key }));
-    interruptedChats.delete(c.token);
-    $("question").value = "";
-    rememberDraft(c, "");
   } catch (e) {
-    if (e.status === 503 && supportsUploads()) interruptedChats.add(c.token);
-    // The provider completed this request when verification was the only failure.
-    if (e.status === 502) interruptedChats.delete(c.token);
-    askFailures.set(c.token, e.message);
-    setThinking(false);
-    locked(false);
+    if (base !== endpoint || !canAsk()) return;
+    const feedback = askRecoveryMessage(e);
+    askFailures.set(c.token, feedback);
     drawAttachments();
     showConnection();
-    if (rejectAccessCode(e) && activeView === "percakapan") requestAccessCode();
-    else if (activeView === "percakapan" && !$("retry-ask").hidden) $("retry-ask").focus({ preventScroll: true });
-    else if (activeView === "percakapan" && !activeDrawer() && !preview.open) $("question").focus({ preventScroll: true });
+    if (activeView === "berkas") $("collection-status").textContent = feedback;
+    if (activeDrawer() === $("sources")) $("source-status").textContent = feedback;
+    if (activeView === "percakapan" && !activeDrawer() && !preview.open) $("question").focus({ preventScroll: true });
     return;
+  } finally {
+    if (base === endpoint) setThinking(false);
   }
-  setThinking(false);
-  locked(false);
+  if (base !== endpoint) return;
   persist();
   draw();
   if (activeView === "percakapan" && !activeDrawer() && !preview.open) {
@@ -912,28 +901,19 @@ $("composer").onsubmit = (e) => {
   e.preventDefault();
   submit($("question").value.trim());
 };
-$("retry-ask").onclick = () => submit($("question").value.trim(), { retryingProvider: true });
 $("question").addEventListener("input", () => {
-  const c = current();
-  rememberDraft(c, $("question").value);
-  if (isInterrupted(c)) {
-    interruptedChats.delete(c.token);
-    showConnection();
-  } else {
-    syncSend();
-  }
+  if (!canAsk()) return;
+  rememberDraft(current(), $("question").value);
+  syncSend();
 });
 $("question").onkeydown = (e) => {
   if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
     e.preventDefault();
-    const c = current();
-    submit(e.target.value.trim(), { retryingProvider: isInterrupted(c) });
+    submit(e.target.value.trim());
   }
 };
 function chooseFiles() {
-  if (checkingService) return preparingUpload();
-  if (!supportsUploads()) return unavailableUpload();
-  if (!canQueryLive()) return requestAccessCode();
+  if (busy || !canQueryLive()) return;
   $("files").click();
 }
 for (const id of ["attach", "panel-attach", "welcome-attach", "collection-attach"]) $(id).onclick = chooseFiles;
@@ -952,17 +932,11 @@ for (const type of ["dragover", "drop", "dragleave"])
     if (!Array.from(e.dataTransfer?.types ?? []).includes("Files")) return;
     e.preventDefault();
     if (type === "dragleave" && document.elementFromPoint(e.clientX, e.clientY)) return;
-    const allowed = !busy && !document.querySelector("dialog[open]");
+    const allowed = canQueryLive() && !busy && !document.querySelector("dialog[open]");
     highlightDrop(type === "dragover" && allowed);
     if (type === "dragover") e.dataTransfer.dropEffect = allowed ? "copy" : "none";
     else if (type === "drop" && allowed) upload([...e.dataTransfer.files]);
   });
-$("enable-gemini").onclick = () => {
-  current().cloud = true;
-  persist();
-  showConnection();
-  $("question").focus();
-};
 $("sources-toggle").onclick = $("compose-sources").onclick = () => {
   if (!$("sources").hidden && rightPane === "document" && !narrowLayout.matches) {
     setRightPane("sources");
@@ -983,9 +957,8 @@ $("sidebar-toggle").onclick = () => {
     sidebarCollapsed = !sidebarCollapsed;
   }
   syncSidebar();
-  if (sidebarOverlay) $("nav-close").focus({ preventScroll: true });
+  if (sidebarOverlay) $("sidebar-toggle").focus({ preventScroll: true });
 };
-$("access-settings").onclick = requestAccessCode;
 $("close").onclick = () => {
   if (previewOpen && rightPane === "document" && !narrowLayout.matches) closeDocument(false);
   else panel(false, true);
@@ -1006,7 +979,7 @@ $("nav-close").onclick = $("nav-backdrop").onclick = () => {
   }
 };
 document.addEventListener("keydown", (event) => {
-  if ($("confirm-delete").open || (narrowLayout.matches && preview.open)) return;
+  if (!canQueryLive() || $("confirm-delete").open || (narrowLayout.matches && preview.open)) return;
   const drawer = activeDrawer();
   if (event.key === "Escape") {
     if (drawer === $("sidebar")) {
@@ -1052,12 +1025,13 @@ function activateChat(index) {
   draw();
 }
 function switchChat(index) {
-  if (busy) return;
+  if (busy || !canQueryLive()) return;
   rememberDraft(current(), $("question").value);
   activateChat(index);
   $("question").focus({ preventScroll: true });
 }
 function startChat(title) {
+  if (busy || !canQueryLive()) return;
   closeDocument(false, true);
   rememberDraft(current(), $("question").value);
   const chat = fresh();
@@ -1071,7 +1045,7 @@ $("new").onclick = () => {
   $("question").focus({ preventScroll: true });
 };
 async function deleteChat(chat) {
-  if (busy) return;
+  if (busy || !canQueryLive()) return;
   const index = chats.indexOf(chat);
   const dialog = $("confirm-delete");
   if (index < 0 || dialog.open) return;
@@ -1080,10 +1054,8 @@ async function deleteChat(chat) {
   dialog.showModal();
   await new Promise(resolve => dialog.addEventListener("close", resolve, { once: true }));
   if (dialog.returnValue !== "delete") return;
-  if (checkingService) await connection;
-  if (busy || chats.indexOf(chat) !== index) return;
-  if (chat.docs.length && !supportsUploads()) { unavailableUpload(); return; }
-  if (chat.docs.length && !canQueryLive()) return requestAccessCode();
+  if (busy || !canQueryLive() || chats.indexOf(chat) !== index) return;
+  const life = workspaceLife;
   const openThread = current();
   if (openThread === chat) closeDocument(false, true);
   ++libraryRevision;
@@ -1092,7 +1064,6 @@ async function deleteChat(chat) {
     if (chat.docs.length) await api("uploads/clear", {}, { "X-Chat-Token": chat.token });
     rememberDraft(chat, "");
     askFailures.delete(chat.token);
-    interruptedChats.delete(chat.token);
     for (const cacheKey of visualCache.keys()) {
       if (cacheKey.startsWith(chat.token + ":")) visualCache.delete(cacheKey);
     }
@@ -1111,60 +1082,27 @@ async function deleteChat(chat) {
     if (next && next.getClientRects().length) next.focus({ preventScroll: true });
     else if (openThread === chat) $("question").focus({ preventScroll: true });
   } catch (error) {
+    if (life !== workspaceLife) return;
     locked(false, error.message);
-    if (rejectAccessCode(error) && activeView === "percakapan") requestAccessCode();
     if (activeView === "berkas") $("collection-status").textContent = error.message;
   }
 }
 $("delete").onclick = () => deleteChat(current());
 $("suggest").onclick = $("document-start").onclick = (event) => {
   const question = event.target.closest("button[data-question]")?.dataset.question;
-  if (question && !busy) {
+  if (question && !busy && canQueryLive()) {
     $("question").value = question;
     rememberDraft(current(), question);
     syncSend();
     $("question").focus();
   }
 };
-async function discoverConnection() {
-  base = undefined;
-  status = {};
-  try {
-    const config = await fetch("./live-config.json", { signal: AbortSignal.timeout(5_000) });
-    const { endpoint } = config.ok ? await config.json() : {};
-    const candidate = endpoint ? new URL(endpoint) : new URL("./api/", location.href);
-    if (endpoint) {
-      if (candidate.protocol !== "https:" || candidate.search || candidate.hash) throw Error("Alamat layanan analisis tidak valid.");
-      if (!candidate.pathname.endsWith("/")) candidate.pathname += "/";
-    }
-    if (endpoint || !location.hostname.endsWith(".github.io")) {
-      const response = await fetch(new URL("status", candidate), { signal: AbortSignal.timeout(5_000) });
-      const capabilities = response.ok ? await response.json() : {};
-      if (capabilities.engine) {
-        status = capabilities;
-        base = candidate;
-      }
-    }
-  } catch {}
-  checkingService = false;
-  $("code-label").hidden = !status.requiresCode;
-  draw();
-}
-
-const viewTitles = { percakapan: "Chat dokumen", berkas: "Berkas percakapan" };
+const viewTitles = { percakapan: "Ruang analisis", berkas: "Berkas percakapan" };
 const chatShell = document.querySelector(".chat-shell");
 const workspaceContent = document.querySelector(".workspace-content");
 const chatMain = document.querySelector(".chat-main");
-const connectionButtons = ["retry-connection", "source-retry", "collection-retry"].map($);
-const cloudDescriptions = {
-  question: "cloud-notice",
-  attach: "cloud-notice",
-  "welcome-attach": "cloud-notice",
-  "panel-attach": "cloud-help",
-  "collection-attach": "collection-cloud-notice",
-};
-const narrowLayout = matchMedia("(max-width: 1023px)");
-const compactDesktop = matchMedia("(min-width: 1024px) and (max-width: 1379px)");
+const narrowLayout = matchMedia("(width < 1024px)");
+const compactDesktop = matchMedia("(1024px <= width < 1380px)");
 let activeView, libraryRevision = 0, previewRevision = 0;
 let sidebarCollapsed = false, sidebarOverlay = false, rightPane = "sources", previewOpen = false, previewAbort;
 let reparentingPreview = false;
@@ -1206,7 +1144,7 @@ function drawCollection() {
 }
 
 async function refreshLibrary() {
-  if (!canQueryLive() || !supportsUploads() || busy) return;
+  if (!canQueryLive() || busy) return;
   const revision = ++libraryRevision;
   const chat = current();
   try {
@@ -1227,7 +1165,6 @@ async function refreshLibrary() {
     draw();
   } catch (error) {
     if (revision !== libraryRevision || chat !== current() || busy) return;
-    rejectAccessCode(error);
     if (activeView === "berkas") $("collection-status").textContent = error.message;
   }
 }
@@ -1319,10 +1256,44 @@ function buildPreview(data, target, originalPicture, readingNotes, loadVisual) {
   }
   $("preview-navigation").hidden = parts.length < 2;
   let visuals = [];
+  let figureScroll;
 
   function clearVisuals() {
+    figureScroll?.abort();
+    figureScroll = undefined;
     for (const picture of visuals) picture.dispose();
     visuals = [];
+  }
+
+  function revealCitedFigure(figure) {
+    figure.classList.add("cited-pdf-figure");
+    const controller = new AbortController();
+    figureScroll = controller;
+    const { signal } = controller;
+    const reveal = () => {
+      if (!signal.aborted && body.contains(figure)) {
+        figure.scrollIntoView({ block: "start", inline: "nearest" });
+      }
+    };
+    reveal();
+    // Late-loading images can shift the figure. Stop following once the reader takes over.
+    let frame;
+    const realign = ({ target: image }) => {
+      if (image.tagName !== "IMG" || !(figure.contains(image) ||
+        (figure.compareDocumentPosition(image) & Node.DOCUMENT_POSITION_PRECEDING))) return;
+      if (frame != null) return;
+      frame = requestAnimationFrame(() => {
+        frame = undefined;
+        reveal();
+      });
+    };
+    for (const type of ["load", "error"]) body.addEventListener(type, realign, { signal, capture: true });
+    for (const type of ["wheel", "pointerdown", "touchstart", "keydown"]) {
+      body.addEventListener(type, () => controller.abort(), { signal, passive: true });
+    }
+    signal.addEventListener("abort", () => {
+      if (frame != null) cancelAnimationFrame(frame);
+    }, { once: true });
   }
 
   function renderMarkdownAsset(alt, dest, part) {
@@ -1336,7 +1307,14 @@ function buildPreview(data, target, originalPicture, readingNotes, loadVisual) {
     return picture.figure;
   }
 
-  function showPdfPage(part) {
+  function showPdfPage(part, citedPart) {
+    const metadata = citedPart?.metadata;
+    const citedAsset = metadata?.page === part.page ? metadata?.asset : undefined;
+    let citedFigure;
+    const trackFigure = (dest, figure) => {
+      if (citedAsset && dest === citedAsset && figure) citedFigure ??= figure;
+      return figure;
+    };
     if (part.rotation) body.append(node("p", "Rotasi pada PDF asli " + part.rotation + "°", "reader-grid-title"));
     if (!part.body.trim()) {
       body.append(node("p", "Belum ada teks atau visual yang terbaca pada halaman ini.", "reader-empty"));
@@ -1345,7 +1323,7 @@ function buildPreview(data, target, originalPicture, readingNotes, loadVisual) {
     function appendPageText(text) {
       const section = markdownDocument(text, {
         tableLabel: "Tabel pada " + part.location,
-        image: (alt, dest) => renderMarkdownAsset(alt, dest, part),
+        image: (alt, dest) => trackFigure(dest, renderMarkdownAsset(alt, dest, part)),
       });
       section.classList.add("pdf-markdown");
       body.append(section);
@@ -1354,16 +1332,17 @@ function buildPreview(data, target, originalPicture, readingNotes, loadVisual) {
     let start = 0;
     for (const match of part.body.matchAll(pattern)) {
       const asset = assets.get(match[1]);
-      if (!asset || asset.metadata.page !== part.page) continue;
+      if (!asset?.visual || asset.metadata.page !== part.page) continue;
       const section = part.body.slice(start, match.index).trim();
       if (section) appendPageText(section);
       const picture = previewPicture(asset.visual, signal => loadVisual(asset, signal));
       visuals.push(picture);
-      body.append(picture.figure);
+      body.append(trackFigure(match[1], picture.figure));
       start = match.index + match[0].length;
     }
     const tail = part.body.slice(start).trim();
     if (tail) appendPageText(tail);
+    return citedFigure;
   }
 
   function show(index, rowNumber, citedPart) {
@@ -1388,7 +1367,8 @@ function buildPreview(data, target, originalPicture, readingNotes, loadVisual) {
       visuals.push(visual);
       body.append(visual.figure);
     }
-    if (part.pdfPage) showPdfPage(part);
+    let citedFigure;
+    if (part.pdfPage) citedFigure = showPdfPage(part, citedPart);
     else if (grid && !isMarkdown(data.name)) {
       if (grid.title) body.append(node("p", grid.title, "reader-grid-title"));
       body.append(sheetDocument(grid, locationName(part.location)));
@@ -1398,7 +1378,8 @@ function buildPreview(data, target, originalPicture, readingNotes, loadVisual) {
       }));
     } else body.append(documentText(part.body));
     body.scrollTop = 0;
-    if (part.pdfPage && citedPart) {
+    if (citedFigure) revealCitedFigure(citedFigure);
+    else if (part.pdfPage && citedPart) {
       const tableNumber = /^Halaman \d+ · tabel (\d+)\b/.exec(citedPart.location)?.[1];
       if (tableNumber) {
         const heading = Array.from(body.querySelectorAll(".pdf-markdown :is(h3, h4, h5, h6)"))
@@ -1488,16 +1469,13 @@ function closeDocument(returnToSources = false, forceDispose = false) {
 
 async function openDocument(file, target, opener) {
   const chat = current();
-  if (checkingService) await connection;
-  if (chat !== current()) return;
-  if (!supportsUploads()) return unavailableUpload();
-  if (!canQueryLive()) return requestAccessCode();
+  if (!canQueryLive()) return;
   previewAbort?.abort();
   const controller = new AbortController();
   previewAbort = controller;
   const revision = ++previewRevision;
   previewOpen = true;
-  const active = () => previewOpen && revision === previewRevision && chat === current();
+  const active = () => canQueryLive() && previewOpen && revision === previewRevision && chat === current();
   disposePreview?.();
   disposePreview = undefined;
   previewOpener = opener;
@@ -1554,6 +1532,7 @@ async function openDocument(file, target, opener) {
       markdownDownload.textContent = hasIllustrations ? "Unduh teks + gambar" : "Unduh ringkasan teks";
       markdownDownload.disabled = false;
       const downloadMarkdown = async (button, page) => {
+        if (!active()) return;
         const selected = page && data.pages.find(part => part.page === page);
         const packaged = page
           ? data.passages.some(part => part.metadata?.asset && part.metadata.page === page)
@@ -1588,7 +1567,7 @@ async function openDocument(file, target, opener) {
       $("preview-download-status").textContent = "";
       try {
         const blob = pictureBlob ?? await api("uploads/original", { doc: file.doc }, {}, true);
-        downloadBlob(blob, data.name);
+        if (active()) downloadBlob(blob, data.name);
       } catch (error) {
         if (active()) $("preview-download-status").textContent = error.message;
       } finally {
@@ -1633,6 +1612,7 @@ function syncDrawers() {
 }
 
 function showView(view, focus = false) {
+  if (!canQueryLive()) return;
   activeView = Object.hasOwn(viewTitles, view) ? view : "percakapan";
   for (const id of Object.keys(viewTitles)) $(id).hidden = id !== activeView;
   for (const link of $("sidebar").querySelectorAll("[data-view]")) {
@@ -1657,7 +1637,7 @@ function showView(view, focus = false) {
   if (!previewOpen) panel(false);
   if (focus) $(activeView).querySelector("h1").focus({ preventScroll: true });
   drawCollection();
-  if (!checkingService) refreshLibrary();
+  refreshLibrary();
 }
 
 function openChat() {
@@ -1668,6 +1648,7 @@ function openChat() {
 }
 
 narrowLayout.addEventListener("change", () => {
+  if (!canQueryLive()) return;
   showThreads(false);
   mountReader();
   syncSidebar();
@@ -1690,29 +1671,162 @@ document.querySelector(".skip-link").onclick = (event) => {
   event.preventDefault();
   $(event.currentTarget.hash.slice(1)).focus();
 };
-$("code").addEventListener("input", () => {
+
+// No history, draft, or document token is read until both checks have passed.
+// A code belongs only to the origin whose public status requested it.
+const gate = $("engine-gate"), retry = $("gate-retry"), code = $("code");
+const offlineMessage = "Percakapan dan berkas tersedia saat Gemini terhubung.";
+let needsProviderProbe = false;
+const outageKey = key + "-provider-outage";
+function gateState(message = offlineMessage, checking = false) {
+  $("gate-message").textContent = message;
+  retry.disabled = checking;
+  code.disabled = checking;
+  retry.textContent = checking ? "Memeriksa…" : "Periksa kembali";
+}
+function closeWorkspace(message = offlineMessage) {
+  const life = workspaceLife;
+  workspaceLife = undefined;
+  base = undefined;
+  accessToken = "";
+  probe?.abort(); probe = undefined;
+  life?.abort();
   ++libraryRevision;
-  invalidCode = false;
-  showConnection();
-});
-$("code").addEventListener("change", refreshLibrary);
-for (const button of connectionButtons) button.onclick = async () => {
-  checkingService = true;
-  showConnection();
-  if (activeView === "berkas") $("collection-status").textContent = "Memeriksa layanan unggahan…";
-  connection = discoverConnection();
-  await connection;
-  if (activeView === "berkas") $("collection-status").textContent = supportsUploads() ? "Layanan unggahan terhubung." : "Layanan unggahan belum terhubung.";
-  refreshLibrary();
-  if (document.activeElement !== document.body) return;
-  if (!button.hidden) button.focus();
-  else $(activeView === "berkas" ? "collection-attach" : $("sources").hidden ? "question" : "panel-attach").focus();
+  chatShell.hidden = chatShell.inert = document.querySelector(".skip-link").hidden = true;
+  gate.hidden = false;
+  if (life) {
+    chatOperation?.abort(); chatOperation = undefined;
+    for (const button of cancelControls) button.hidden = true;
+    $("pending-turn").hidden = true;
+    $("pending-user").textContent = "";
+    if ($("confirm-delete").open) $("confirm-delete").close("cancel");
+    closeDocument(false, true);
+    panel(false); showThreads(false);
+    for (const chart of mountedCharts) chart.destroy();
+    for (const visual of mountedVisuals) visual.dispose();
+    mountedCharts.clear(); mountedVisuals.clear(); visualCache.clear();
+    for (const id of ["messages", "library", "threads", "file-groups", "preview-body"]) $(id).replaceChildren();
+    $("question").value = "";
+    $("gate-title").focus({ preventScroll: true });
+  }
+  document.title = "Ruang analisis · Spektrum";
+  gateState(message);
+}
+async function workspaceFetch(url, options) {
+  const life = workspaceLife;
+  if (!life || !base || new URL(url).origin !== base.origin) throw Error("Ruang analisis belum aktif.");
+  const signal = options.signal ? AbortSignal.any([options.signal, life.signal]) : life.signal;
+  try {
+    const res = await fetchApi(url, { ...options, signal });
+    signal.throwIfAborted();
+    if (res.status === 503) {
+      // Lock on headers, even if a failed response body stalls. A fresh probe
+      // is inexpensive on explicit retry and also covers older, untyped 503s.
+      needsProviderProbe = true;
+      try { sessionStorage.setItem(outageKey, base.origin); } catch {}
+      closeWorkspace();
+    } else if (res.status === 401 || res.status === 403) {
+      code.value = "";
+      code.setAttribute("aria-invalid", "true");
+      closeWorkspace("Akses ditolak. Periksa kode akses, lalu coba kembali.");
+    }
+    return res;
+  } catch (error) {
+    if (life === workspaceLife && !signal.aborted) closeWorkspace();
+    throw error;
+  }
+}
+function accessSettings(origin) {
+  if (codeOrigin !== origin) { code.value = ""; code.removeAttribute("aria-invalid"); }
+  codeOrigin = origin;
+  $("code-label").hidden = !origin;
+  $("code-help").textContent = origin ? "Gunakan kode dari pengelola layanan " + origin + "." : "";
+}
+async function discoverConnection(focus = false) {
+  if (probe || workspaceLife) return;
+  if (navigator.onLine === false) return closeWorkspace("Perangkat sedang offline. Sambungkan kembali untuk membuka ruang analisis.");
+  const attempt = new AbortController();
+  probe = attempt;
+  const signal = AbortSignal.any([attempt.signal, AbortSignal.timeout(15_000)]);
+  const options = { cache: "no-store", signal };
+  gateState("Memeriksa koneksi ke Gemini…", true);
+  try {
+    const config = await fetch("./live-config.json", { ...options, redirect: "error" });
+    if (!config.ok) throw Error();
+    const candidate = apiBaseFor(await config.json(), location.href);
+    if (!candidate) throw Error();
+    const response = await fetchApi(new URL("status", candidate), options);
+    if (!response.ok) throw Error();
+    const s = await response.json();
+    signal.throwIfAborted();
+    if (!s || typeof s.engine !== "string" || !s.engine.trim() || typeof s.requiresCode !== "boolean" ||
+        (candidate.origin !== location.origin && !s.requiresCode)) throw Error();
+    accessSettings(s.requiresCode ? candidate.origin : undefined);
+    if (s.model !== true || s.indexed !== true || s.uploads !== true) return gateState();
+    const token = s.requiresCode ? code.value.trim() : "";
+    if (s.requiresCode && !token) {
+      gateState("Masukkan kode akses untuk membuka ruang analisis.");
+      if (focus) code.focus();
+      return;
+    }
+    let verifyProvider = needsProviderProbe;
+    try { verifyProvider ||= sessionStorage.getItem(outageKey) === candidate.origin; } catch {}
+    const ready = await fetchApi(new URL(verifyProvider ? "ready?probe=true" : "ready", candidate), {
+      ...options, method: "POST", headers: token ? { Authorization: "Bearer " + token } : {},
+    });
+    signal.throwIfAborted();
+    if (ready.status === 401 || ready.status === 403) {
+      code.setAttribute("aria-invalid", "true");
+      gateState("Kode akses ditolak. Periksa kode dari pengelola layanan.");
+      code.focus(); return;
+    }
+    if (!ready.ok) {
+      if (ready.status === 503) {
+        needsProviderProbe = true;
+        try { sessionStorage.setItem(outageKey, candidate.origin); } catch {}
+      }
+      throw Error();
+    }
+    const result = await ready.json();
+    signal.throwIfAborted();
+    if (result?.ready !== true || typeof result.probed !== "boolean" || (verifyProvider && !result.probed)) throw Error();
+    if (verifyProvider) {
+      needsProviderProbe = false;
+      try { sessionStorage.removeItem(outageKey); } catch {}
+    }
+    base = candidate; accessToken = token; workspaceLife = new AbortController();
+    code.removeAttribute("aria-invalid");
+    restoreSession();
+    $("question").value = drafts.get(current().token) ?? "";
+    chatShell.hidden = chatShell.inert = document.querySelector(".skip-link").hidden = false;
+    gate.hidden = true;
+    $("source-settings").hidden = !s.requiresCode;
+    $("collection-status").textContent = "";
+    locked(false); mountReader(); syncSidebar(); syncRightPaneTabs();
+    showView(location.hash.slice(1), focus);
+    draw();
+    if (activeView !== "berkas") refreshLibrary();
+  } catch {
+    if (probe === attempt) closeWorkspace();
+  } finally {
+    if (probe === attempt) probe = undefined;
+  }
+}
+// Inert and hidden protect keyboard/pointer navigation. Also reject synthetic
+// workspace events and late picker events while locked (including boot).
+for (const type of ["click", "input", "change", "submit"]) document.addEventListener(type, event => {
+  if (!canQueryLive() && !gate.contains(event.target)) {
+    event.preventDefault(); event.stopImmediatePropagation();
+  }
+}, true);
+$("gate-form").onsubmit = event => { event.preventDefault(); discoverConnection(true); };
+code.oninput = () => code.removeAttribute("aria-invalid");
+$("source-settings").onclick = () => {
+  if (!canQueryLive() || busy) return;
+  closeWorkspace("Periksa kode akses untuk membuka ruang analisis kembali.");
+  code.focus();
 };
-connection = discoverConnection();
-connection.then(refreshLibrary);
-$("question").value = drafts.get(current().token) ?? "";
-mountReader();
-syncSidebar();
-syncRightPaneTabs();
-showView(location.hash.slice(1));
-draw();
+window.addEventListener("offline", () => closeWorkspace("Perangkat sedang offline. Sambungkan kembali untuk membuka ruang analisis."));
+window.addEventListener("pagehide", () => closeWorkspace());
+window.addEventListener("pageshow", event => { if (event.persisted) discoverConnection(); });
+discoverConnection();

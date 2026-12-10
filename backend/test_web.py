@@ -4,6 +4,7 @@ import json
 import os
 import tempfile
 import unittest
+from contextlib import contextmanager
 from pathlib import Path
 from unittest.mock import patch
 
@@ -11,20 +12,44 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from . import app as service
+from . import gemini, uploads
 from .access import access_code
 from .gemini import ProviderUnavailable
+from .schema import Interpretation, Plan
 from .store import EvidenceQueryError
+
+
+@contextmanager
+def mock_online_engine():
+    """Exercise the real readiness gate/cache without allowing SDK network calls."""
+    gemini.readiness.reset()
+    try:
+        with (
+            patch.dict(os.environ, GEMINI_API_KEY="test-no-network"),
+            patch.object(gemini, "probe_provider") as probe,
+            patch.object(gemini.genai, "Client", side_effect=AssertionError("Unexpected provider call")),
+        ):
+            yield probe
+    finally:
+        gemini.readiness.reset()
+
+
+def fake_embeddings(texts):
+    return [[0.01] * uploads.DIM for _ in texts]
 
 
 class WebTest(unittest.TestCase):
     def test_native_pdf_export_contains_one_heading_per_page_without_ocr(self):
-        from . import uploads
         from .test_ingest_media import excerpt_pdf
 
         with (
             tempfile.TemporaryDirectory() as folder,
             patch.object(service, "database", Path(folder) / "db"),
             patch.dict(os.environ, SPEKTRUM_ACCESS_CODE="test-only"),
+            mock_online_engine(),
+            patch.object(uploads, "organize_page", side_effect=lambda client, model, n, body: body),
+            patch.object(uploads, "select_figures", return_value={}),
+            patch.object(uploads, "embed", side_effect=fake_embeddings),
             patch.object(
                 uploads,
                 "ocr",
@@ -49,6 +74,8 @@ class WebTest(unittest.TestCase):
     def test_upload_library_opens_only_originals_from_this_conversation(self):
         source = b"Wilayah,Unit\nUtara,13\nSelatan,21"
         with (
+            mock_online_engine(),
+            patch.object(uploads, "embed", side_effect=fake_embeddings),
             tempfile.TemporaryDirectory() as folder,
             patch.object(service, "database", Path(folder) / "db"),
             patch.dict(os.environ, SPEKTRUM_ACCESS_CODE="test-only"),
@@ -64,6 +91,8 @@ class WebTest(unittest.TestCase):
                 headers=owner | {"X-Filename": "wilayah.csv"},
                 content=source,
             )
+            self.assertEqual(response.status_code, 200, response.text)
+            self.assertEqual(response.json()["model"], uploads.MODEL)
             doc = {"doc": response.json()["doc"]}
             self.assertEqual(
                 http.post("/api/uploads/library", headers=owner).json()[0]["name"],
@@ -165,6 +194,7 @@ class WebTest(unittest.TestCase):
             tempfile.TemporaryDirectory() as folder,
             patch.object(service, "database", Path(folder) / "db"),
             patch.dict(os.environ, SPEKTRUM_ACCESS_CODE="test-only"),
+            mock_online_engine(),
             patch.object(
                 service,
                 "DecisionAgent",
@@ -215,7 +245,7 @@ class WebTest(unittest.TestCase):
             ).json()
             self.assertEqual(unavailable["plan"]["intent"], "unknown")
 
-    def test_authentication_offline_ranking_and_evidence(self):
+    def test_authentication_agent_ranking_and_evidence(self):
         plan = {
             "intent": "ranking",
             "ranking_basis": "change",
@@ -226,23 +256,37 @@ class WebTest(unittest.TestCase):
         payload = {
             "question": "Urutkan kenaikan nominal pendapatan",
             "context": plan,
-            "preview_plan": plan,
+            # A contradictory browser preview must never determine the result.
+            "preview_plan": plan | {"intent": "unknown", "ranking_basis": "value"},
         }
         with (
             tempfile.TemporaryDirectory() as folder,
             patch.object(service, "database", Path(folder) / "db"),
-            patch.dict(os.environ, GEMINI_API_KEY="", SPEKTRUM_ACCESS_CODE="test-only"),
+            patch.dict(os.environ, SPEKTRUM_ACCESS_CODE="test-only"),
+            mock_online_engine() as metadata,
+            patch.object(service, "DecisionAgent") as factory,
             TestClient(service.app) as http,
         ):
             self.assertEqual(
                 http.get("/api/status").json()["engine"], "SurrealDB embedded"
             )
-            self.assertEqual(http.post("/api/ask", json=payload).status_code, 401)
             auth = {"Authorization": "Bearer test-only"}
+            with patch.dict(os.environ, GEMINI_API_KEY=""):
+                self.assertEqual(http.post("/api/ask", json=payload).status_code, 401)
+                missing = http.post("/api/ask", headers=auth, json=payload)
+            self.assertEqual(missing.status_code, 503, missing.text)
+            self.assertEqual(missing.json()["code"], "engine_not_configured")
+            metadata.assert_not_called()
+            factory.assert_not_called()
+            agent = factory.return_value
+            agent.decide.return_value = Plan.model_validate(plan)
+            agent.routing = {"model": "fixture", "choice": "ranking"}
             response = http.post("/api/ask", headers=auth, json=payload)
             self.assertEqual(response.status_code, 200, response.text)
             out = response.json()
-            self.assertEqual(out["routing"]["source"], "local_rules")
+            self.assertEqual(out["plan"]["intent"], "ranking")
+            self.assertEqual(out["routing"], agent.routing)
+            agent.decide.assert_called_once()
             self.assertEqual(len(out["result"]["citations"]), 10)
             ranking_trail = out["trail"]
             doc = {
@@ -251,6 +295,9 @@ class WebTest(unittest.TestCase):
                 "metric": "revenue",
                 "year": 2025,
             }
+            agent.decide.return_value = Plan.model_validate(doc)
+            agent.routing = {"model": "fixture", "choice": "document"}
+            agent.explain.return_value = Interpretation(commentary="Lihat kutipan sumber.", evidence_ids=[1])
             response = http.post(
                 "/api/ask",
                 headers=auth,
@@ -264,7 +311,8 @@ class WebTest(unittest.TestCase):
             self.assertEqual(response.status_code, 200, response.text)
             out = response.json()
             self.assertIn(3, [c["page"] for c in out["result"]["citations"]])
-            self.assertIn("Mode lokal", out["result"]["notes"][0])
+            self.assertIn("Lihat kutipan sumber. [1]", out["result"]["notes"])
+            agent.explain.assert_called_once()
             response = http.post(
                 "/api/ask",
                 headers=auth,
@@ -288,31 +336,17 @@ class WebTest(unittest.TestCase):
             self.assertEqual(len(replay.json()["result"]["citations"]), 10)
             self.assertEqual(http.get("/").status_code, 200)
             self.assertEqual(http.get("/.env").status_code, 404)
+            agent.decide.side_effect = ProviderUnavailable("offline")
+            for preview in (plan, None):
+                with self.subTest(preview=preview):
+                    failure = http.post("/api/ask", headers=auth, json=payload | {"preview_plan": preview})
+                    self.assertEqual(failure.status_code, 503, failure.text)
+                    self.assertEqual(failure.json()["code"], "provider_unavailable")
+                    self.assertNotIn("result", failure.json())
             with (
-                patch.dict(os.environ, GEMINI_API_KEY="offline", MODEL_ID="offline"),
-                patch.object(service, "DecisionAgent") as agent,
+                patch.object(service, "run", side_effect=EvidenceQueryError("offline")),
+                self.assertLogs(service.logger, "ERROR"),
             ):
-                agent.return_value.decide.side_effect = ProviderUnavailable("offline")
-                fallback = http.post("/api/ask", headers=auth, json=payload)
-                self.assertEqual(fallback.status_code, 200, fallback.text)
-                out = fallback.json()
-                self.assertEqual(
-                    out["routing"],
-                    {"source": "local_rules", "fallback": "gemini_unavailable"},
-                )
-                self.assertEqual(len(out["result"]["citations"]), 10)
-                self.assertEqual(
-                    http.post(
-                        "/api/ask", headers=auth, json=payload | {"preview_plan": None}
-                    ).status_code,
-                    502,
-                )
-                with (
-                    patch.object(
-                        service, "run", side_effect=EvidenceQueryError("offline")
-                    ),
-                    self.assertLogs(service.logger, "ERROR"),
-                ):
-                    unavailable = http.post("/api/ask", headers=auth, json=payload)
-                self.assertEqual(unavailable.status_code, 503)
-                self.assertIn("Indeks", unavailable.json()["detail"])
+                unavailable = http.post("/api/ask", headers=auth, json=payload)
+            self.assertEqual(unavailable.status_code, 503)
+            self.assertIn("Indeks", unavailable.json()["detail"])

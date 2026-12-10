@@ -43,8 +43,8 @@ class ChartToolTest(unittest.TestCase):
         self.assertEqual(
             chart["points"],
             [
-                {"label": "Q1", "value": "12", "row": 2},
-                {"label": "Q2", "value": "33", "row": 4},
+                {"label": "Q1", "value": "12", "row": 2, "column": 3, "cell": "C2", "ordinal": 0},
+                {"label": "Q2", "value": "33", "row": 4, "column": 3, "cell": "C4", "ordinal": 0},
             ],
         )
         self.assertEqual(chart["doc"], self.doc)

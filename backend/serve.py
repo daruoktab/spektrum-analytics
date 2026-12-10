@@ -23,7 +23,7 @@ def main():
     load_dotenv(Path(__file__).resolve().parents[1] / ".env")
     if (
         args.vm or not ipaddress.ip_address(args.host).is_loopback
-    ) and not access_code():
+    ) and not (access_code() or "").strip():
         parser.error("Set SPEKTRUM_ACCESS_CODE before exposing the API.")
     uvicorn.run(
         "backend.app:app",

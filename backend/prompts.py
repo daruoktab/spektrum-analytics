@@ -20,7 +20,13 @@ def normalize_language(lang: str | None) -> str:
 OCR_PROMPT = (
     "Transcribe all visible text exactly in reading order while preserving the original language, "
     "spelling, numbers, units, dates, headings, names, and technical terms as close to the source as possible. "
-    "Output clean GitHub-Flavored Markdown only: no preamble, no closing remarks, no commentary, and no code fences. "
+    "Extract and arrange the content as clean GitHub-Flavored Markdown in this same pass: no preamble, "
+    "closing remarks, commentary, HTML, or code fences. Preserve the page's actual reading order; read a "
+    "multi-column layout one column at a time unless the layout is a table. Use heading levels only for "
+    "visible titles and subheadings, join soft line wraps within a paragraph, leave blank lines between "
+    "blocks, and retain visible list nesting, chart labels, captions, and footnotes. Do not invent a heading "
+    "or summarize repeated or difficult content. Use a Markdown table only when the source cells and "
+    "their alignment are clear; otherwise preserve the visible text in reading order. "
     "For tables, every row must start and end with `|`, have the exact same number of columns as the header, "
     "and contain no blank lines inside the table. "
     "Mark illegible text as [tidak terbaca] for Indonesian text or [unreadable] for English text. "
@@ -108,6 +114,32 @@ def conversation_prompt(action: str, lang: str = DEFAULT_LANGUAGE) -> str:
     return prompt
 
 
+_ANSWER_STYLE = {
+    "id": (
+        " Jawab inti pertanyaan pada kalimat pertama. Gunakan hanya konteks yang mengubah jawaban; "
+        "banyaknya bukti bukan alasan menambah detail yang tidak ditanyakan. "
+        "Untuk pertanyaan sederhana, biasanya cukup satu paragraf pendek. Untuk beberapa bagian, pisahkan per topik "
+        "dengan satu baris kosong Markdown dan satu gagasan per paragraf (1–3 kalimat), atau gunakan daftar singkat. "
+        "Pakai tabel ringkas jika pengguna membandingkan beberapa nilai atau periode. Beri rincian tambahan "
+        "hanya jika diminta atau jika dibutuhkan untuk menjelaskan batas bukti. Jangan mengulang jawaban "
+        "dalam pembuka dan kesimpulan, mengulang nama berkas panjang, atau menambahkan ringkasan sumber yang tidak diminta. "
+        "Tempatkan sitasi yang paling langsung di dekat klaim; gabungkan sitasi hanya jika keduanya benar-benar diperlukan. "
+        "Bedakan fakta eksplisit dari inferensi dan pertahankan satuan, periode, serta cakupan yang diminta."
+    ),
+    "en": (
+        " Put the direct answer in the first sentence. Use only context that changes the answer; "
+        "having more evidence is not a reason to add unrelated detail. "
+        "For a simple question, one short paragraph is usually enough. For multiple parts, separate topics "
+        "with a blank Markdown line and one idea per paragraph (1–3 sentences), or use a short list. "
+        "Use a compact table when comparing several values or periods. Add detail only when requested "
+        "or needed to explain a material evidence limitation. Do not repeat the answer as both an introduction "
+        "and a conclusion, repeat long filenames, or add unrequested source summaries. "
+        "Put the strongest direct citation next to its claim; combine citations only when genuinely complementary. "
+        "Separate explicit facts from inference and preserve the requested units, dates, and scope."
+    ),
+}
+
+
 def synthesis_prompt(
     action: str | None, *, can_search: bool, lang: str = DEFAULT_LANGUAGE
 ) -> str:
@@ -115,8 +147,9 @@ def synthesis_prompt(
     lang = normalize_language(lang)
     if lang == "en":
         prompt = (
-            "Answer the user's question in natural English, leading with the key finding that directly answers the question. "
-            "Address all parts of the question insofar as the sources support them and provide a substantive conclusion, not just a list of quotes. "
+            "Answer the user's question in natural English. Address all requested parts supported by the sources, "
+            "rather than listing quotes."
+            + _ANSWER_STYLE["en"] + " "
             + _SAFEGUARDS["en"]
             + " Use only the supplied evidence, charts, or verified calculations. "
             "Never sum top-k snippets as if they represent a whole table; rely on verified table calculations or exact table rows. "
@@ -124,6 +157,9 @@ def synthesis_prompt(
             "state honestly that the information was not found in the selected documents and explain what evidence is missing. "
             "If a requested file name is not among berkas_terpilih, state clearly that it is not found in the selected sources rather than guessing from unrelated files. "
             "Visual metadata and location markers are not image pixels; use inspect_visual when image or chart contents must be read. "
+            "For a reconciliation show each sourced operand, sign, total and difference for the same period and units. "
+            "A blank, suppressed value, or unavailable comparison is not zero. Never derive a total from a rate without its denominator. "
+            "If an item's label and parenthesis disagree, quote both from that exact item, not an adjacent one; do not choose a year without independent evidence. "
             "Attach citation numbers [n] inline to every claim supported by a passage and include those numbers in evidence_ids. "
             "State clearly which parts cannot yet be answered and what evidence is missing."
         )
@@ -143,7 +179,7 @@ def synthesis_prompt(
         if action == "annual":
             prompt += " Use figures and periods from hasil_terverifikasi. Explain the direction of change and pattern across available periods without recalculating."
         if action == "compare_documents":
-            prompt += " Compare findings across each file and explain if the evidence is not directly comparable."
+            prompt += " Compare the requested findings, not entire files. Note any material difference in units, periods, or scope."
         if action in {"investigate", "annual_investigate"}:
             prompt += (
                 " Compare the metric, entity, and period discussed in the report with the queried change. "
@@ -162,8 +198,9 @@ def synthesis_prompt(
         return prompt
 
     prompt = (
-        "Jawab pertanyaan pengguna dalam bahasa Indonesia yang alami dengan temuan utama di awal. "
-        "Jawab semua bagian pertanyaan sejauh sumber mendukungnya dan berikan kesimpulan yang menjawab pertanyaan, bukan sekadar daftar kutipan. "
+        "Jawab pertanyaan pengguna dalam bahasa Indonesia yang alami. Jawab semua bagian yang diminta dan didukung sumber, "
+        "bukan sekadar mencantumkan daftar kutipan."
+        + _ANSWER_STYLE["id"] + " "
         + _SAFEGUARDS["id"]
         + " Gunakan hanya bukti, grafik, atau perhitungan yang diberikan. "
         "Jangan menjumlahkan cuplikan top-k seolah mewakili seluruh tabel; andalkan perhitungan tabel terverifikasi atau baris tabel asli. "
@@ -171,6 +208,9 @@ def synthesis_prompt(
         "nyatakan dengan jujur bahwa informasi tersebut tidak ditemukan dalam dokumen terpilih dan jelaskan bukti apa yang kurang. "
         "Jika nama berkas yang ditanyakan tidak ada dalam berkas_terpilih, nyatakan dengan jelas bahwa berkas tersebut tidak ditemukan di sumber terpilih dan jangan menebak dari berkas lain. "
         "Metadata atau penanda lokasi visual bukan piksel gambar; gunakan inspect_visual bila isi gambar atau grafik perlu dibaca. "
+        "Untuk rekonsiliasi, tunjukkan setiap komponen bersumber, tanda, jumlah dan selisih dalam periode dan satuan yang sama. "
+        "Sel kosong, angka yang tidak dipublikasikan, atau pembanding yang tidak tersedia bukan nol. Jangan hitung total dari rasio tanpa penyebutnya. "
+        "Jika label dan keterangan dalam kurung bertentangan, kutip keduanya dari item persis yang diminta, bukan item tetangga; jangan pilih tahun tanpa bukti independen. "
         "Cantumkan nomor [n] pada klaim yang didukung kutipan dan masukkan nomor itu ke evidence_ids. "
         "Nyatakan bagian yang belum bisa dijawab dan bukti apa yang kurang."
     )
@@ -191,7 +231,7 @@ def synthesis_prompt(
         prompt += " Pakai angka dan periode dari hasil_terverifikasi. Jelaskan arah perubahan dan pola dari periode yang tersedia, tanpa menghitung ulang."
     if action == "compare_documents":
         prompt += (
-            " Bandingkan temuan setiap berkas dan jelaskan jika bukti tidak sebanding."
+            " Bandingkan hanya temuan yang ditanyakan, bukan seluruh berkas. Sebutkan perbedaan satuan, periode, atau cakupan yang membuatnya tidak sebanding."
         )
     if action in {"investigate", "annual_investigate"}:
         prompt += (
@@ -367,6 +407,10 @@ _MESSAGES = {
         "id": "Perubahan per tahun belum bisa dihitung dari lampiran terpilih. Diperlukan seri untuk metrik yang sama dengan nilai per tahun.",
         "en": "The annual change could not be calculated from the selected attachments. A series for the same metric with annual values is required.",
     },
+    "fiscal_compare_unavailable": {
+        "id": "Perbandingan belum bisa dihitung. Pilih satu workbook yang memuat kedua tahun dan sebutkan satu metrik yang tepat.",
+        "en": "This comparison could not be calculated. Select one workbook that contains both years and specify one exact metric.",
+    },
     "insufficient_evidence": {
         "id": "Kutipan yang tersedia belum cukup untuk mendukung jawaban.",
         "en": "The available excerpts are not yet sufficient to support an answer.",
@@ -446,6 +490,10 @@ _FALLBACK_NOTES = {
     "invalid_synthesis": {
         "id": "Sintesis Gemini belum menghasilkan kutipan yang dapat diverifikasi.",
         "en": "Gemini synthesis did not produce verifiable citations.",
+    },
+    "refinement_unverified": {
+        "id": "Penelusuran tambahan belum menghasilkan rujukan terverifikasi. Jawaban terakhir yang lolos pemeriksaan tetap ditampilkan.",
+        "en": "The additional search did not produce verifiable citations. The last validated answer is still shown.",
     },
     "plot_unavailable": {
         "id": "Gemini tidak dapat menyiapkan pemilihan kolom grafik.",

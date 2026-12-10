@@ -15,7 +15,7 @@ def evidence_numbers(text):
     }
 
 
-def run(ask: Ask, agent, store):
+def run(ask: Ask, agent, store, *, require_agent=False):
     plan, ref, referenced = resolve_reference(ask)
     if plan is None:
         plan = agent.decide(ask)
@@ -133,6 +133,8 @@ def run(ask: Ask, agent, store):
             try:
                 explanation = agent.explain(payload)
             except ProviderUnavailable:
+                if require_agent:
+                    raise
                 result["notes"].append(
                     "Sintesis tidak tersedia. Hasil perhitungan dan kutipan sumber tetap tersedia."
                 )
