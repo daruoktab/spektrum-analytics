@@ -1,16 +1,19 @@
-import test from "node:test";
+import { existsSync } from "node:fs";
+import { test as run } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { catalog, valid, metrics } from "../docs/lib/catalog.js";
 import { localPlan } from "../docs/lib/planner.js";
 import { answer, answerFromTrail } from "../docs/lib/analysis.js";
 import { modelPlan } from "../server/model.mjs";
+const hasReference = existsSync(new URL("../data/reference/financials.json", import.meta.url));
+const test = hasReference ? run : run.skip;
 const load = (k) =>
   JSON.parse(
-    readFileSync(new URL("../docs/data/" + k + ".json", import.meta.url)),
+    readFileSync(new URL("../data/reference/" + k + ".json", import.meta.url)),
   );
-const facts = load("financials"),
-  db = catalog(facts, load("sources"), load("passages"));
+const facts = hasReference ? load("financials") : [];
+const db = hasReference ? catalog(facts, load("sources"), load("passages")) : null;
 const ctx = {
   ticker: "TLKM",
   year: 2025,

@@ -2,9 +2,11 @@
 import { DatabaseSync } from "node:sqlite";
 import { readFileSync } from "node:fs";
 import { findEvidenceSql } from "../server/evidence-sql.mjs";
-import { liveQuery } from "../server/live-query.mjs";
+import { liveQuery, referenceSchema } from "../server/live-query.mjs";
 import { localPlan } from "../docs/lib/planner.js";
-import { schema } from "../server/live-query.mjs";
+const readReference = name => JSON.parse(readFileSync(new URL("../data/reference/" + name + ".json", import.meta.url), "utf8"));
+const reference = { sources: readReference("sources"), metadata: readReference("passages") };
+const schema = referenceSchema(reference.sources);
 const sql = new DatabaseSync(":memory:");
 const indexPath = findEvidenceSql();
 if (!indexPath)
@@ -80,7 +82,7 @@ const cases = [
 let failures = 0;
 for (const [name, q, check] of cases) {
   const p = localPlan(q, base, schema);
-  const a = await liveQuery(database, p, q, "Bandingkan pendapatan EXCL", null);
+  const a = await liveQuery(database, p, q, "Bandingkan pendapatan EXCL", null, reference);
   const ok = check(a);
   if (!ok) failures++;
   console.log(

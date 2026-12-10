@@ -9,7 +9,10 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def read(name):
-    return json.loads((ROOT / "docs/data" / name).read_text(encoding="utf8"))
+    try:
+        return json.loads((ROOT / "data/reference" / name).read_text(encoding="utf8"))
+    except FileNotFoundError:
+        return []
 
 
 SOURCES = {s["ticker"]: s for s in read("sources.json")}

@@ -3,7 +3,6 @@
 import csv
 import hashlib
 import io
-import json
 import re
 import shutil
 import subprocess
@@ -31,7 +30,7 @@ from pypdf import PdfReader, PdfWriter
 from pypdf.errors import PdfReadError
 from pypdf.generic import ContentStream, DictionaryObject
 
-from .build import DOCS, extract_facts
+from .build import extract_facts
 from .excel_drawings import excel_drawings
 from .excel_regions import (
     MAX_COLUMNS,
@@ -42,7 +41,13 @@ from .excel_regions import (
     text_blocks,
 )
 from .schema import METRICS
-from .upload_reconciliation import accounting_checks, conflict_items, render_check, statement_operands
+from .tools import SOURCES
+from .upload_reconciliation import (
+    accounting_checks,
+    conflict_items,
+    render_check,
+    statement_operands,
+)
 
 FORMATS = {
     ".ppt",
@@ -63,7 +68,7 @@ MAX_CHUNKS = 120
 MAX_OCR_CALLS = 6
 IDX_SOURCES = {
     source["sha256"].lower(): source
-    for source in json.loads((DOCS / "sources.json").read_bytes())
+    for source in SOURCES.values()
 }
 
 
@@ -969,7 +974,7 @@ def extract(name, data, ocr=None, *, markdown_sections=None, pdf_info=None):
             if text.strip():
                 # Table layout can insert adjacent columns mid-parenthesis. Recover only
                 # exact numbered items present in the PDF's ordered text, never join guesses.
-                if re.search(r'\b(?:[12]H|H[12]|Q[1-4])\s+(?:19|20)\d{2}\s*\(', text, re.I):
+                if re.search(r'\b(?:[12]H|H[12]|Q[1-4])\s+(?:19|20)\d{2}\s*\(', text, re.IGNORECASE):
                     in_layout = set(conflict_items(text))
                     for item, quote in dict.fromkeys(conflict_items(page.extract_text() or '')):
                         if (item, quote) not in in_layout and len(extra_pdf_items) < MAX_CHUNKS:

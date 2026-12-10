@@ -125,7 +125,7 @@ Sebagai bagian dari alur unggahan, server mengekstrak teks dan tabel dari PDF be
 
 ## Membangun ulang paket dan indeks
 
-Jalankan `python -m backend.bundle` dengan interpreter `.venv` untuk membangun ZIP. Perintah ini menyusun snapshot paket dari data publik di `docs/data/`.
+Jalankan `python -m backend.bundle` dengan interpreter `.venv` untuk membangun ZIP. Paket bawaan berisi aplikasi. Untuk membuat paket terpisah yang menyertakan korpus dan snapshot lokal, jalankan `python -m backend.bundle --with-reference` setelah menyiapkan `data/reference/`.
 
 Untuk mengaktifkan snapshot dengan ekstraksi PDF lengkap pada instance sendiri, sediakan lima workbook dan lima PDF sesuai manifest di `data/raw/idx/` pada direktori aplikasi, lalu jalankan perintah berikut dan mulai ulang layanan.
 
@@ -134,6 +134,6 @@ Untuk mengaktifkan snapshot dengan ekstraksi PDF lengkap pada instance sendiri, 
 .venv/bin/python -m backend.build
 ```
 
-Ekstraksi arsip PDF membutuhkan Poppler. Opsi `--ocr` menggunakan Windows OCR pada Windows atau Tesseract pada Linux. Di Linux, `OCR_LANG` memilih paket bahasa yang terpasang. Aplikasi dapat melayani indeks yang sudah dibangun tanpa alat ekstraksi tersebut. Kedua edisi snapshot memuat 70 fakta keuangan. [Manifest workbook](../docs/data/sources.json) · [Manifest paparan](../docs/data/passages.json)
+Ekstraksi arsip PDF membutuhkan Poppler. Opsi `--ocr` menggunakan Windows OCR pada Windows atau Tesseract pada Linux. Di Linux, `OCR_LANG` memilih paket bahasa yang terpasang. Aplikasi dapat melayani indeks yang sudah dibangun tanpa alat ekstraksi tersebut. Kedua edisi snapshot memuat 70 fakta keuangan. Manifest lokal ada di `data/reference/sources.json` dan `data/reference/passages.json`.
 
-Paket VM menyertakan ekstrak sumber publik dan dokumen olahan dari `docs/`. Untuk menyediakan salinan dokumen penerbit melalui rute `/evidence/`, simpan workbook dan paparan sesuai manifest di `data/raw/idx/` dan dokumen arsip tambahan di `data/raw/telkom/`. Pertahankan nama berkas dari katalog. [Katalog Arsip Telkom](../docs/data/telkom-library.json)
+Paket referensi opsional menyertakan ekstrak dan dokumen olahan dari `data/reference/`. Untuk menyediakan salinan dokumen penerbit melalui rute `/evidence/`, simpan workbook dan paparan sesuai manifest di `data/raw/idx/` dan dokumen arsip tambahan di `data/raw/telkom/`. Pertahankan nama berkas dari katalog. Katalog lokal ada di `data/reference/telkom-library.json`.

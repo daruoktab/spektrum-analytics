@@ -1,15 +1,11 @@
-# Sumber data Spektrum
+# Penyimpanan data lokal Spektrum
 
-Repositori Spektrum menyertakan data korpus referensi berupa fakta keuangan, kutipan pendek, dan ekstrak dengan rujukan ke sumber penerbit. Berkas ini dipakai untuk membangun dan menguji indeks referensi. Koleksi pada ruang chat diisi dari berkas yang diunggah ke percakapan. Berkas lokal untuk membangun ulang indeks disimpan di `data/raw/` dan diabaikan Git.
+GitHub menyimpan kode, antarmuka, dan dokumentasi. Ruang chat dimulai dengan koleksi kosong dan membaca berkas yang diunggah ke percakapan.
 
-| Data publik | Isi |
+| Folder lokal | Isi |
 | --- | --- |
-| [Manifest workbook](../docs/data/sources.json) | Ticker, nama berkas, tautan unduh BEI, dan SHA-256 untuk lima workbook tahunan FY2025. |
-| [Fakta keuangan](../docs/data/financials.json) | Angka FY2024 dan FY2025 dalam miliar rupiah beserta nilai asli, satuan, sheet, dan sel. |
-| [Manifest paparan](../docs/data/passages.json) dan [kutipan publik](../docs/data/public-excerpts.json) | Berkas PDF, halaman fisik, tahun publikasi, tahun yang dibahas, dan kutipan yang dipakai pada situs publik. |
-| [Seri ARPU](../docs/data/arpu-telkomsel.json) | Lima nilai kuartalan dari halaman 10 Public Expose Live TLKM 2026. |
-| [Katalog Arsip Telkom](../docs/data/telkom-library.json) | Dokumen penerbit, ekstrak sumber publik, dan dokumen olahan Spektrum. |
+| `data/reference/` | Korpus contoh opsional. Berisi manifest, ekstrak Telkom dan BEI, seri ARPU, serta paket contoh. Dipakai oleh API referensi dan pengujian yang memerlukan korpus. |
+| `data/raw/` | Salinan asli workbook dan laporan yang dikumpulkan untuk membangun indeks referensi. |
+| `data/index/` | Penyimpanan SurrealDB, termasuk data lampiran, serta snapshot dan indeks yang dihasilkan saat aplikasi dijalankan. |
 
-Untuk membangun ulang fakta publik, simpan lima workbook di `data/raw/idx/` dengan nama `filename` dari manifest workbook. Jalankan `./scripts/import-idx.ps1` dengan PowerShell 7 dari direktori proyek.
-
-Untuk membangun indeks teks PDF dari salinan lengkap, letakkan lima PDF dari manifest paparan di `data/raw/idx/`. Simpan salinan dokumen penerbit tambahan dari Arsip Telkom di `data/raw/telkom/` sesuai properti `file` pada katalog. Gunakan nama pada manifest agar tautan `/evidence/` dapat membuka berkas sumber. [Pembangunan ulang indeks](../backend/VM.md#membangun-ulang-paket-dan-indeks)
+Instalasi baru dapat langsung memakai ruang chat dengan unggahan sendiri. Jika memiliki salinan korpus lama dari `docs/data/`, tempatkan isinya di `data/reference/`. Untuk membangun ulang indeks referensi, simpan workbook dan laporan sesuai manifest di `data/raw/idx/` dan jalankan langkah pada panduan backend. [Pembangunan ulang indeks](../backend/VM.md#membangun-ulang-paket-dan-indeks)

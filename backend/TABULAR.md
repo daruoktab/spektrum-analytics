@@ -4,13 +4,13 @@ Spektrum menyimpan isi dan lokasi tabel agar hasil perhitungan dapat diperiksa. 
 
 ## Workbook BEI
 
-1. Parser memeriksa SHA-256 setiap workbook terhadap manifest. Sheet `1000000` menyediakan mata uang IDR, satuan juta atau miliar, serta akhir periode FY2025 dan FY2024. [Parser workbook](build.py) · [Manifest](../docs/data/sources.json)
+1. Parser memeriksa SHA-256 setiap workbook terhadap manifest. Sheet `1000000` menyediakan mata uang IDR, satuan juta atau miliar, serta akhir periode FY2025 dan FY2024. [Parser workbook](build.py) · Manifest lokal `data/reference/sources.json`
 2. Parser memeriksa sheet konsolidasian `3210000`, `3311000`, dan `3312000` yang tersedia. Header fiskal di B4:C4 menentukan tahun setiap kolom, termasuk jika urutannya bertukar. Neraca menggunakan posisi akhir periode (*instant*), sedangkan laba rugi menggunakan periode pelaporan (*duration*).
 3. Mulai baris lima, parser mencocokkan label kolom D dengan kamus tujuh pos, lalu membaca nilai dari B:C. Nilai dalam juta dibagi 1.000. Parser menyimpan nilai dalam miliar rupiah bersama nilai dan satuan asli, label, berkas, sheet, dan sel. Kombinasi tahun dan pos yang berulang ditolak. Setiap workbook harus menghasilkan 14 fakta unik.
-4. Snapshot publik mengambil fakta yang sudah diekstrak dari `financials.json`. Snapshot lengkap memeriksa workbook asli. Saat workbook unggahan cocok dengan checksum pada manifest, aplikasi menyimpan tujuh grid asli, masing-masing berisi dua nilai tahun fiskal pada satu baris fisik B:C. Grid mempertahankan header periode, satuan sumber, dan koordinat sel. Kutipan juga menampilkan nilai yang dinormalisasi ke miliar rupiah. Sel dari lembar yang terlihat diindeks sebagai teks tambahan dengan kuota per lembar dalam batas 120 potongan per berkas. Peringatan menyebut cakupan yang dipotong. [Fakta keuangan](../docs/data/financials.json) · [Parser unggahan](ingest.py)
+4. Snapshot publik mengambil fakta yang sudah diekstrak dari `financials.json`. Snapshot lengkap memeriksa workbook asli. Saat workbook unggahan cocok dengan checksum pada manifest, aplikasi menyimpan tujuh grid asli, masing-masing berisi dua nilai tahun fiskal pada satu baris fisik B:C. Grid mempertahankan header periode, satuan sumber, dan koordinat sel. Kutipan juga menampilkan nilai yang dinormalisasi ke miliar rupiah. Sel dari lembar yang terlihat diindeks sebagai teks tambahan dengan kuota per lembar dalam batas 120 potongan per berkas. Peringatan menyebut cakupan yang dipotong. Fakta lokal `data/reference/financials.json` · [Parser unggahan](ingest.py)
 5. SurrealDB memberi fakta indeks unik menurut emiten, tahun, dan metrik, serta menyimpan relasi ke periode sebelumnya dan workbook sumber. Rencana tervalidasi menjalankan SurrealQL berparameter. Peringkat perubahan memakai selisih nominal. Perbandingan antar tahun menampilkan perubahan persentase jika nilai periode awal positif. [Skema indeks](store.py) · [Operasi laporan](tools.py)
 
-Alamat seperti `3312000!B6` dapat muncul pada beberapa workbook. Bukti menyertakan identitas berkas bersama alamat sel, nilai asli, dan satuannya. [Fakta keuangan](../docs/data/financials.json)
+Alamat seperti `3312000!B6` dapat muncul pada beberapa workbook. Bukti menyertakan identitas berkas bersama alamat sel, nilai asli, dan satuannya. Fakta lokal `data/reference/financials.json`
 
 ## Tabel unggahan
 

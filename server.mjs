@@ -9,21 +9,24 @@ import { findEvidenceSql } from "./server/evidence-sql.mjs";
 import { liveQuery } from "./server/live-query.mjs";
 import { DatabaseSync } from "node:sqlite";
 const root = fileURLToPath(new URL("./docs/", import.meta.url));
-const db = catalog(
-  ...(await Promise.all(
-    ["financials", "sources", "passages"].map(async (name) =>
-      JSON.parse(
-        await readFile(resolve(root, "data/" + name + ".json"), "utf8"),
-      ),
-    ),
-  )),
+const reference = resolve(root, "../data/reference");
+async function readReference(name) {
+  try {
+    return JSON.parse(await readFile(resolve(reference, name + ".json"), "utf8"));
+  } catch (error) {
+    if (error.code === "ENOENT") return [];
+    throw error;
+  }
+}
+const [facts, sources, metadata, archive] = await Promise.all(
+  ["financials", "sources", "passages", "telkom-library"].map(readReference),
 );
+const db = catalog(facts, sources, metadata);
 const raw = resolve(root, "../data/raw");
 const evidenceFiles = new Map();
 for (const { filename } of [...db.sources, ...db.passages]) {
   if (filename) evidenceFiles.set(filename, resolve(raw, "idx", filename));
 }
-const archive = JSON.parse(await readFile(resolve(root, "data/telkom-library.json"), "utf8"));
 for (const entry of archive) {
   if (entry.original && !evidenceFiles.has(entry.file)) {
     evidenceFiles.set(entry.file, resolve(raw, "telkom", entry.file));
@@ -110,6 +113,8 @@ async function handleRequest(req, res, model, database) {
         return send(415, "{}");
       if (!modelConfigured(model))
         return send(503, '{"error":"Model belum dikonfigurasi."}');
+      if (!sources.length)
+        return send(503, '{"error":"Korpus referensi lokal belum tersedia."}');
       if (url.pathname === "/api/ask" && !indexed)
         return send(503, '{"error":"Indeks bukti tidak tersedia."}');
       let body = "";
@@ -145,6 +150,7 @@ async function handleRequest(req, res, model, database) {
               payload.question,
               payload.previousQuestion ?? "",
               model,
+              { sources, metadata },
             ),
           ),
         );

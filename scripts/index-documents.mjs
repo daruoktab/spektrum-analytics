@@ -10,7 +10,7 @@ import {
 import { tmpdir } from "node:os";
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
-const metadata = JSON.parse(readFileSync("docs/data/passages.json", "utf8"));
+const metadata = JSON.parse(readFileSync("data/reference/passages.json", "utf8"));
 const binary =
   process.env.PDFTOTEXT ||
   (existsSync("C:/Program Files/Git/ucrt64/bin/pdftotext.exe")

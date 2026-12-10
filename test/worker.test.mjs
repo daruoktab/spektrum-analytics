@@ -74,14 +74,11 @@ test("Worker passes validated model scope as SQL parameters and returns evidence
       ],
     }),
   );
-  const facts = JSON.parse(
-    await (
-      await import("node:fs/promises")
-    ).readFile(
-      new URL("../docs/data/financials.json", import.meta.url),
-      "utf8",
-    ),
-  );
+  const source = { ticker: "TLKM", filename: "fixture.xlsx", url: "https://portfolio.example/fixture.xlsx" };
+  const facts = [2025, 2024].map((year, index) => ({
+    ticker: source.ticker, year, metric: "revenue", value: index ? 149967 : 146742,
+    sheet: "Laporan", cell: index ? "C6" : "B6",
+  }));
   const db = {
     prepare: (sql) => ({
       bind: (...params) => ({
@@ -97,7 +94,7 @@ test("Worker passes validated model scope as SQL parameters and returns evidence
       }),
     }),
   };
-  const res = await worker.fetch(request("fixture-only"), { ...env, DB: db });
+  const res = await worker.fetch(request("fixture-only"), { ...env, DB: db, REFERENCE_CATALOG: { sources: [source], metadata: [] } });
   assert.equal(res.status, 200);
   const body = await res.text();
   assert.ok(!body.includes(env.GEMINI_API_KEY));

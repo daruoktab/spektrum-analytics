@@ -1,5 +1,6 @@
-"""Package the application with a reference snapshot built from public assets."""
+"""Package the application, optionally including the local reference corpus."""
 
+import argparse
 import json
 from pathlib import Path, PurePosixPath
 from tempfile import TemporaryDirectory
@@ -8,7 +9,7 @@ from zipfile import ZIP_DEFLATED, ZipFile
 from .build import ROOT, build
 
 
-def public_files():
+def public_files(*, with_reference=False):
     paths = {
         Path(name)
         for name in (
@@ -26,13 +27,6 @@ def public_files():
             "docs/live-config.json",
             "docs/vendor/LICENSES.txt",
             "docs/vendor/upload-chart.js",
-            "docs/data/arpu-telkomsel.json",
-            "docs/data/financials.json",
-            "docs/data/passages.json",
-            "docs/data/public-excerpts.json",
-            "docs/data/sources.json",
-            "docs/data/telkom-kit.zip",
-            "docs/data/telkom-library.json",
             "scripts/ocr-page.ps1",
         )
     }
@@ -50,18 +44,25 @@ def public_files():
             if not f.name.startswith(".")
         )
 
-    catalog = json.loads((ROOT / "docs/data/telkom-library.json").read_bytes())
-    for entry in catalog:
-        if source_path := entry.get("path"):
-            path = PurePosixPath(source_path)
-            if (
-                path.parent.as_posix() not in {"data/telkom", "data/telkom-publik"}
-                or path.name != entry["file"]
-                or path.name.startswith(".")
-                or "\\" in source_path
-            ):
-                raise ValueError(f"Unexpected public archive path: {path}")
-            paths.add(Path("docs") / path)
+    if with_reference:
+        reference = Path("data/reference")
+        catalog = json.loads((ROOT / reference / "telkom-library.json").read_bytes())
+        for name in (
+            "arpu-telkomsel.json", "financials.json", "passages.json",
+            "public-excerpts.json", "sources.json", "telkom-kit.zip", "telkom-library.json",
+        ):
+            paths.add(reference / name)
+        for entry in catalog:
+            if source_path := entry.get("path"):
+                path = PurePosixPath(source_path)
+                if (
+                    path.parent.as_posix() not in {"data/telkom", "data/telkom-publik"}
+                    or path.name != entry["file"]
+                    or path.name.startswith(".")
+                    or "\\" in source_path
+                ):
+                    raise ValueError(f"Unexpected reference archive path: {path}")
+                paths.add(reference.joinpath(*path.parts[1:]))
 
     for path in sorted(paths):
         source = ROOT / path
@@ -70,20 +71,25 @@ def public_files():
         yield path, source
 
 
-def bundle():
-    out = ROOT / "dist" / "spektrum-vm.zip"
+def bundle(*, with_reference=False):
+    name = "spektrum-vm-with-reference.zip" if with_reference else "spektrum-vm.zip"
+    out = ROOT / "dist" / name
     out.parent.mkdir(exist_ok=True)
     with TemporaryDirectory(dir=out.parent) as staging:
         snapshot = Path(staging) / "evidence.json"
-        build(None, None, snapshot, public=True)
+        if with_reference:
+            build(None, None, snapshot, public=True)
         pending = Path(staging) / out.name
         with ZipFile(pending, "w", ZIP_DEFLATED) as archive:
-            for path, source in public_files():
+            for path, source in public_files(with_reference=with_reference):
                 archive.write(source, path)
-            archive.write(snapshot, "data/index/evidence.json")
+            if with_reference:
+                archive.write(snapshot, "data/index/evidence.json")
         pending.replace(out)
     print(out)
 
 
 if __name__ == "__main__":
-    bundle()
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--with-reference", action="store_true")
+    bundle(with_reference=parser.parse_args().with_reference)

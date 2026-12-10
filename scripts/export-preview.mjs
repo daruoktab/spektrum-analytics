@@ -2,7 +2,7 @@
 import {readFileSync,writeFileSync} from "node:fs";
 const read=p=>JSON.parse(readFileSync(p,"utf8"));
 const {chunks}=read("data/index/pages.json");
-const manifest=read("docs/data/passages.json");
+const manifest=read("data/reference/passages.json");
 const sources=new Map(manifest.map(d=>[d.filename,d]));
 const excerpts=[];
 const milestones=/\b(?:januari|februari|maret|april|mei|juni|juli|agustus|september|oktober|november|desember)\s+20\d{2}\b/i;
@@ -22,5 +22,5 @@ for(const chunk of chunks){
     publicationYear:source.publicationYear,url:source.url,source_note:source.source_note,
     extraction:chunk.extraction,excerpt:words.slice(best,best+24).join(" ")});
 }
-writeFileSync("docs/data/public-excerpts.json",JSON.stringify(excerpts)+"\n");
+writeFileSync("data/reference/public-excerpts.json",JSON.stringify(excerpts)+"\n");
 console.log(excerpts.length+" source excerpts exported");

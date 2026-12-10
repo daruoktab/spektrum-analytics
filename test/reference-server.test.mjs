@@ -1,9 +1,12 @@
+import { existsSync } from "node:fs";
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { DatabaseSync } from 'node:sqlite';
-import test from 'node:test';
+import { test as run } from 'node:test';
 import { createReferenceServer } from '../server.mjs';
 
+const hasReference = existsSync(new URL("../data/reference/sources.json", import.meta.url));
+const test = hasReference ? run : run.skip;
 const request = globalThis.fetch;
 const context = {ticker: 'TLKM', year: 2025, metric: 'revenue', intent: 'overview'};
 const body = JSON.stringify({question: 'Berapa pendapatan TLKM?', context});

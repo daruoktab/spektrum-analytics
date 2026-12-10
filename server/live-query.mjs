@@ -2,18 +2,17 @@ import { GEMINI_CHAT_URL } from "./model.mjs";
 import { documentNote } from "./grounding.mjs";
 import { catalog } from "../docs/lib/catalog.js";
 import { answer } from "../docs/lib/analysis.js";
-import sources from "../docs/data/sources.json" with { type: "json" };
-import metadata from "../docs/data/passages.json" with { type: "json" };
-export const schema = {
+export const referenceSchema = (sources) => ({
   years: [2024, 2025],
   tickers: sources.map((s) => s.ticker),
-};
+});
 export async function liveQuery(
   database,
   plan,
   question,
   previousQuestion,
   model,
+  { sources, metadata },
 ) {
   const trace = [],
     rows = [],
@@ -77,7 +76,7 @@ export async function liveQuery(
           .filter(
             (w) =>
               w.length > 2 &&
-              !schema.tickers.includes(w.toUpperCase()) &&
+              !sources.some((source) => source.ticker === w.toUpperCase()) &&
               !"apa yang bagaimana menurut dokumen dalam dari untuk kenapa mengapa dengan paparan publik tentang"
                 .split(" ")
                 .includes(w),

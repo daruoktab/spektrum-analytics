@@ -29,7 +29,7 @@ from pypdf.generic import (
     NameObject,
 )
 
-DATA = Path(__file__).resolve().parents[1] / "docs" / "data"
+DATA = Path(__file__).resolve().parents[1] / "data" / "reference"
 OUTPUT = DATA / "telkom"
 LABEL = "Spektrum, olahan dari sumber publik"
 TITLE = "Basis data Telkom Indonesia (TLKM)"

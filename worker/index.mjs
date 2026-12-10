@@ -1,7 +1,7 @@
 import { modelPlan } from "../server/model.mjs";
 import { accessCode } from "../server/access.mjs";
 import { valid } from "../docs/lib/catalog.js";
-import { schema, liveQuery } from "../server/live-query.mjs";
+import { referenceSchema, liveQuery } from "../server/live-query.mjs";
 export default {
   async fetch(request, env) {
     const origin = request.headers.get("Origin");
@@ -33,6 +33,10 @@ export default {
       return send({ error: "Permintaan JSON tidak valid." }, 400);
     }
     const { question, context, previousQuestion = "" } = payload ?? {};
+    const reference = env.REFERENCE_CATALOG;
+    if (!Array.isArray(reference?.sources) || !reference.sources.length || !Array.isArray(reference.metadata))
+      return send({ error: "Katalog referensi belum dikonfigurasi." }, 503);
+    const schema = referenceSchema(reference.sources);
     if (
       typeof question !== "string" ||
       !question.trim() ||
@@ -44,7 +48,7 @@ export default {
       return send({ error: "Pertanyaan atau konteks tidak valid." }, 400);
     try {
       const plan = await modelPlan(question, context, schema, env);
-      return send(await liveQuery(env.DB, plan, question, previousQuestion, env));
+      return send(await liveQuery(env.DB, plan, question, previousQuestion, env, reference));
     } catch {
       return send(
         {

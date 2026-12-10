@@ -7,7 +7,7 @@ const literal = (v) =>
     : typeof v === "number"
       ? String(v)
       : "'" + String(v).replaceAll("'", "''") + "'";
-const facts = load("docs/data/financials.json"),
+const facts = load("data/reference/financials.json"),
   { chunks } = load("data/index/pages.json");
 const fields = [
   "ticker",

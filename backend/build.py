@@ -15,7 +15,7 @@ from openpyxl import load_workbook
 ROOT = Path(__file__).resolve().parents[1]
 RAW = ROOT / "data/raw/idx"
 INDEX = ROOT / "data/index"
-DOCS = ROOT / "docs/data"
+DOCS = ROOT / "data/reference"
 LABELS = {
     "Sales and revenue": "revenue",
     "Total profit (loss)": "profit",

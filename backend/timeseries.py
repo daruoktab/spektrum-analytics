@@ -7,7 +7,7 @@ from pathlib import Path
 
 from pydantic import BaseModel, Field, model_validator
 
-DATA = Path(__file__).resolve().parents[1] / "docs/data/arpu-telkomsel.json"
+DATA = Path(__file__).resolve().parents[1] / "data/reference/arpu-telkomsel.json"
 
 SCHEMA = """
 DEFINE TABLE operating_series SCHEMAFULL;

@@ -1,5 +1,4 @@
 import hmac
-import json
 import logging
 import os
 from contextlib import ExitStack, asynccontextmanager
@@ -14,11 +13,18 @@ from fastapi.staticfiles import StaticFiles
 from . import timeseries, uploads
 from .access import access_code, configure_pages_cors
 from .agent import run
-from .gemini import DecisionAgent, ProviderUnavailable, check_provider, readiness, model_enabled, require_engine
+from .gemini import (
+    DecisionAgent,
+    ProviderUnavailable,
+    check_provider,
+    model_enabled,
+    readiness,
+    require_engine,
+)
 from .gemini import close_clients as close_gemini_clients
 from .schema import Ask
 from .store import EvidenceQueryError, EvidenceStore
-from .tools import DOCUMENTS, ROOT, SOURCES, EvidenceMismatch
+from .tools import DOCUMENTS, ROOT, SOURCES, EvidenceMismatch, read
 
 load_dotenv(ROOT / ".env")
 database = Path(os.getenv("SPEKTRUM_DB") or ROOT / "data/index/spektrum.surrealkv")
@@ -55,7 +61,7 @@ files = {
     name: raw / name
     for name in set(DOCUMENTS) | {s["filename"] for s in SOURCES.values()}
 }
-for entry in json.loads((ROOT / "docs/data/telkom-library.json").read_bytes()):
+for entry in read("telkom-library.json"):
     name = entry["file"]
     if entry.get("original") and Path(name).name == name:
         files.setdefault(name, ROOT / "data/raw/telkom" / name)
@@ -122,6 +128,8 @@ def require_store():
     # The optional reference API loads its own snapshot on first use.
     with corpus_lock:
         if app.state.store is None:
+            if not SOURCES or not DOCUMENTS or not timeseries.DATA.is_file():
+                raise HTTPException(503, "Korpus referensi lokal belum tersedia.")
             if not seed.is_file():
                 from .build import build
 

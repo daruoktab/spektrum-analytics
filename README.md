@@ -69,7 +69,7 @@ Aplikasi dan demo memakai **FastAPI + SurrealDB embedded**. Lampiran dan indeks 
 | [docs/chat.html](docs/chat.html) | Percakapan, koleksi berkas pribadi, dan grafik dari data unggahan. |
 | [scripts/import-idx.ps1](scripts/import-idx.ps1) | Membangun ulang fakta untuk korpus referensi dari workbook BEI. |
 
-API korpus referensi menyediakan indeks terpisah untuk pengujian kueri terstruktur, relasi sumber, dan seri waktu. Koleksi agen dokumen dibangun dari berkas yang diunggah ke percakapan. [Struktur dan sumber data](data/README.md) · [Konfigurasi](backend/VM.md)
+Koleksi agen dokumen dibangun dari berkas yang diunggah ke percakapan. Korpus contoh untuk API referensi, relasi sumber, dan seri waktu disimpan secara lokal di `data/reference/`. Di GitHub, folder `data/` hanya berisi penjelasan struktur penyimpanan. [Struktur dan sumber data](data/README.md) · [Konfigurasi](backend/VM.md)
 
 Ketika bukti awal belum cukup, Hydrogen dapat mengirim hingga dua permintaan baca terstruktur. Backend menjalankan permintaan pada lampiran terpilih dalam percakapan yang sama. Alat dapat mendaftar bagian, mencari teks, membuka bagian beserta konteks di sekitarnya, membaca rentang baris tabel asli, atau memeriksa gambar. Hasilnya kembali ke model beserta lokasi sumber. [Alat dokumen](backend/document_tools.py)
 

@@ -1,5 +1,6 @@
 *.docx
-!docs/data/telkom/*.docx
+/docs/data/
+/data/reference/
 online-retail.zip
 data/raw/
 .~lock.*#

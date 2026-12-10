@@ -24,7 +24,7 @@ jobs:
           SPEKTRUM_API_ENDPOINT: ${{ vars.SPEKTRUM_API_ENDPOINT }}
         run: |
           mkdir "$RUNNER_TEMP/spektrum-pages"
-          git archive HEAD:docs | tar -x -C "$RUNNER_TEMP/spektrum-pages"
+          git archive HEAD:docs | tar --exclude=data --exclude='data/*' -x -C "$RUNNER_TEMP/spektrum-pages"
           node scripts/pages-config.mjs "$RUNNER_TEMP/spektrum-pages/live-config.json"
       - uses: actions/upload-pages-artifact@v3
         with:
