@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { apiBaseFor } from '../docs/lib/api-endpoint.js';
 import * as recovery from '../docs/lib/chat-recovery.js';
+import { describeComponents, fileCategory } from '../docs/lib/workspace-files.js';
 
 const read = name => readFileSync(new URL('../docs/' + name, import.meta.url), 'utf8');
 const html = read('chat.html');
@@ -37,7 +38,7 @@ function app({status=()=>Response.json(configOK), ready=()=>Response.json({ready
   get('.chat-shell').hidden = get('.chat-shell').inert = true;
   dom.querySelector=get; dom.getElementById=get; dom.body=new Element(); dom.createElement=()=>new Element();
   const stored = new Map(session);
-  const ctx = { ...recovery, apiBaseFor, document:dom, window:win, navigator:{onLine:true}, location:new URL('https://demo.example/chat.html#berkas'),
+  const ctx = { ...recovery, apiBaseFor, describeComponents, fileCategory, document:dom, window:win, navigator:{onLine:true}, location:new URL('https://demo.example/chat.html#berkas'),
     AbortController, AbortSignal, URL, crypto, File, ...timers, matchMedia:()=>new Element(),
     sessionStorage:{getItem:k=>{reads.push(k);return stored.get(k);},setItem:(k,v)=>stored.set(k,v),removeItem:k=>stored.delete(k)},
     fetch:async()=>Response.json(config()), fetchApi:async(url,options)=>{
@@ -188,12 +189,22 @@ test('deleting a non-active chat clears its exact token even without a local upl
   assert.equal(JSON.parse(a.stored.get(key)).chats.length, 1);
 });
 
-test('query status comes from this request and ignores late updates after cancellation', async () => {
+test('no manual stop-waiting action is offered while a request runs', () => {
+  assert.doesNotMatch(html, /Berhenti menunggu|(?:ask|source|collection)-status-cancel/i);
+});
+
+test('a pending ask ignores repeated submits and late progress after the workspace closes', async t => {
   let next, stage='routing'; const askReply=deferred(), late=deferred();
   const timers={setTimeout:cb=>(next=cb,1),clearTimeout:()=>{next=null;}};
   const a=app({timers,request:(url)=>url.pathname.endsWith('/ask')?askReply.promise:
     url.pathname.endsWith('/progress')?(stage === 'late' ? late.promise : Response.json({stage})):Response.json([])});
+  t.after(() => a.closeWorkspace());
   await a.boot; await tick(); a.get('question').value='Halo'; const pending=a.submit('Halo');
+  assert.equal(a.get('send').disabled,true);
+  a.get('question').onkeydown({key:'Enter',target:a.get('question'),preventDefault(){}});
+  a.get('composer').onsubmit({preventDefault(){}});
+  await a.upload([new File(['x'],'x.txt')]);
+  assert.equal(a.calls.filter(c=>c.url.pathname==='/api/uploads').length,0);
   const label=()=>a.get('thinking-text').textContent;
   assert.equal(label(),'Mengirim pertanyaan…');
   await next(); assert.equal(label(),'Memahami pertanyaan…');
@@ -204,9 +215,36 @@ test('query status comes from this request and ignores late updates after cancel
   assert.deepEqual(JSON.parse(progress.options.body),{request_id:id});
   stage='calculation'; await next(); assert.equal(label(),'Menghitung dari tabel…');
   stage='unrecognized'; await next(); assert.equal(label(),'Menunggu jawaban…');
-  stage='late'; const delayed=next(); a.get('ask-status-cancel').onclick(); await pending;
+  stage='late'; const delayed=next(); a.win.dispatchEvent(new Event('pagehide')); await pending;
+  assert.equal(ask.options.signal.aborted,true);
+  await a.retry(); await tick();
   late.resolve(Response.json({stage:'synthesis'})); await delayed;
+  askReply.resolve(Response.json({text:'Stale answer',evidence:[],used:[]})); await tick();
   assert.equal(a.get('pending-turn').hidden,true); assert.equal(label(),''); assert.equal(next,null);
   assert.equal(a.calls.filter(c=>c.url.pathname.endsWith('/ask')).length,1);
-  assert.equal(a.get('question').value,'Halo'); askReply.resolve(Response.json({}));
+  assert.equal(a.current().turns.length,0); assert.equal(a.get('question').value,'Halo');
+  assert.equal(a.get('send').disabled,false);
+});
+
+test('an upload keeps the composer and picker locked until the last file has a receipt', async t => {
+  const first=deferred(), last=deferred();
+  const files=['one.txt','two.txt'].map(name=>new File(['x'],name));
+  const a=app({request:(url,{body}) => url.pathname==='/api/uploads' ? (body===files[0]?first:last).promise : Response.json([])});
+  t.after(() => a.closeWorkspace());
+  await a.boot; await tick(); const pending=a.upload(files);
+  const paths=()=>a.calls.filter(c=>c.url.pathname==='/api/uploads').map(c=>c.options.body.name);
+  for (const [i,receipt] of [first,last].entries()) {
+    assert.equal(a.get('composer').attrs['aria-busy'],'true');
+    assert.equal(a.get('collection-attach').disabled,true);
+    assert.equal(a.get('collection-status').textContent,`Memproses berkas ${i+1} dari 2…`);
+    await a.upload(files); await a.submit('duplicate');
+    assert.deepEqual(paths(),files.slice(0,i+1).map(f=>f.name));
+    assert.ok(!a.calls.some(c=>c.url.pathname.endsWith('/ask')));
+    receipt.resolve(Response.json({doc:String(i).repeat(64),name:files[i].name})); await tick();
+  }
+  await pending;
+  assert.equal(a.current().docs.length,2);
+  assert.equal(a.get('collection-status').textContent,'2 dari 2 berkas siap ditelusuri.');
+  assert.equal(a.get('composer').attrs['aria-busy'],'false');
+  assert.equal(a.get('collection-attach').disabled,false);
 });

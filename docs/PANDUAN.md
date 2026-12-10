@@ -33,7 +33,9 @@ Gemini Decision memilih tindakan berdasarkan pertanyaan dan sumber yang Anda pil
 
 Google dapat menerima isi berkas untuk indeks semantik, OCR, atau penataan Markdown, serta pertanyaan, konteks percakapan, kutipan, dan gambar yang diperiksa saat menjawab.
 
-Jika ruang chat tertutup karena koneksi terputus atau Gemini tidak tersedia, pilih **Periksa kembali** pada layar **Ruang analisis belum aktif**. Pemeriksaan ini tidak mengirim ulang berkas atau pertanyaan. Setelah ruang terbuka, cek **Berkas percakapan** sebelum mengunggah ulang agar berkas tidak terkirim dua kali. Jika pertanyaan masih memerlukan jawaban, periksa drafnya lalu pilih **Kirim pertanyaan**. **Berhenti menunggu** mempertahankan draf pertanyaan; permintaan yang sudah sampai ke server mungkin masih diproses.
+Selama pertanyaan atau unggahan sedang diproses, tunggu hasilnya. Jika waktu tunggu habis atau koneksi terputus, server mungkin masih memproses permintaan tersebut. Draf pertanyaan tetap tersimpan dan tidak ada pengiriman ulang otomatis.
+
+Jika ruang chat tertutup karena koneksi terputus atau Gemini tidak tersedia, pilih **Periksa kembali** pada layar **Ruang analisis belum aktif**. Pemeriksaan ini tidak mengirim ulang berkas atau pertanyaan. Buka **Berkas percakapan** untuk memeriksa hasil unggahan sebelum mengirim ulang berkas yang belum ada. Jika pertanyaan masih memerlukan jawaban, periksa drafnya lalu pilih **Kirim pertanyaan**.
 
 ## Menyimpan dan menghapus
 

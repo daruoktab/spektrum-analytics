@@ -1,24 +1,21 @@
-"""Central Gemini model configuration for Spektrum.
+"""Pilihan model Gemini. Ubah ID sesuai peran, lalu mulai ulang backend.
 
-Keep secrets (such as GEMINI_API_KEY) in `.env`; configure model IDs here.
+Decision memerlukan dukungan Decisions API; embedding memerlukan dukungan
+Embed Content. Kunci API disimpan di `.env`, bukan di berkas ini.
 """
 
-# Calibrated routing, PDF visual triage, and evidence review (Decisions API v1beta).
+# Pemilihan operasi, pemeriksaan visual PDF, dan penilaian bukti (Decisions API).
 DECISION_MODEL = "gemini-decision-1"
 
-# Lightweight, fast, low-cost LLM for parameter extraction, short clarifications,
-# pasted-excerpt writing, and chart column binding (plot_table).
+# Tugas singkat, klarifikasi, olah teks, dan pemilihan kolom grafik.
 FAST_MODEL = "gemini-3.5-flash-lite"
 
-# Main multimodal & reasoning LLM for grounded synthesis, multi-round document tools,
-# and visual OCR on scanned pages / embedded images.
+# Penalaran lintas sumber, penyusunan jawaban, serta OCR halaman dan gambar.
 HYDROGEN_MODEL = "gemini-4-hydrogen"
 
-# Narrative synthesis model for corpus PDF explanations (defaults to HYDROGEN_MODEL).
-SYNTHESIS_MODEL = HYDROGEN_MODEL
-
-# Multimodal semantic embeddings for uploaded passages (768 dimensions).
+# Vektor untuk pencarian semantik pada teks unggahan dan pertanyaan.
 EMBEDDING_MODEL = "gemini-embedding-2"
+# Ukuran vektor indeks tersimpan. Mengubah dimensi memerlukan migrasi indeks.
 EMBEDDING_DIM = 768
 
 MODEL_TIERS = {

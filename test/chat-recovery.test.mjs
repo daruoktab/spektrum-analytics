@@ -44,18 +44,18 @@ test("the ask handler keeps exact draft text and does not commit a turn if the r
   const elements = { question, "retry-ask": { hidden: true }, sources: {} };
   const askFailures = new Map(), saved = new Map(), locks = [], thinking = [];
   let attempts = 0, stopped = 0;
+  const life = new AbortController();
   const submit = runInNewContext(submitSource + "\nsubmit", {
     $: (id) => elements[id],
     current: () => chat,
-    chatScope: (c) => ({ endpoint: url, token: c.token }),
-    base: url,
+    chatScope: (c) => ({ life, endpoint: url, token: c.token }),
+    workspaceLife: life,
     busy: false,
     activeView: "percakapan",
-    isInterrupted: () => false,
     canAsk: () => true,
     showConnection: () => {},
     rememberDraft: (c, value) => saved.set(c.token, value),
-    runChatOperation: (operation) => withChatLock((value) => locks.push(value), operation),
+    runChatOperation: (_, operation) => withChatLock((value) => locks.push(value), operation),
     setThinking: (value) => thinking.push(value),
     crypto, watchQuery: () => () => { stopped++; },
     chatRequest: (scope, path, body) => {
@@ -94,20 +94,19 @@ test("deadline also covers a stalled response body", async () => {
   assert.equal(transport.aborted, true);
 });
 
-test("manual cancellation aborts in-flight work without reporting loss of connection", async () => {
-  const wait = new AbortController();
+test("closing the workspace drops a pending request and prevents dispatch with a stale lifecycle", async () => {
+  const life = new AbortController();
   let transport;
-  const result = postChatRequest(url, { ...options, signal: wait.signal }, 1000, (_, { signal }) => {
+  const result = postChatRequest(url, { ...options, signal: life.signal }, 1000, (_, { signal }) => {
     transport = signal;
     return noCompletion();
   });
-  wait.abort();
-  await assert.rejects(result, { kind: "cancelled" });
+  life.abort();
+  await assert.rejects(result, { kind: "inactive" });
   assert.equal(transport.aborted, true);
-  assert.match(askRecoveryMessage(transport.reason), /berhenti menunggu.*tidak ada pengiriman ulang otomatis/i);
-  await assert.rejects(postChatRequest(url, { ...options, signal: wait.signal }, 1000, () => {
-    assert.fail("an already cancelled operation must not dispatch a POST");
-  }), { kind: "cancelled" });
+  await assert.rejects(postChatRequest(url, { ...options, signal: life.signal }, 1000, () => {
+    assert.fail("a closed workspace must not dispatch a POST");
+  }), { kind: "inactive" });
 });
 
 test("fetch or response-stream network failure is distinct from HTTP failure", async () => {
@@ -149,8 +148,8 @@ test("upload accepts earlier receipts and stops once transport is lost, with an 
   assert.doesNotMatch(feedback, /three\.pdf|four\.pdf/);
 });
 
-test("upload does not repeat a timed-out or cancelled file or dispatch the remainder", async () => {
-  for (const kind of ["timeout", "cancelled"]) {
+test("upload does not repeat an uncertain file or dispatch the remainder", async () => {
+  for (const kind of ["timeout", "response", "inactive"]) {
     let attempts = 0;
     const result = await runUploadBatch(files, () => {
       attempts++;

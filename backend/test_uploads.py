@@ -41,6 +41,25 @@ def office_bytes(doc):
 
 
 class UploadTest(unittest.TestCase):
+    def test_embedding_change_keeps_old_text_searchable_without_mixing_vectors(self):
+        store = EvidenceStore(None)
+        self.addCleanup(store.close)
+        uploads.initialize(store)
+        old_bytes = b"Aster schedule: river inspection."
+        with patch.object(uploads, "embed", side_effect=fake_embeddings), patch.object(uploads, "model_enabled", return_value=True):
+            with patch.object(uploads, "MODEL", "previous-embedding"):
+                old = uploads.save(store, "chat", "old.txt", old_bytes, True)["doc"]
+            new = uploads.save(store, "chat", "new.txt", b"Aster schedule: depot inspection.", True)["doc"]
+            q = uploads.Question(question="Summarize the Aster schedule", documents=[old, new], cloud=True)
+            with patch.object(store, "query", wraps=store.query) as traced, patch.object(uploads, "decide_upload", return_value=UploadPlan("summarize", "router")), patch.object(uploads, "interpret_evidence", side_effect=lambda q,d,e,*a,**kw: {"text":"", "evidence":e, "used":[]}):
+                result = uploads.answer(store, "chat", q)
+            calls = [call.args[1]["docs"] for call in traced.call_args_list if "vector::distance" in call.args[0]]
+            self.assertEqual(calls, [[new]])
+            self.assertEqual({r["doc"] for r in result["evidence"]}, {old, new})
+            uploads.save(store, "chat", "old.txt", old_bytes, True)
+            refreshed = store.query("SELECT VALUE model FROM attachment WHERE scope=$scope AND doc=$doc", {"scope":"chat", "doc":old})
+            self.assertEqual(refreshed, [configure.EMBEDDING_MODEL])
+
     def test_legacy_spreadsheet_is_refreshed_on_reupload(self):
         store = EvidenceStore(None)
         self.addCleanup(store.close)
@@ -405,7 +424,7 @@ class UploadTest(unittest.TestCase):
             total = internal_result(question="Hitung total kolom Volume")
             self.assertIn("20 [1]", total["text"])
             with (
-                patch.dict(os.environ, GEMINI_API_KEY="offline", MODEL_ID="offline"),
+                patch.dict(os.environ, GEMINI_API_KEY="offline"),
                 patch.object(
                     uploads,
                     "decide_upload",

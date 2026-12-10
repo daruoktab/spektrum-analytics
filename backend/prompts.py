@@ -140,6 +140,34 @@ _ANSWER_STYLE = {
 }
 
 
+ITEM_RECORD_INSTRUCTION = {
+    "en": (
+        "For the specified item, check each requested stage independently. Set target to its full name or unique ID "
+        "verbatim from the question; when asked to choose one, take its exact name from a cited list entry instead. For records, return at most one strongest proof per stage: a complete, short "
+        "source sentence or table row naming that target plus its evidence_id. Listing requires an actual entry; "
+        "request requires a specific request record; fulfillment requires a record saying what actually happened "
+        "to that item, not approval, availability, or an aggregate. Never join a subject and an outcome from "
+        "different records. Omit missing stages, unrelated annual totals and extra citations. Search for the target "
+        "in the relevant file if a stage is missing and tools are available. The app renders these records, not commentary."
+    ),
+    "id": (
+        "Periksa tiap tahap untuk satu item yang ditanyakan secara terpisah. Isi target dengan nama lengkap atau ID unik "
+        "item persis dari pertanyaan; jika diminta memilih satu, ambil nama item persis dari entri daftar yang disitasi. Untuk records, pilih paling banyak satu bukti terkuat per tahap: satu kalimat "
+        "atau baris tabel pendek yang utuh, memuat target itu, beserta evidence_id. Pencantuman memerlukan entri nyata; "
+        "permintaan memerlukan catatan permintaan spesifik; pemenuhan memerlukan catatan tentang apa yang benar-benar "
+        "terjadi pada item itu, bukan persetujuan, ketersediaan, atau angka agregat. Jangan gabungkan subjek dan hasil "
+        "dari catatan berbeda. Lewati tahap yang belum terbukti, total tahunan yang tidak diminta, dan sitasi tambahan. "
+        "Jika ada tahap yang belum jelas dan alat tersedia, cari nama item dalam berkas terkait. Aplikasi menampilkan "
+        "catatan terverifikasi, bukan commentary."
+    ),
+}
+
+ITEM_STAGE_LABELS = {
+    "en": {"listed": "Listing", "requested": "Request", "fulfilled": "Fulfillment"},
+    "id": {"listed": "Pencantuman", "requested": "Permintaan", "fulfilled": "Pemenuhan"},
+}
+
+
 def synthesis_prompt(
     action: str | None, *, can_search: bool, lang: str = DEFAULT_LANGUAGE
 ) -> str:
@@ -153,8 +181,10 @@ def synthesis_prompt(
             + _SAFEGUARDS["en"]
             + " Use only the supplied evidence, charts, or verified calculations. "
             "Never sum top-k snippets as if they represent a whole table; rely on verified table calculations or exact table rows. "
-            "If retrieval returns no relevant evidence, never fabricate document contents or citations [1]/[2]; "
-            "describe what was not verified in the passages examined; never infer absence from the entire file from a limited evidence pack. "
+            "If retrieval returns no relevant evidence, never fabricate document contents or citations [1]/[2]. "
+            "For any unverified part, limit negative findings to the passages examined, even if another part is well supported. "
+            "For a particular item, match the identity and the stage in the same record: a list entry is not a request, "
+            "and accepted requests or annual counts do not prove actual provision. Omit totals unless asked for them. "
             "If a requested file name is not among berkas_terpilih, state clearly that it is not found in the selected sources rather than guessing from unrelated files. "
             "Visual metadata and location markers are not image pixels; use inspect_visual when image or chart contents must be read. "
             "For a reconciliation show each sourced operand, sign, total and difference for the same period and units. "
@@ -204,8 +234,10 @@ def synthesis_prompt(
         + _SAFEGUARDS["id"]
         + " Gunakan hanya bukti, grafik, atau perhitungan yang diberikan. "
         "Jangan menjumlahkan cuplikan top-k seolah mewakili seluruh tabel; andalkan perhitungan tabel terverifikasi atau baris tabel asli. "
-        "Jika pencarian tidak menemukan bukti yang relevan, jangan mengarang isi dokumen atau menyertakan rujukan [1]/[2]; "
-        "jelaskan bagian yang belum ditemukan dalam bukti yang diperiksa; jangan menyimpulkan informasi tidak ada di seluruh berkas hanya dari cuplikan terpilih. "
+        "Jika pencarian tidak menemukan bukti yang relevan, jangan mengarang isi dokumen atau menyertakan rujukan [1]/[2]. "
+        "Batasi temuan negatif pada cuplikan yang diperiksa sekalipun bagian lain sudah terbukti. Untuk satu item, "
+        "cocokkan identitas dan tahap dalam catatan yang sama: entri daftar bukan bukti permintaan, dan permintaan "
+        "yang diterima atau jumlah tahunan bukan bukti item diberikan. Abaikan total yang tidak ditanyakan. "
         "Jika nama berkas yang ditanyakan tidak ada dalam berkas_terpilih, nyatakan dengan jelas bahwa berkas tersebut tidak ditemukan di sumber terpilih dan jangan menebak dari berkas lain. "
         "Metadata atau penanda lokasi visual bukan piksel gambar; gunakan inspect_visual bila isi gambar atau grafik perlu dibaca. "
         "Untuk rekonsiliasi, tunjukkan setiap komponen bersumber, tanda, jumlah dan selisih dalam periode dan satuan yang sama. "
@@ -362,6 +394,10 @@ _MESSAGES = {
     "fiscal_compare_unavailable": {
         "id": "Perbandingan belum bisa dihitung. Pilih satu workbook yang memuat kedua tahun dan sebutkan satu metrik yang tepat.",
         "en": "This comparison could not be calculated. Select one workbook that contains both years and specify one exact metric.",
+    },
+    "item_stage_unverified": {
+        "id": "Belum terverifikasi dari cuplikan yang diperiksa.",
+        "en": "Not verified in the passages examined.",
     },
     "insufficient_evidence": {
         "id": "Kutipan yang tersedia belum cukup untuk mendukung jawaban.",

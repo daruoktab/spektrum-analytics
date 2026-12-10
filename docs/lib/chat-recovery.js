@@ -9,8 +9,8 @@ export const UPLOAD_TIMEOUT_MS = 35 * 60_000;
 
 const messages = {
   timeout: "Waktu tunggu layanan habis.",
-  cancelled: "Anda berhenti menunggu layanan.",
-  disconnected: "Koneksi ke layanan unggahan terputus.",
+  inactive: "Ruang analisis tidak lagi aktif.",
+  disconnected: "Koneksi ke layanan terputus.",
   response: "Respons layanan tidak dapat dibaca.",
 };
 
@@ -34,9 +34,9 @@ export async function postChatRequest(url, { signal, ...options }, timeoutMs, se
     };
     timer = setTimeout(() => interrupt("timeout"), timeoutMs);
   });
-  const cancel = () => interrupt("cancelled");
-  if (signal?.aborted) cancel();
-  else signal?.addEventListener("abort", cancel, { once: true });
+  const onInactive = () => interrupt("inactive");
+  if (signal?.aborted) onInactive();
+  else signal?.addEventListener("abort", onInactive, { once: true });
   async function receive() {
     let response;
     try {
@@ -67,7 +67,7 @@ export async function postChatRequest(url, { signal, ...options }, timeoutMs, se
     return await Promise.race([receive(), deadline]);
   } finally {
     clearTimeout(timer);
-    signal?.removeEventListener("abort", cancel);
+    signal?.removeEventListener("abort", onInactive);
   }
 }
 
@@ -83,7 +83,7 @@ export async function withChatLock(lock, operation) {
 export function askRecoveryMessage(error) {
   const draft = "Draf pertanyaan tetap tersimpan. Tidak ada pengiriman ulang otomatis.";
   const uncertain = "Jawaban belum diterima. Server mungkin masih memproses pertanyaan.";
-  if (["timeout", "cancelled", "response"].includes(error.kind)) {
+  if (["timeout", "response"].includes(error.kind)) {
     return `${error.message} ${uncertain} ${draft} Kirim lagi hanya jika diperlukan.`;
   }
   if (error.kind === "disconnected") {
@@ -102,7 +102,7 @@ export async function runUploadBatch(files, send, accept) {
       receipt = await send(file, index);
     } catch (error) {
       failures.push({ name: file.name, error });
-      if (["disconnected", "timeout", "cancelled", "response"].includes(error.kind)) {
+      if (["disconnected", "timeout", "inactive", "response"].includes(error.kind)) {
         stopped = { kind: error.kind, skipped: files.length - index - 1 };
         break;
       }

@@ -13,7 +13,7 @@ test -f .env || cp .env.example .env
 chmod 600 .env
 ```
 
-Tetapkan `SPEKTRUM_ACCESS_CODE` pada `.env` untuk mengakses operasi analisis dan lampiran. `--vm` mewajibkan kode meski FastAPI mendengarkan pada loopback. Beranda dan `GET /api/status` terbuka tanpa kode. Ruang chat memerlukan `GEMINI_API_KEY` di `.env` untuk unggahan, akses berkas, dan tanya-jawab. Daftar ID model dikonfigurasi terpusat di [configure.py](configure.py), dan `DECISION_MODEL` (`gemini-decision-1`) secara dinamis memilih dalam satu panggilan apakah permintaan memakai `FAST_MODEL` (`gemini-3.5-flash-lite`) untuk tugas ringan atau `HYDROGEN_MODEL` (`gemini-4-hydrogen`) untuk penalaran/sintesis mendalam (sementara OCR visual memakai `HYDROGEN_MODEL` dan embedding memakai `EMBEDDING_MODEL` = `gemini-embedding-2`). [Contoh konfigurasi](../.env.example)
+Tetapkan `SPEKTRUM_ACCESS_CODE` pada `.env` untuk mengakses operasi analisis dan lampiran. `--vm` mewajibkan kode meski FastAPI mendengarkan pada loopback. Beranda dan `GET /api/status` terbuka tanpa kode. Ruang chat memerlukan `GEMINI_API_KEY` di `.env` untuk unggahan, akses berkas, dan tanya-jawab. ID model diatur di [configure.py](configure.py), bukan di `.env`. `DECISION_MODEL` memilih operasi dan tingkat model. `FAST_MODEL` menangani tugas ringan, `HYDROGEN_MODEL` menangani penalaran mendalam dan OCR, dan `EMBEDDING_MODEL` menghasilkan vektor pencarian. Setelah mengganti ID, mulai ulang backend. Jika mengganti model embedding, unggah ulang dokumen untuk memperbarui vektornya; pencarian kata tetap tersedia pada indeks lama yang masih didukung. [Contoh konfigurasi](../.env.example)
 
 ```sh
 .venv/bin/python -m backend.serve --vm --port 8080

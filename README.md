@@ -48,7 +48,7 @@ chmod 600 .env
 
 Tanpa uv: jalankan `python3.12 -m venv .venv` lalu `.venv/bin/python -m pip install -r backend/requirements.txt`; siapkan `.env` seperti di atas.
 
-Isi `GEMINI_API_KEY` pada `.env` di server. Untuk mode VM/akses jaringan, tetapkan juga `SPEKTRUM_ACCESS_CODE`. Jangan menaruh kunci atau kode akses di URL, repositori, atau konfigurasi frontend. Jalankan **satu** perintah berikut, sesuai OS:
+Isi `GEMINI_API_KEY` pada `.env` di server. ID model ada di satu tempat: [`backend/configure.py`](backend/configure.py). Pilih model per peran (`DECISION_MODEL`, `FAST_MODEL`, `HYDROGEN_MODEL`, `EMBEDDING_MODEL`) lalu mulai ulang backend. Jika model embedding berubah, unggah ulang dokumen lama agar indeks vektornya memakai model baru. Untuk mode VM/akses jaringan, tetapkan juga `SPEKTRUM_ACCESS_CODE`. Jangan menaruh kunci atau kode akses di URL, repositori, atau konfigurasi frontend. Jalankan **satu** perintah berikut, sesuai OS:
 
 - Windows: `.\.venv\Scripts\python.exe -m backend.serve`
 - Linux/macOS: `.venv/bin/python -m backend.serve`

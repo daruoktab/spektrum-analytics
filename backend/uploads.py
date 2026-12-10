@@ -18,6 +18,7 @@ from json import JSONDecodeError
 from pathlib import Path
 from subprocess import CalledProcessError, TimeoutExpired
 from threading import Lock
+from typing import Literal
 from urllib.parse import quote, unquote
 from zipfile import ZIP_DEFLATED, BadZipFile, ZipFile
 
@@ -193,12 +194,12 @@ def prune_expired(store):
 
 def initialize(store):
     retention_setting("SPEKTRUM_MAX_UPLOADS", 64)
-    store.query("""
+    store.query(f"""
     DEFINE TABLE IF NOT EXISTS attachment SCHEMALESS;
     DEFINE INDEX IF NOT EXISTS owner ON attachment FIELDS scope;
     DEFINE TABLE IF NOT EXISTS passage SCHEMALESS;
     DEFINE INDEX IF NOT EXISTS passage_owner ON passage FIELDS scope,doc;
-    DEFINE INDEX IF NOT EXISTS google_vector ON passage FIELDS embedding HNSW DIMENSION 768 DIST COSINE;
+    DEFINE INDEX IF NOT EXISTS google_vector ON passage FIELDS embedding HNSW DIMENSION {DIM} DIST COSINE;
     """)
     # Give records written by older versions a full retention period.
     store.query(
@@ -734,6 +735,118 @@ class UploadInterpretation(Interpretation):
         return out
 
 
+class ItemRecord(BaseModel):
+    stage: Literal['listed', 'requested', 'fulfilled']
+    evidence_id: int = Field(ge=1, le=MAX_PACKED_PASSAGES)
+    quote: str = Field(min_length=1, max_length=360)
+
+
+class ItemInterpretation(UploadInterpretation):
+    target: str = Field(max_length=200)
+    records: list[ItemRecord] = Field(max_length=3)
+
+
+# This contract is for questions distinguishing stages, not requests for group statistics.
+_ITEM_STAGES = {
+    'listed': r'listed|listing|list of|list entr(?:y|ies)|(?:from|on|in) (?:the |a )?list|catalog(?:ue)?[ds]?|inventory|tercantum|terdaftar|dicantumkan|daftar|katalog|inventaris',
+    'requested': r'request(?:ed|s)?|asked for|applied for|ordered|diminta|dimohon(?:kan)?|diajukan|dipesan|meminta|mengajukan|memesan|permintaan|permohonan',
+    'fulfilled': r'fulfil(?:l)?(?:ed|ment)|provid(?:ed|ing)|provision|supplied|deliver(?:ed|y)|handed over|disclosed|sent|given|released|completed|dipenuhi|pemenuhan|diberikan|diserahkan|dikirim(?:kan)?|direalisasikan|disediakan|disampaikan|menyerahkan|memberikan|mengirim(?:kan)?|pemberian|diberi|penuhi|penyerahan',
+}
+
+
+_SELECT_ONE = re.compile(r'\b(?:pilih(?:kan|lah)?|ambil|tentukan|choose|pick|select|take|identify|give)\s+(?:salah\s+)?(?:satu|one|a single|1)\b', re.I)
+
+
+def item_stages(question):
+    question = re.sub(r'\b(?:provided|supplied|given|listed) (?:reports?|sources?|documents?|files?|excerpts?|passages?)\b', '', question, flags=re.I)
+    if re.search(r'\b(how many|how much|what percentage|total number|by (?:year|month|region)|berapa|persentase|rata-rata|per tahun|list all|semua item)\b', question, re.I):
+        return ()
+    stages = tuple(key for key, words in _ITEM_STAGES.items() if re.search(rf'\b(?:{words})\b', question, re.I))
+    # A choice needs a list anchor even when the question calls it a register or source.
+    if stages and _SELECT_ONE.search(question) and 'listed' not in stages:
+        stages = ('listed', *stages)
+    return stages if len(stages) >= 2 else ()
+
+
+_RECORD_SUMMARY = re.compile(
+    r'\b(?:total|aggregate|annual totals?|summary|overall|all requests|jumlah|agregat|rekap(?:itulasi)?|seluruh permohonan|persentase)\b'
+    r'|\b\d+\s+(?:of\s+\d+\s+|dari\s+\d+\s+)?(?:requests?|orders?|cases?|permintaan|permohonan|kasus|accepted|fulfilled|dipenuhi|diterima)\b'
+    r'|\d\s*%', re.I,
+)
+_RECORD_NON_EVENT = re.compile(
+    r'\b(?:if|may (?:be|have)|might|could|should|would|will|can|must|to be|whether|planned|scheduled|expected|pending|'
+    r'jika|apabila|mungkin|dapat|bisa|akan|harus|agar|dijadwalkan|direncanakan|diusulkan)\b', re.I,
+)
+_HANDOVER = re.compile(
+    r'\b(?:fulfilled|provided|supplied|delivered|handed over|disclosed|sent|given|released|completed|'
+    r'dipenuhi|diberikan|diberi|diserahkan|dikirim(?:kan)?|direalisasikan|disampaikan|menyerahkan|memberikan|mengirim(?:kan)?)\b', re.I,
+)
+
+
+def _direct_item_event(clause):
+    if _RECORD_NON_EVENT.search(clause) or not _HANDOVER.search(clause):
+        return False
+    # Sending an application or notice is not supplying its subject.
+    other_object = re.search(
+        r'\b(?:request|application|notice|confirmation|notification|permohonan|permintaan|notifikasi|konfirmasi)\b',
+        clause, re.I,
+    )
+    return not other_object or bool(re.search(r'\b(?:fulfilled|dipenuhi)\b', clause, re.I))
+
+
+def item_record_answer(result, evidence, stages, question, lang):
+    """Render from cited complete records, never from an unconstrained absence claim."""
+    source_by_id = {row['id']: row for row in evidence}
+    found = {}
+    target = (result.target if result else '').strip()
+    identity = re.compile(r'(?<!\w)' + re.escape(target) + r'(?!\w)', re.I)
+    can_choose = bool(_SELECT_ONE.search(question))
+    if target and (identity.search(question) or can_choose):
+        for record in result.records:
+            row = source_by_id.get(record.evidence_id)
+            if record.stage not in stages or record.stage in found or not row:
+                continue
+            # Never join item and outcome across rows or cherry-pick a phrase from a
+            # conditional, negative, or aggregate statement. Preserve explicit negatives.
+            units = [unit.strip() for unit in re.split(r'\n|(?<=[.!?])(?<!\d\.)\s+', row['body'])]
+            quote = record.quote.strip()
+            if (quote not in units or not identity.search(quote) or _RECORD_SUMMARY.search(quote)
+                    or quote.startswith('#') or quote.endswith(':')):
+                continue
+            clauses = [c for c in re.split(
+                r';|\b(?:whereas|while|but|sedangkan|tetapi|namun)\b|\b(?:and|dan)\s+(?!' + _HANDOVER.pattern + r')',
+                quote, flags=re.I,
+            ) if identity.search(c)]
+            # Register/column headings can establish the role of a row, never a handover.
+            # A filename, an adjacent row, or a row under aggregate headings isn't proof.
+            before = units[:units.index(quote)]
+            headings = [line for line in before if line.startswith('#') or line.endswith(':') or re.match(
+                r'^(?:\|\s*)?(?:catalog(?:ue)?|inventory|list of|daftar|katalog|inventaris|request (?:log|register)|register perm(?:intaan|ohonan))\b', line, re.I)]
+            heading = ' '.join([*(row.get('metadata') or {}).get('headings', []), *headings[-1:]])
+            if _RECORD_SUMMARY.search(heading):
+                continue
+            if record.stage == 'fulfilled':
+                if not any(_direct_item_event(c) for c in clauses):
+                    continue
+            elif not re.search(rf'\b(?:{_ITEM_STAGES[record.stage]})\b', ' '.join([*clauses, heading]), re.I):
+                continue
+            found[record.stage] = (quote, record.evidence_id)
+    if can_choose and 'listed' not in found:
+        found.clear()  # Never select an item from a summary or a request alone.
+    labels = prompts.ITEM_STAGE_LABELS[lang]
+    missing = prompts.message('item_stage_unverified', lang)
+    bullets = []
+    for key in stages:
+        content = missing
+        if key in found:
+            quote, source_id = found[key]
+            row = source_by_id[source_id]
+            where = ', '.join(str(row[k]) for k in ('name', 'location') if row.get(k))
+            content = f'«{quote}» ({where}) [{source_id}]' if where else f'«{quote}» [{source_id}]'
+        bullets.append(f'- {labels[key]}: {content}')
+    return '\n'.join(bullets), list(dict.fromkeys(found[key][1] for key in stages if key in found))
+
+
 def simple_answer(text):
     return {"text": text, "used": [], "evidence": []}
 
@@ -1052,7 +1165,8 @@ def search_answer(store, params, q, docs, names, decision=None, *, require_agent
     lang = selected_language(decision)
     intent = field_intent(q.question)
     retrieval_action = action in {None, 'search', 'investigate', 'compare_documents', 'summarize'}
-    field_lookup = retrieval_action and bool(intent.overview or (intent.fields and (intent.verify or FIELD_TARGET.search(q.question))))
+    stage_lookup = retrieval_action and bool(item_stages(q.question))
+    field_lookup = retrieval_action and not stage_lookup and bool(intent.overview or (intent.fields and (intent.verify or FIELD_TARGET.search(q.question))))
     recheck = bool(intent.verify and (q.previous or q.previous_answer or q.references))
     follow = (
         decision.followup
@@ -1068,7 +1182,7 @@ def search_answer(store, params, q, docs, names, decision=None, *, require_agent
         for ref in reference_markers(q.references).values():
             if ref.doc in names and (hit := resolve_reference(store, params['scope'], ref)):
                 prior_keys.append((hit['doc'], hit['ordinal'], passage_source_key(hit)))
-    if (not field_lookup and any(Path(n).suffix.lower() in {'.xlsx', '.csv', '.tsv'} for n in names.values())
+    if (not (field_lookup or stage_lookup) and any(Path(n).suffix.lower() in {'.xlsx', '.csv', '.tsv'} for n in names.values())
             and action not in {FISCAL_COMPARE, 'annual', 'annual_investigate', 'plot'}):
         from .period_metrics import verified_period_answer
         grid_rows = store.query('SELECT doc,location,body,ordinal,method,grid FROM passage '
@@ -1147,7 +1261,7 @@ def search_answer(store, params, q, docs, names, decision=None, *, require_agent
             verified,
             None,
         )
-    if not q.cloud and not field_lookup:
+    if not q.cloud and not (field_lookup or stage_lookup):
         trend = annual_trend(store, params, names, q.question)
         if trend is not None:
             return trend
@@ -1161,13 +1275,13 @@ def search_answer(store, params, q, docs, names, decision=None, *, require_agent
         if names
         else []
     )
-    if not (field_lookup or intent.verify or q.previous) and action in {None, 'search', 'investigate', 'compare_documents'}:
+    if not (field_lookup or stage_lookup or intent.verify or q.previous) and action in {None, 'search', 'investigate', 'compare_documents'}:
         from .upload_reconciliation import verified_source_answer
         if result := verified_source_answer(q.question, rows, names, lang=lang):
             return result
     query = q.question
     by_id = {(r["doc"], r["ordinal"]): r for r in rows if r["doc"] in names}
-    fields = rank_field_passages(by_id, query, intent=intent) if field_lookup or intent.verify else {}
+    fields = rank_field_passages(by_id, query, intent=intent) if not stage_lookup and (field_lookup or intent.verify) else {}
     if fields and action in {None, "search", "investigate", "compare_documents", "summarize"}:
         return field_response(fields, by_id, names, intent, query, lang)
     direct_context = field_context_passages(by_id, query, intent) if field_lookup else []
@@ -1193,7 +1307,10 @@ def search_answer(store, params, q, docs, names, decision=None, *, require_agent
     ranks = {k: 1 / (30 + i) for i, k in enumerate(lexical, 1)}
     use_ai = q.cloud and model_enabled()
     fallback = None
-    if use_ai and not field_lookup and any(d["model"] == MODEL for d in docs):
+    # Embeddings from different models cannot be compared, even at the same dimension.
+    # Older selected documents remain eligible for lexical retrieval until re-uploaded.
+    vector_docs = [d["doc"] for d in docs if d["model"] == MODEL]
+    if use_ai and not field_lookup and vector_docs:
         try:
             vector = embed(["task: question answering | query: " + query])[0]
         except ProviderUnavailable:
@@ -1203,7 +1320,7 @@ def search_answer(store, params, q, docs, names, decision=None, *, require_agent
         else:
             hits = store.query(
                 "SELECT doc,ordinal,vector::distance::knn() AS distance FROM passage WHERE scope=$scope AND doc IN $docs AND embedding <|24,64|> $vector ORDER BY distance",
-                params | {"vector": vector},
+                params | {"docs": vector_docs, "vector": vector},
             )
             for i, h in enumerate(hits, 1):
                 key = (h["doc"], h["ordinal"])
@@ -1260,6 +1377,7 @@ def search_answer(store, params, q, docs, names, decision=None, *, require_agent
                 return plot
     elif (
         use_ai
+        and not stage_lookup
         and chart is None
         and not (decision and analytical_followup(q, decision))
         and action in {"compare_documents", "search", "summarize", "investigate"}
@@ -1567,8 +1685,12 @@ def ask_for_synthesis(
     action = decision.action if decision else None
     lang = selected_language(decision)
     prompt = prompts.synthesis_prompt(action, can_search=can_search, lang=lang)
+    stages = item_stages(q.question)
+    schema = ItemInterpretation if stages else UploadInterpretation
+    if stages:
+        prompt += '\n' + prompts.ITEM_RECORD_INSTRUCTION[lang] + ' Stages: ' + ', '.join(stages) + '.'
     lookup = field_intent(q.question)
-    if lookup.overview or (lookup.fields and (lookup.verify or FIELD_TARGET.search(q.question))):
+    if not stages and (lookup.overview or (lookup.fields and (lookup.verify or FIELD_TARGET.search(q.question)))):
         prompt += (
             "\nFor requested document fields, cite only direct declarations; do not infer values from "
             "tables about another topic. If excerpts do not verify a field, say only that you cannot "
@@ -1623,7 +1745,7 @@ def ask_for_synthesis(
                         http_options=types.HttpOptions(timeout=SYNTHESIS_TIMEOUT_MS),
                         system_instruction=prompt + hint,
                         response_mime_type="application/json",
-                        response_json_schema=UploadInterpretation.model_json_schema(),
+                        response_json_schema=schema.model_json_schema(),
                     ),
                 )
             except errors.APIError:
@@ -1636,7 +1758,7 @@ def ask_for_synthesis(
                     continue
                 raise UnverifiedSynthesis("empty_response")
             try:
-                return UploadInterpretation.model_validate_json(text)
+                return schema.model_validate_json(text)
             except (ValidationError, JSONDecodeError) as error:
                 if attempt == 1:
                     raise UnverifiedSynthesis("invalid_response_schema") from error
@@ -1777,6 +1899,8 @@ def interpret_evidence(
     handled = set()
     priority = []
     reviewed = False
+    stages = item_stages(q.question)
+    identity_context = q.question + ('\n' + q.previous if decision and decision.followup else '')
     try:
         while True:
             rounds += 1
@@ -1794,10 +1918,15 @@ def interpret_evidence(
                 can_search=can_search,
             )
             report_stage("checking_sources")
-            latest = check_synthesis(result, current, verified, mixed, lang=lang,
-                                     recheck_history=bool(decision and analytical_followup(q, decision)))
+            if stages:
+                latest = item_record_answer(result, current, stages, identity_context, lang)
+            else:
+                latest = check_synthesis(result, current, verified, mixed, lang=lang,
+                                         recheck_history=bool(decision and analytical_followup(q, decision)))
             if not latest:
                 validation_status = 'citation_or_number_mismatch'
+            if stages and checked and latest and not latest[1] and checked[1]:
+                latest = None  # Keep the prior individually grounded draft on refinement failure.
             if latest or checked is None:
                 evidence, checked = current, latest
             if not latest and checked:
@@ -1810,6 +1939,9 @@ def interpret_evidence(
             request = result.tool_request
             if not request and result.search_query.strip():
                 request = DocumentToolRequest(name="search", query=result.search_query)
+            missing_stage = bool(stages and latest and prompts.message('item_stage_unverified', lang) in latest[0])
+            if not request and missing_stage and result.target and (latest[1] or result.target.casefold() in identity_context.casefold()):
+                request = DocumentToolRequest(name="search", query=result.target[:160], reason=prompts.message('review_search_reason', lang))
             if not request:
                 break
             if not reviewed and any(
@@ -1833,7 +1965,7 @@ def interpret_evidence(
                         "reason": prompts.review_reason(review, lang),
                     }
                 )
-                if review == "finish" and latest and not result.evidence_gap:
+                if review == "finish" and latest and not result.evidence_gap and not missing_stage:
                     break
                 if review == "search":
                     request = DocumentToolRequest(
@@ -1906,7 +2038,9 @@ def interpret_evidence(
         fallback = "hydrogen_unavailable"
     if not checked:
         fallback = fallback or ('invalid_synthesis' if evidence or (validation_status and result.evidence_ids) else None)
-    if mixed:
+    if stages:
+        text, ids = checked or item_record_answer(None, evidence, stages, identity_context, lang)
+    elif mixed:
         trend = (
             verified["text"]
             if verified
@@ -1942,7 +2076,9 @@ def interpret_evidence(
         **({"fallback": fallback} if fallback else {}),
         **({"verification": {'stage': 'synthesis', 'reason': validation_status, 'used': ids}}
            if fallback and validation_status else {}),
-        **({"partial": True} if fallback and ids else {}),
+        **({"partial": True} if (fallback and ids) or (
+            stages and prompts.message('item_stage_unverified', lang) in text
+        ) else {}),
         **({"retrieval_rounds": rounds} if tools else {}),
         **({"tool_trace": trace} if trace else {}),
     }

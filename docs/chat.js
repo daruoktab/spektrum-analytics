@@ -1,9 +1,9 @@
 import { describeComponents, downloadBlob, fileCategory } from "./lib/workspace-files.js";
 import { hasInlineImage, locatePassage, markdownDocument, sheetDocument } from "./lib/document-reader.js";
 import {
-  ASK_TIMEOUT_MS, UPLOAD_TIMEOUT_MS, askRecoveryMessage, postChatRequest,
+  ASK_TIMEOUT_MS, UPLOAD_TIMEOUT_MS, ChatRequestError, askRecoveryMessage, postChatRequest,
   runUploadBatch, uploadFeedback, withChatLock,
-} from "./lib/chat-recovery.js";
+} from "./lib/chat-recovery.js?v=15";
 import { groupChatCitations } from "./lib/chat-citations.js";
 import { boundedReferences, restoredReferences } from "./lib/chat-references.js";
 import { apiBaseFor, fetchApi } from "./lib/api-endpoint.js";
@@ -774,25 +774,17 @@ async function api(path, body, scope, binary = false, signal) {
     ), { status: res.status });
   return data;
 }
-const cancelControls = ["ask-status-cancel", "collection-status-cancel", "source-status-cancel"].map($);
-let chatOperation;
-function runChatOperation(operation) {
-  const controller = new AbortController();
-  return withChatLock((flag) => {
-    if (!flag && chatOperation !== controller) return;
-    chatOperation = flag ? controller : undefined;
-    for (const button of cancelControls) button.hidden = !flag;
-    locked(flag);
-  }, () => operation(controller.signal));
+function runChatOperation(life, operation) {
+  // Acquire synchronously; a late completion must never unlock a reopened workspace.
+  return withChatLock(flag => { if (life === workspaceLife) locked(flag); }, operation);
 }
-for (const button of cancelControls) button.onclick = () => chatOperation?.abort();
-async function chatRequest(scope, path, body, deadline, signal, extra = {}) {
+async function chatRequest(scope, path, body, deadline, extra = {}) {
   requireChatScope(scope);
   const { life, endpoint, token } = scope;
   try {
     const data = await postChatRequest(new URL(path, endpoint), {
       method: "POST", headers: apiHeaders(body, token, extra),
-      body: body instanceof File ? body : JSON.stringify(body), signal,
+      body: body instanceof File ? body : JSON.stringify(body), signal: life.signal,
     }, deadline, workspaceFetch);
     life.signal.throwIfAborted();
     return data;
@@ -809,17 +801,19 @@ async function upload(files) {
   const opener = document.activeElement;
   const view = activeView;
   ++libraryRevision;
-  const result = await runChatOperation(async (signal) => {
+  const result = await runChatOperation(life, async () => {
     const batch = await runUploadBatch(files, (file, index) => {
+      if (life !== workspaceLife) throw new ChatRequestError("inactive");
       setStatus("Memproses berkas " + (index + 1) + " dari " + files.length + "…");
       if (activeView === "berkas") $("collection-status").textContent = $("status").textContent;
       if (file.size > 8 * 1024 * 1024) throw Error("Ukuran berkas melebihi 8 MiB.");
-      return chatRequest(scope, "uploads", file, UPLOAD_TIMEOUT_MS, signal, {
+      return chatRequest(scope, "uploads", file, UPLOAD_TIMEOUT_MS, {
         "Content-Type": "application/octet-stream",
         "X-Filename": encodeURIComponent(file.name),
         "X-Use-Google": "1",
       });
     }, (receipt) => {
+      if (life !== workspaceLife) return;
       const previous = chat.docs.find((x) => x.doc === receipt.doc);
       const attachment = { ...receipt, selected: true };
       if (previous) Object.assign(previous, attachment);
@@ -838,7 +832,7 @@ async function upload(files) {
   const feedback = uploadFeedback(files.length, result);
   if (result.failures.length) setStatus(feedback);
   $("collection-status").textContent = feedback;
-  if (activeView === view && (document.activeElement === document.body || cancelControls.includes(document.activeElement))) {
+  if (activeView === view && document.activeElement === document.body) {
     if (opener !== document.body && opener?.getClientRects().length) opener.focus();
     else if (activeDrawer() === $("sources")) $("panel-attach").focus();
   }
@@ -860,9 +854,9 @@ const queryStageLabels = new Map(Object.entries({
   synthesis: "Menyusun jawaban…",
   checking_sources: "Memeriksa rujukan…",
 }));
-function watchQuery(scope, id, signal, show) {
+function watchQuery(scope, id, show) {
   const lifetime = new AbortController();
-  const active = AbortSignal.any([signal, scope.life.signal, lifetime.signal]);
+  const active = AbortSignal.any([scope.life.signal, lifetime.signal]);
   let timer;
   const schedule = (delay) => { timer = setTimeout(read, delay); };
   const read = async () => {
@@ -914,14 +908,14 @@ async function submit(q) {
   askFailures.delete(c.token);
   showConnection();
   const scope = chatScope(c);
-  const { endpoint } = scope;
+  const { life } = scope;
   rememberDraft(c, $("question").value);
   try {
-    await runChatOperation(async (signal) => {
+    await runChatOperation(life, async () => {
       setThinking(true, "Mengirim pertanyaan…", q);
       const id = Array.from(crypto.getRandomValues(new Uint8Array(16)), n => n.toString(16).padStart(2, "0")).join("");
-      const stop = watchQuery(scope, id, signal, label => {
-        if (current() === c && scope.life === workspaceLife && !signal.aborted) $("thinking-text").textContent = label;
+      const stop = watchQuery(scope, id, label => {
+        if (current() === c && life === workspaceLife) $("thinking-text").textContent = label;
       });
       const res = await chatRequest(scope, "uploads/ask", {
         request_id: id,
@@ -931,7 +925,8 @@ async function submit(q) {
         documents: docs,
         cloud: true,
         references: sameSources ? restoredReferences(c.references, previous.citations) : [],
-      }, ASK_TIMEOUT_MS, signal).finally(stop);
+      }, ASK_TIMEOUT_MS).finally(stop);
+      requireChatScope(scope);
       const uploaded = res.evidence.map((e) => {
         return {
           title: `[${e.id}] ${e.name} · ${e.location} · ${e.method}` +
@@ -966,7 +961,7 @@ async function submit(q) {
       rememberDraft(c, "");
     });
   } catch (e) {
-    if (base !== endpoint || !canAsk()) return;
+    if (life !== workspaceLife || !canAsk()) return;
     const feedback = askRecoveryMessage(e);
     askFailures.set(c.token, feedback);
     drawAttachments();
@@ -976,9 +971,9 @@ async function submit(q) {
     if (activeView === "percakapan" && !activeDrawer() && !preview.open) $("question").focus({ preventScroll: true });
     return;
   } finally {
-    if (base === endpoint) setThinking(false);
+    if (life === workspaceLife) setThinking(false);
   }
-  if (base !== endpoint) return;
+  if (life !== workspaceLife) return;
   persist();
   draw();
   if (activeView === "percakapan" && !activeDrawer() && !preview.open) {
@@ -1154,7 +1149,7 @@ async function deleteChat(chat) {
   ++libraryRevision;
   locked(true);
   try {
-    // The browser may have canceled before receiving a committed upload receipt.
+    // The server may have accepted an upload even if its receipt never arrived.
     await api("uploads/clear", {}, scope);
     rememberDraft(chat, "");
     askFailures.delete(chat.token);
@@ -1791,9 +1786,8 @@ function closeWorkspace(message = offlineMessage) {
   chatShell.hidden = chatShell.inert = document.querySelector(".skip-link").hidden = true;
   gate.hidden = false;
   if (life) {
-    chatOperation?.abort(); chatOperation = undefined;
-    for (const button of cancelControls) button.hidden = true;
     $("pending-turn").hidden = true;
+    $("thinking-text").textContent = "";
     $("pending-user").textContent = "";
     if ($("confirm-delete").open) $("confirm-delete").close("cancel");
     closeDocument(false, true);
