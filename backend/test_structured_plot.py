@@ -1,9 +1,7 @@
 """Native projections: reordered columns/periods, exact values, and provenance."""
 
-import json
 import unittest
 from decimal import Decimal
-from pathlib import Path
 from unittest.mock import Mock
 
 from .structured_plot import structured_chart
@@ -76,48 +74,74 @@ class NativePlotTest(unittest.TestCase):
         self.assertIsNone(self.chart(question.replace('Periodic', 'Extra').replace('periodic', 'unrelated')))
 
     def test_fiscal_source_pair_uses_verified_cells_years_and_units(self):
-        periods = [{'year': 2041, 'cell': 'B12'}, {'year': 2040, 'cell': 'C12'}]
-        choice = dict(doc='selected', ordinal=3, name='row', title='TICK · Aset (Assets) · Satuan sumber: IDR million', periods=periods)
-        grid = dict(table='row', sheet='Totals', first=12, source_unit='IDR million',
-                    rows=[['1000', '910.50']], cell_types={'0:0': 'number', '0:1': 'number'}, fiscal_periods=periods)
-        self.store.query.side_effect = lambda sql, params: [choice] if 'IN $docs' in sql else [dict(ordinal=3, grid=grid)]
-        question = 'Grafik batang aset FY2040 dan FY2041 dalam Rp miliar. Urutkan dari terlama.'
+        def source(doc, entity, start, end):
+            periods = [{'year': 2041, 'cell': 'AC12', 'column': 29, 'header_cell': 'AC7'},
+                       {'year': 2040, 'cell': 'AA12', 'column': 27, 'header_cell': 'AA7'},
+                       {'year': 2039, 'cell': 'AB12', 'column': 28, 'header_cell': 'AB7'}]
+            choice = dict(doc=doc, ordinal=3, name='row', entity=entity, label='Revenue',
+                          aliases=['Pendapatan'], periods=periods)
+            grid = dict(table='row', sheet='Data', first=12, first_column=27, header_row=7,
+                        source_unit='IDR million', rows=[[start, '750', end]],
+                        cell_types={'0:0': 'number', '0:1': 'number', '0:2': 'number'}, fiscal_periods=periods)
+            return choice, dict(ordinal=3, grid=grid)
+
+        alpha, a = source('selected', 'Maple Holdings', '910.50', '1000')
+        beta, b = source('other', 'Fieldstone Partners', '410', '850')
+        by_doc = {'selected': a, 'other': b}
+        choices = [alpha]
+        self.store.query.side_effect = lambda sql, params: choices if 'IN $docs' in sql else [by_doc[params['doc']]]
+        question = 'Grafik batang pendapatan Maple Holdings FY2040 dan FY2041 dalam Rp miliar. Urutkan dari terlama.'
         chart = self.chart(question, 'id')
         self.assertEqual((chart['kind'], chart['x'], chart['unit']), ('bar', 'Tahun fiskal', 'Rp miliar'))
-        self.assertEqual([(p['label'], Decimal(p['value']), p['cell']) for p in chart['points']], [('FY2040', Decimal('.91050'), 'Totals!C12'), ('FY2041', Decimal('1'), 'Totals!B12')])
+        self.assertEqual([(p['label'], Decimal(p['value']), p['column'], p['cell']) for p in chart['points']], [
+            ('FY2040', Decimal('.91050'), 27, 'Data!AA12'), ('FY2041', Decimal('1'), 29, 'Data!AC12'),
+        ])
         self.assertEqual(self.chart(question.replace('terlama', 'terbaru'), 'id')['points'], chart['points'][::-1])
-        self.assertIsNone(self.chart(question.replace('aset', 'utang'), 'id'))
-        self.assertIsNone(self.chart(question.replace('Rp miliar', 'USD million'), 'id'))
-        periods[0]['cell'] = 'C12'
+        for invalid in (question.replace('pendapatan', 'utang'), question.replace('Rp miliar', 'USD million'),
+                        question.replace('Maple Holdings', 'Fieldstone Partners'),
+                        question.replace('Maple Holdings', 'BETA')):
+            self.assertIsNone(self.chart(invalid, 'id'))
+        self.assertIsNone(self.chart('Plot revenue BETA FY2040 and FY2041.'))
+        self.assertEqual(self.chart('Plot revenue Maple Holdings FY2040 and FY2041.')['kind'], 'line')
+        choices.append(beta)
+        self.params['docs'].append('other')
+        self.names['other'] = 'notes-2.xlsx'
+        self.assertIsNone(self.chart(question.replace(' Maple Holdings', ''), 'id'))
+        self.assertEqual(self.chart(question.replace('Maple Holdings', 'Fieldstone Partners'), 'id')['doc'], 'other')
+        self.assertEqual(self.chart(question.replace('Maple Holdings', 'notes-2.xlsx'), 'id')['doc'], 'other')
+        self.assertEqual(self.chart(question.replace('FY2040', 'FY2039, FY2040'), 'id')['points'][0]['cell'], 'Data!AB12')
+        ranged = self.chart('Plot revenue Maple Holdings from FY2039 through FY2041.')
+        self.assertEqual([p['label'] for p in ranged['points']], ['FY2039', 'FY2040', 'FY2041'])
+        alpha['periods'][0]['column'] = 28
         self.assertIsNone(self.chart(question, 'id'))
 
+    def test_synthetic_xlsx_ingest_uses_verifiable_nondefault_coordinates(self):
+        from io import BytesIO
+        from openpyxl import Workbook
+        from .ingest import extract
 
-class LocalOriginalFilesTest(unittest.TestCase):
-    def test_native_ingest_to_chart_entry_on_originals_when_present(self):
-        from . import upload_charts, uploads
-        from .store import EvidenceStore
-
-        root = Path(__file__).resolve().parents[1]
-        originals = root / 'catatan-lokal' / 'berkas-presentasi'
-        if not originals.exists():
-            self.skipTest('optional original benchmark pack is not installed')
-        store = EvidenceStore(None)
-        self.addCleanup(store.close)
-        uploads.initialize(store)
-        factory = Mock(side_effect=AssertionError('a structured chart must not call a provider'))
-        for pack, ids, lang in [('orr', {'orr-01', 'orr-06'}, 'en'), ('telkom', {'telkom-34'}, 'id')]:
-            for case in json.loads((root / 'benchmark' / 'demo' / f'{pack}.json').read_text('utf-8')):
-                if case['id'] not in ids:
-                    continue
-                with self.subTest(case=case['id']):
-                    filename = case['docs'][0]
-                    source = next(originals.rglob(filename))
-                    doc = uploads.save(store, 'owner', filename, source.read_bytes(), False)['doc']
-                    chart = upload_charts.chart_for_question(store, {'scope': 'owner', 'docs': [doc]},
-                                {doc: filename}, case['question'], '', [], factory, lang=lang)
-                    self.assertEqual([(p['label'], Decimal(p['value'])) for p in chart['points']],
-                                     [(l, Decimal(v)) for l, v in case['checks']['points']])
-                    self.assertEqual(chart['kind'], 'line' if 'line' in case['question'] else 'bar')
-                    self.assertEqual(chart['file'], filename)
-                    self.assertTrue(all(p['cell'] and p['column'] >= 1 and p['row'] >= 1 for p in chart['points']))
-        factory.assert_not_called()
+        wb = Workbook()
+        ws = wb.active
+        ws.title = 'Samples'
+        rows = [
+            ['Time Period', 'Total Logistics Periodic Delay Minutes', 'Other Periodic Delay Minutes'],
+            ['Jan 2034 to Dec 2035 (Period 05)', 7.5, 11],
+            ['Jan 2034 to Dec 2035 (Period 06)', 12.25, 3],
+        ]
+        for rn, row in enumerate(rows, 14):
+            for col, value in enumerate(row, 27):
+                ws.cell(rn, col, value)
+        content = BytesIO()
+        wb.save(content)
+        chunks, _ = extract('invented.xlsx', content.getvalue())
+        blocks = [dict(ordinal=i, grid=chunk['grid']) for i, chunk in enumerate(chunks) if chunk.get('grid')]
+        self.assertEqual(len(blocks), 1)
+        self.ref.update(name=blocks[0]['grid']['table'], columns=blocks[0]['grid']['header'])
+        self.store.query.return_value = blocks
+        question = 'Line chart of Total Logistics periodic delay minutes for 2034–35 Periods 05 to 06.'
+        chart = self.chart(question)
+        self.assertEqual([(p['label'], p['value'], p['cell']) for p in chart['points']], [
+            ('P05', '7.5', 'Samples!AB15'), ('P06', '12.25', 'Samples!AB16'),
+        ])
+        del blocks[0]['grid']['first_column']
+        self.assertIsNone(self.chart(question))

@@ -1,11 +1,8 @@
-# Penyimpanan data lokal Spektrum
+# Penyimpanan lokal Spektrum
 
-GitHub menyimpan kode, antarmuka, dan dokumentasi. Ruang chat dimulai dengan koleksi kosong dan membaca berkas yang diunggah ke percakapan.
+Ruang chat tidak membaca isi folder ini sebagai sumber. Percakapan baru dimulai kosong. Untuk membahas dokumen, pilih **Unggah dokumen** dalam percakapan yang dituju, lalu centang lampirannya pada panel **Sumber**.
 
-| Folder lokal | Isi |
-| --- | --- |
-| `data/reference/` | Korpus contoh opsional. Berisi manifest, ekstrak Telkom dan BEI, seri ARPU, serta paket contoh. Dipakai oleh API referensi dan pengujian yang memerlukan korpus. |
-| `data/raw/` | Salinan asli workbook dan laporan yang dikumpulkan untuk membangun indeks referensi. |
-| `data/index/` | Penyimpanan SurrealDB, termasuk data lampiran, serta snapshot dan indeks yang dihasilkan saat aplikasi dijalankan. |
+- **Data aplikasi.** Secara default `data/index/` menampung penyimpanan persisten SurrealDB untuk unggahan. Berkas asli dan hasil ekstraksi dikelompokkan berdasarkan identitas percakapan; pilihan berkas menentukan apa yang dibaca untuk menjawab. Ini bukan folder tempat menyalin dokumen untuk diindeks.
+- **Pembaruan.** Pertahankan salinan asli Anda. Jika PDF/XLSX lama dapat dibuka tetapi ditolak saat ditanya, unduh aslinya bila diperlukan lalu unggah ulang berkas asli pada percakapan yang sama untuk membuat indeks dari isinya. Jangan menyalin potongan, vektor, atau jawaban lama ke indeks baru.
 
-Instalasi baru dapat langsung memakai ruang chat dengan unggahan sendiri. Jika memiliki salinan korpus lama dari `docs/data/`, tempatkan isinya di `data/reference/`. Untuk membangun ulang indeks referensi, simpan workbook dan laporan sesuai manifest di `data/raw/idx/` dan jalankan langkah pada panduan backend. [Pembangunan ulang indeks](../backend/VM.md#membangun-ulang-paket-dan-indeks)
+[Konfigurasi penyimpanan dan retensi](../backend/VM.md#penyimpanan-lampiran) · [Mengelola berkas percakapan](../docs/PANDUAN.md#menyimpan-dan-menghapus)

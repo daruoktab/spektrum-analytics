@@ -20,9 +20,9 @@ if (diagramScreen.showModal) {
   });
 }
 
-const chatSections = new Set(["#berkas", "#percakapan", "#arsip-telkom", "#analitik", "#studi-kasus"]);
+const chatSections = new Set(["#berkas", "#percakapan", "#chat"]);
 function openSavedChatLink() {
-  if (chatSections.has(location.hash) || location.hash === "#chat") {
+  if (chatSections.has(location.hash)) {
     const target = new URL("./chat.html", location.href);
     target.search = location.search;
     target.hash = ["#chat", "#percakapan"].includes(location.hash) ? "#percakapan" : "#berkas";

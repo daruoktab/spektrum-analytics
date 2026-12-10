@@ -121,7 +121,7 @@ Sub total;tidak terbaca;tidak terbaca
     def test_reports_when_all_matched_rows_are_summaries(self):
         result = self.calculate(
             "rekap.tsv",
-            b"Nilai\tWilayah\n250\tTotal Jakarta\n250\tGrand Total",
+            b"Nilai\tWilayah\n250\tTotal\n250\tGrand Total",
             "Hitung total kolom Nilai",
         )
         self.assertIn("tidak ada nilai pada baris detail", result["text"])
@@ -177,3 +177,12 @@ Sub total;tidak terbaca;tidak terbaca
         self.assertIn("baris 3", result["text"])
         self.assertIn("belum memiliki hasil tersimpan", result["text"])
         self.assertEqual(result["evidence"], [])
+
+    def test_total_prefix_is_a_detail_category_and_notes_are_not_row_labels(self):
+        result = self.calculate(
+            'service.csv',
+            b'Area,Amount,Notes\nTotal Logistics,12,Total\nEast Dock,8,Subtotal\nGrand Total,20,',
+            'Hitung total kolom Amount',
+        )
+        self.assertIn('20 [1]', result['text'])
+        self.assertIn('1 baris ringkasan dilewati', result['text'])

@@ -4,10 +4,12 @@ import re
 from collections import defaultdict
 from decimal import Decimal, InvalidOperation, localcontext
 
+from openpyxl.utils import get_column_letter
+
 from . import prompts
 
 _SUMMARY_LABEL = re.compile(
-    r"^(?:sub[\s-]*total|grand[\s-]+total|total|jumlah|rata[\s-]+rata)\b",
+    r"(?:sub[\s-]*total(?:\s+.+)?|grand[\s-]+total|total|jumlah(?:\s+keseluruhan)?|rata[\s-]+rata)\s*:?",
     re.IGNORECASE,
 )
 _CURRENCY_UNITS = {
@@ -40,6 +42,35 @@ _DISPLAY_UNITS = {
     "GBP": "GBP {}",
     "percent": "{}%",
 }
+
+
+def is_summary_row(grid, offset, row, *, measure, label=None):
+    if offset in grid.get("summary_rows", ()):
+        return True
+    # Text-only tables have no totals-row metadata. A generic "Total X" is
+    # not a summary marker; it can be an ordinary product, place, or entity.
+    if label is None:
+        candidates = (str(v).strip() for i, v in enumerate(row) if i != measure and v is not None)
+        value = next((v for v in candidates if v and not _TEXT_NUMBER.fullmatch(v)), "")
+    else:
+        value = str(row[label]).strip() if label < len(row) else ""
+    return _SUMMARY_LABEL.fullmatch(value) is not None
+
+
+def grid_coordinates(grid, offset, index):
+    """Return (row, column, address), or refuse malformed sheet coordinates."""
+    first = grid.get("first")
+    sheet = grid.get("sheet")
+    left = grid.get("first_column", 1 if sheet is None else None)
+    if type(first) is not int or first < 1 or type(left) is not int or left < 1:
+        return None
+    row, column = first + offset, left + index
+    if not (1 <= row <= 1048576 and 1 <= column <= 16384):
+        return None
+    if sheet is not None and (not isinstance(sheet, str) or not sheet):
+        return None
+    address = f"{get_column_letter(column)}{row}"
+    return row, column, f"{sheet}!{address}" if sheet else address
 
 
 def _locale_patterns():
@@ -175,13 +206,8 @@ def aggregate_column(op, label, blocks, names, lang=prompts.DEFAULT_LANGUAGE):
         ordered_parts = sorted(parts, key=lambda part: part[0]["first"])
         for grid, idx, _ in ordered_parts:
             kinds = grid.get("cell_types", {})
-            summary_rows = set(grid.get("summary_rows", ()))
             for offset, row in enumerate(grid["rows"]):
-                if offset in summary_rows or any(
-                    _SUMMARY_LABEL.match(str(value).strip())
-                    for i, value in enumerate(row)
-                    if i != idx
-                ):
+                if is_summary_row(grid, offset, row, measure=idx):
                     skipped_summary += 1
                     continue
                 kind = kinds.get(f"{offset}:{idx}")

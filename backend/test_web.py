@@ -1,6 +1,5 @@
 """Exercise the same JSON/HTTP contract that Pages and the VM UI use."""
 
-import json
 import os
 import tempfile
 import unittest
@@ -14,9 +13,7 @@ from fastapi.testclient import TestClient
 from . import app as service
 from . import gemini, uploads
 from .access import access_code
-from .gemini import ProviderUnavailable
-from .schema import Interpretation, Plan
-from .store import EvidenceQueryError
+from .upload_decisions import UploadPlan
 
 
 @contextmanager
@@ -142,7 +139,7 @@ class WebTest(unittest.TestCase):
                     ).status_code,
                     404,
                 )
-            self.assertIsNone(service.app.state.store)
+            self.assertFalse(hasattr(service.app.state, "store"))
             self.assertEqual(
                 http.post("/api/uploads/clear", headers=owner).status_code, 200
             )
@@ -179,174 +176,76 @@ class WebTest(unittest.TestCase):
             self.assertEqual(status.headers["access-control-allow-origin"], origin)
             self.assertEqual(status.json()["engine"], "SurrealDB embedded")
 
-    def test_quarter_end_series_and_chat(self):
-        from .timeseries import DATA
-
-        source_data = json.loads(DATA.read_bytes())
-        scope = {
-            "intent": "compare",
-            "ticker": "EXCL",
-            "metric": "revenue",
-            "year": 2025,
-        }
-        auth = {"Authorization": "Bearer test-only"}
+    def test_empty_workspace_starts_without_public_files_or_corpus(self):
         with (
             tempfile.TemporaryDirectory() as folder,
-            patch.object(service, "database", Path(folder) / "db"),
-            patch.dict(os.environ, SPEKTRUM_ACCESS_CODE="test-only"),
+            patch.object(service, "database", Path(folder) / "isolated"),
+            patch.dict(os.environ, SPEKTRUM_ACCESS_CODE="test-only", PAGES_ORIGIN=""),
             mock_online_engine(),
-            patch.object(
-                service,
-                "DecisionAgent",
-                side_effect=AssertionError("Unexpected model call"),
-            ),
-            TestClient(service.app) as http,
+            patch.object(uploads, "decide_upload", return_value=UploadPlan("needs_documents", "stub")),
+            TestClient(service.create_app(public_root=Path(folder))) as http,
         ):
+            owner = {"Authorization": "Bearer test-only", "X-Chat-Token": "a" * 64}
+            self.assertTrue(http.get("/api/status").json()["uploads"])
+            self.assertEqual(http.post("/api/ready", headers=owner).status_code, 200)
+            self.assertEqual(http.post("/api/uploads/library", headers=owner).json(), [])
+            question = {"question": "Give the trend from the local report."}
+            answer = http.post("/api/uploads/ask", headers=owner, json=question)
+            self.assertEqual(answer.status_code, 200, answer.text)
+            self.assertEqual(answer.json()["evidence"], [])
+            rejected = http.post("/api/uploads/ask", headers=owner, json=question | {"corpus": {}})
+            self.assertEqual(rejected.status_code, 422)
+            self.assertFalse((Path(folder) / "isolated").exists())
+            self.assertFalse((Path(folder) / "data").exists())
 
-            def series(start, end):
-                return http.post(
-                    "/api/timeseries", headers=auth, json={"start": start, "end": end}
-                )
+    def test_only_allowlisted_ui_routes_can_read_dropped_files(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "public-assets.txt").write_text("index.html\nlib/viewer.js\n", encoding="utf8")
+            allowed = {"docs/index.html": "Public home", "docs/lib/viewer.js": "// public script"}
+            blocked = [
+                "docs/local-report.pdf", "docs/presentation.html", "docs/lib/hidden.js",
+                "docs/data/reference/report.txt", "data/raw/report.xlsx", "data/reference/report.txt",
+                "data/index/seed.json", "catatan-lokal/report.txt",
+            ]
+            for name, body in allowed.items() | {(name, "NOT PUBLIC") for name in blocked}:
+                file = root / name
+                file.parent.mkdir(parents=True, exist_ok=True)
+                file.write_text(body, encoding="utf8")
 
-            self.assertEqual(http.post("/api/timeseries", json={}).status_code, 401)
-            all_points = series("2025-06-30", "2026-06-30").json()
-            self.assertEqual(all_points["observations"], source_data["observations"])
-            self.assertEqual(all_points["source"], source_data["source"])
-            self.assertEqual(
-                series("2025-06-30", "2025-06-30").json()["observations"],
-                source_data["observations"][:1],
-            )
-            self.assertEqual(
-                series("2025-07-01", "2025-08-31").json()["observations"], []
-            )
-            self.assertEqual(series("2026-06-30", "2026-03-31").status_code, 422)
-            question = "Bagaimana tren ARPU Telkomsel?"
-            ask = {"question": question, "context": scope, "trail": {"excel": scope}}
-            result = http.post("/api/ask", headers=auth, json=ask).json()
-            self.assertEqual(result["routing"]["source"], "timeseries")
-            self.assertEqual(result["plan"]["intent"], "timeseries")
-            self.assertIn("4,7", result["result"]["text"])
-            self.assertEqual(result["trail"]["excel"]["ticker"], "EXCL")
-            self.assertEqual(result["trail"]["pages"][0]["page"], 10)
-            follow = http.post(
-                "/api/ask",
-                headers=auth,
-                json=ask
-                | {"previousQuestion": question, "question": "Kalau tahun 2026?"},
-            ).json()
-            self.assertEqual(
-                [row[0] for row in follow["result"]["items"]], ["Q1 2026", "Q2 2026"]
-            )
-            self.assertIn("0,9", follow["result"]["text"])
-            unavailable = http.post(
-                "/api/ask",
-                headers=auth,
-                json=ask | {"question": "Tren ARPU Telkomsel tahun 2024?"},
-            ).json()
-            self.assertEqual(unavailable["plan"]["intent"], "unknown")
-
-    def test_authentication_agent_ranking_and_evidence(self):
-        plan = {
-            "intent": "ranking",
-            "ranking_basis": "change",
-            "ticker": "EXCL",
-            "metric": "revenue",
-            "year": 2025,
-        }
-        payload = {
-            "question": "Urutkan kenaikan nominal pendapatan",
-            "context": plan,
-            # A contradictory browser preview must never determine the result.
-            "preview_plan": plan | {"intent": "unknown", "ranking_basis": "value"},
-        }
-        with (
-            tempfile.TemporaryDirectory() as folder,
-            patch.object(service, "database", Path(folder) / "db"),
-            patch.dict(os.environ, SPEKTRUM_ACCESS_CODE="test-only"),
-            mock_online_engine() as metadata,
-            patch.object(service, "DecisionAgent") as factory,
-            TestClient(service.app) as http,
-        ):
-            self.assertEqual(
-                http.get("/api/status").json()["engine"], "SurrealDB embedded"
-            )
-            auth = {"Authorization": "Bearer test-only"}
-            with patch.dict(os.environ, GEMINI_API_KEY=""):
-                self.assertEqual(http.post("/api/ask", json=payload).status_code, 401)
-                missing = http.post("/api/ask", headers=auth, json=payload)
-            self.assertEqual(missing.status_code, 503, missing.text)
-            self.assertEqual(missing.json()["code"], "engine_not_configured")
-            metadata.assert_not_called()
-            factory.assert_not_called()
-            agent = factory.return_value
-            agent.decide.return_value = Plan.model_validate(plan)
-            agent.routing = {"model": "fixture", "choice": "ranking"}
-            response = http.post("/api/ask", headers=auth, json=payload)
-            self.assertEqual(response.status_code, 200, response.text)
-            out = response.json()
-            self.assertEqual(out["plan"]["intent"], "ranking")
-            self.assertEqual(out["routing"], agent.routing)
-            agent.decide.assert_called_once()
-            self.assertEqual(len(out["result"]["citations"]), 10)
-            ranking_trail = out["trail"]
-            doc = {
-                "intent": "document",
-                "ticker": "MTEL",
-                "metric": "revenue",
-                "year": 2025,
-            }
-            agent.decide.return_value = Plan.model_validate(doc)
-            agent.routing = {"model": "fixture", "choice": "document"}
-            agent.explain.return_value = Interpretation(commentary="Lihat kutipan sumber.", evidence_ids=[1])
-            response = http.post(
-                "/api/ask",
-                headers=auth,
-                json={
-                    "context": plan,
-                    "preview_plan": doc,
-                    "question": "PaaS dan energi MTEL?",
-                    "trail": ranking_trail,
-                },
-            )
-            self.assertEqual(response.status_code, 200, response.text)
-            out = response.json()
-            self.assertIn(3, [c["page"] for c in out["result"]["citations"]])
-            self.assertIn("Lihat kutipan sumber. [1]", out["result"]["notes"])
-            agent.explain.assert_called_once()
-            response = http.post(
-                "/api/ask",
-                headers=auth,
-                json={
-                    "context": doc,
-                    "question": "Buka sumber [1]",
-                    "trail": out["trail"],
-                },
-            )
-            self.assertEqual(response.json()["routing"]["source"], "previous_evidence")
-            replay = http.post(
-                "/api/ask",
-                headers=auth,
-                json={
-                    "context": doc,
-                    "question": "Kembali ke Excel tadi",
-                    "trail": response.json()["trail"],
-                },
-            )
-            self.assertEqual(replay.status_code, 200, replay.text)
-            self.assertEqual(len(replay.json()["result"]["citations"]), 10)
-            self.assertEqual(http.get("/").status_code, 200)
-            self.assertEqual(http.get("/.env").status_code, 404)
-            agent.decide.side_effect = ProviderUnavailable("offline")
-            for preview in (plan, None):
-                with self.subTest(preview=preview):
-                    failure = http.post("/api/ask", headers=auth, json=payload | {"preview_plan": preview})
-                    self.assertEqual(failure.status_code, 503, failure.text)
-                    self.assertEqual(failure.json()["code"], "provider_unavailable")
-                    self.assertNotIn("result", failure.json())
             with (
-                patch.object(service, "run", side_effect=EvidenceQueryError("offline")),
-                self.assertLogs(service.logger, "ERROR"),
+                patch.object(service, "database", root / "isolated"),
+                patch.dict(os.environ, SPEKTRUM_ACCESS_CODE="test-only", PAGES_ORIGIN=""),
+                TestClient(service.create_app(public_root=root)) as http,
             ):
-                unavailable = http.post("/api/ask", headers=auth, json=payload)
-            self.assertEqual(unavailable.status_code, 503)
-            self.assertIn("Indeks", unavailable.json()["detail"])
+                for route in ("/", "/index.html", "/lib/viewer.js"):
+                    self.assertEqual(http.get(route).status_code, 200)
+                    self.assertEqual(http.head(route).content, b"")
+                self.assertEqual(http.get("/").text, allowed["docs/index.html"])
+                blocked_routes = blocked + [name.removeprefix("docs/") for name in blocked]
+                for route in (*blocked_routes, "evidence/report.txt", "api/ask", "api/timeseries"):
+                    with self.subTest(route=route):
+                        for method in ("GET", "HEAD", "POST"):
+                            response = http.request(method, "/" + route, headers={"Authorization": "Bearer test-only"})
+                            self.assertEqual(response.status_code, 404, response.text)
+                for name in blocked:
+                    self.assertEqual((root / name).read_text(encoding="utf8"), "NOT PUBLIC")
+
+    def test_allowlisted_asset_must_not_resolve_to_local_material(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            outside = root / "local.txt"
+            outside.write_text("NOT PUBLIC", encoding="utf8")
+            (root / "public-assets.txt").write_text("index.html\n", encoding="utf8")
+            (root / "docs").mkdir()
+            try:
+                (root / "docs/index.html").symlink_to(outside)
+            except OSError as error:
+                self.skipTest(f"Symlink creation is unavailable: {error}")
+            with (
+                patch.object(service, "database", root / "isolated"),
+                patch.dict(os.environ, PAGES_ORIGIN=""),
+                TestClient(service.create_app(public_root=root)) as http,
+            ):
+                self.assertEqual(http.get("/").status_code, 404)
+                self.assertEqual(http.get("/index.html").status_code, 404)

@@ -1,6 +1,7 @@
-"""Offline regression tests. Actual local reports are optional; geometry tests are not."""
+"""Offline regression tests. Synthetic text geometry and native PDF evidence."""
 import unittest
-from pathlib import Path
+from io import BytesIO
+from unittest.mock import Mock
 
 from . import document_plot as plot
 
@@ -35,6 +36,8 @@ class Panels(unittest.TestCase):
         self.assertEqual(self.parse(query=self.query.replace('million rupiah','petabyte')), [])
         self.assertEqual(self.parse(heading=box('Coffee inventory (in Rp Million)',102,30,140)), [])
         self.assertEqual(self.parse(heading=box('Bean sales',102,30,140)), [])
+        self.assertEqual(self.parse(heading=box('Bean sales (Forecast)',102,30,140),
+                                    query='Plot bean sales from 4Q22 to 2Q23'), [])
 
     def test_ambiguous_decimal_separator(self):
         nums = [box('12,345',20,50)]
@@ -43,7 +46,7 @@ class Panels(unittest.TestCase):
 
     def test_mixed_periods_and_series_requests(self):
         for query in ('Revenue from 2Q22 to 2Q23 and 2025', 'Plot revenue and payload from 2Q22 to 1Q23',
-                      'Plot ARPU from 3Q26 to 1Q26', 'grafik tahun 2020 sampai 2022 kecuali 2021'):
+                      'Plot orders from 3Q26 to 1Q26', 'grafik tahun 2020 sampai 2022 kecuali 2021'):
             self.assertIsNone(plot._request(query))
 
     def test_annual_boundaries(self):
@@ -53,59 +56,49 @@ class Panels(unittest.TestCase):
         head = box('Permohonan Ditolak',80,140,120)
         value = box('9',95,165,12,20)
         year = box('2019',30,50)
-        self.assertEqual(list(plot._annual([value], [head,year], query,ids,'id',400)), [('Permohonan Ditolak','permohonan',[('2019','9')])])
+        self.assertEqual(list(plot._annual([value], [head,year], query,ids,'id',400)), [('Permohonan Ditolak','',[('2019','9')])])
         self.assertEqual(list(plot._annual([value], [head,box('YTD 2019',30,50)],query,ids,'id',400)), [])
         self.assertEqual(list(plot._annual([value,box('5',97,185,12,20)], [head,year],query,ids,'id',400)), [])
 
 
-ROOT = Path(__file__).resolve().parents[1] / 'catatan-lokal/berkas-presentasi/id-telkom-indonesia'
+    def test_generated_pdf_kpi_uses_original_passages_without_an_invented_unit(self):
+        from pypdf import PdfWriter
+        from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
 
-
-class Originals(unittest.TestCase):
-    def original(self, pattern, page_numbers, question):
-        import io
-        from pypdf import PdfReader
-        paths = list(ROOT.glob(pattern))
-        if not paths:
-            self.skipTest('Local benchmark originals are not distributed')
-        data = paths[0].read_bytes()
-        # Rename the file: evidence and geometry, never filename dispatch.
-        name = 'Selected report.pdf'
-        reader = PdfReader(io.BytesIO(data))
-        rows = [{'doc':'selected','ordinal':n-1,'location':f'Halaman {n}', 'method':'Markdown',
-                 'body':reader.pages[n-1].extract_text(extraction_mode='layout',layout_mode_strip_rotated=False)}
-                for n in sorted(page_numbers)]
-        tc = self
-        class Store:
-            def query(self, sql, params):
-                tc.assertEqual(params, {'scope':'owner', 'doc':'selected'})
-                tc.assertIn('expires_at > time::now()', sql)
-                return [{'original':data}]
-        result = plot.document_plot_for_question(Store(), {'scope':'owner','docs':['selected']},
-                                                 {'selected':name}, question,rows)
+        writer = PdfWriter()
+        n = NameObject
+        font = DictionaryObject({n('/Type'): n('/Font'), n('/Subtype'): n('/Type1'),
+                                 n('/BaseFont'): n('/Helvetica')})
+        for year, value in [(2033, 17), (2032, 9)]:
+            page = writer.add_blank_page(width=600, height=800)
+            page[n('/Resources')] = DictionaryObject({n('/Font'): DictionaryObject({n('/F1'): font})})
+            stream = DecodedStreamObject()
+            # The raw content stream draws the value first, independent of visual reading order.
+            stream.set_data((f'BT /F1 28 Tf 150 550 Td ({value}) Tj ET '
+                             f'BT /F1 15 Tf 54 750 Td ({year}) Tj ET '
+                             'BT /F1 12 Tf 120 600 Td (Return Exceptions) Tj ET').encode('ascii'))
+            page[n('/Contents')] = writer._add_object(stream)
+        stream = BytesIO()
+        writer.write(stream)
+        rows = [{'doc': 'chosen', 'ordinal': i + 7, 'location': f'Halaman {i + 1}', 'method': 'Markdown',
+                 'body': f'{year} Return Exceptions: {value}'}
+                for i, (year, value) in enumerate([(2033, 17), (2032, 9)])]
+        store = Mock()
+        store.query.return_value = [{'original': stream.getvalue()}]
+        result = plot.document_plot_for_question(
+            store, {'scope': 'owner', 'docs': ['chosen']}, {'chosen': 'generated.pdf'},
+            'Plot return exceptions in 2032 and 2033.', rows, lang='en',
+        )
         self.assertIsNotNone(result)
-        for p in result['chart']['points']:
-            s = result['evidence'][p['evidence_id']-1]
-            self.assertEqual((p['source_key'],p['location'],p['ordinal']), (s['source_key'],s['location'],s['ordinal']))
-            self.assertNotIn('row',p)
-        return result
-
-    def test_original_quarterly_panels(self):
-        for q, unit, vals in [
-            ('Grafik ARPU segmen mobile, 2Q25 sampai 2Q26. Gunakan label asli dan satuan ribu rupiah','ribu rupiah',['41.3','43.4','45.0','45.1','46.0']),
-            ('Revenue total, 2Q25 ke 2Q26 dalam miliar rupiah','miliar rupiah',['26616','27530','27932','27587','28020']),
-        ]:
-            with self.subTest(unit=unit):
-                result = self.original('*Public-Expose*.pdf', {10}, q)
-                chart = result['chart']
-                self.assertEqual(chart['language'],'id')
-                self.assertEqual(chart['unit'],unit)
-                self.assertEqual([p['value'] for p in chart['points']],vals)
-                self.assertEqual([p['label'] for p in chart['points']],['2Q25','3Q25','4Q25','1Q26','2Q26'])
-
-    def test_original_full_year_cards(self):
-        result = self.original('*Pengelolaan*.pdf', {2,3,4,5},
-              'Grafik jumlah permohonan yang ditolak 2023, 2024, dan 2025. Jangan masukkan 2026.')
-        self.assertEqual([(p['label'],p['value'],p['location']) for p in result['chart']['points']],
-                         [('2023','4','Halaman 5'),('2024','7','Halaman 4'),('2025','4','Halaman 3')])
-        self.assertEqual(result['used'],[1,2,3])
+        self.assertEqual(result['chart']['unit'], '')
+        self.assertEqual(result['text'], 'Return Exceptions: 2032: 9 [1]; 2033: 17 [2]. Highest: 2033 (17) [2].')
+        self.assertEqual(result['used'], [1, 2])
+        self.assertEqual([(p['label'], p['value'], p['location']) for p in result['chart']['points']],
+                         [('2032', '9', 'Halaman 2'), ('2033', '17', 'Halaman 1')])
+        for point, evidence in zip(result['chart']['points'], result['evidence']):
+            self.assertEqual(point['source_key'], evidence['source_key'])
+            self.assertEqual(point['ordinal'], evidence['ordinal'])
+            self.assertNotIn('row', point)
+        sql, params = store.query.call_args.args
+        self.assertIn('expires_at > time::now()', sql)
+        self.assertEqual(params, {'scope': 'owner', 'doc': 'chosen'})

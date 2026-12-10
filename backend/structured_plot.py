@@ -8,11 +8,10 @@ import math
 import re
 from collections import defaultdict
 
-from openpyxl.utils import get_column_letter
-
 from .passage_identity import MAX_PACKED_PASSAGES as MAX_SOURCES
 from .upload_fiscal import fiscal_choices, read_fiscal_cells
-from .upload_tables import _cell_value
+from .upload_followup import chart_request
+from .upload_tables import _cell_value, grid_coordinates
 
 MAX_POINTS = 200
 YEAR_SPAN = re.compile(r"\b((?:19|20)\d{2})\s*[-–—/]\s*(\d{4}|\d{2})\b")
@@ -44,15 +43,55 @@ def _chart(doc, file, table, kind, x, y, unit, points, scope):
                 points=points, filter=scope, ordinal=ordinals[0], ordinals=ordinals)
 
 
+# Only these chart instructions may remain after removing the bound metric,
+# issuer/filename, years and unit. Unbound text might be an explicit entity or
+# a different metric (e.g. "revenue Maple North"); never silently ignore it.
+_FISCAL_CHART_WORDS = set("""
+    a an the of for in into from to and through between over as using use by on
+    year years fiscal fy chart plot line bar graph visualize visualise show make
+    create draw render generate build produce please with trend series ordered
+    order sort chronological ascending descending newest latest oldest first last
+    reported source values units unit thousand million millions billion billions
+    idr rupiah rp dan untuk dari ke hingga sampai antara tahun fiskal grafik
+    diagram garis batang buat buatkan gambarkan tampilkan sajikan plotkan tolong
+    dalam pakai gunakan urutkan urutan berdasarkan menurut terlama terbaru naik
+    menurun miliar milyar juta satuan nilai per tren ini tersebut sumber
+""".split())
+
+
+def _fiscal_labels(choice):
+    aliases = choice.get('aliases')
+    labels = [choice.get('label'), *(aliases if isinstance(aliases, list) else [])]
+    return [v for v in labels if isinstance(v, str) and _words(v)]
+
+
+def _fiscal_identities(choice, names):
+    filename = names[choice['doc']]
+    entity = choice.get('entity')
+    return sorted({_words(v) for v in (entity, filename, filename.rsplit('.', 1)[0])
+                   if isinstance(v, str) and _words(v)}, key=len, reverse=True)
+
+
 def _fiscal_plot(store, params, names, choices, question, kind, en):
     words = _words(question)
     matches = []
     for choice in choices.values():
-        # Native profile records: ticker · canonical metric (source label) · unit.
-        title = choice.get('title') or ''
-        match = re.fullmatch(r'[^·]+ · (.+?) \((.+)\) · [^·]+', title)
-        if match and any(_phrase(_words(x), words) for x in match.groups()):
-            matches.append((choice, match[2 if en else 1]))
+        if choice['doc'] not in names or choice['doc'] not in params['docs']:
+            continue
+        labels = _fiscal_labels(choice)
+        matched_labels = [label for label in labels if _phrase(_words(label), words)]
+        if not matched_labels:
+            continue
+        # Strip only source-backed identities, not arbitrary names supplied in
+        # the question. Prefer whole phrases, including multiword issuer names.
+        remaining = words
+        for phrase in sorted(set(map(_words, matched_labels)) | set(_fiscal_identities(choice, names)),
+                             key=len, reverse=True):
+            remaining = re.sub(r'(?<!\S)' + re.escape(phrase) + r'(?!\S)', ' ', remaining)
+        if any(word not in _FISCAL_CHART_WORDS and not re.fullmatch(r'(?:fy)?(?:19|20)\d{2}', word)
+               for word in remaining.split()):
+            continue
+        matches.append((choice, max(matched_labels, key=len)))
     if len(matches) != 1:
         return None
     choice, label = matches[0]
@@ -64,21 +103,23 @@ def _fiscal_plot(store, params, names, choices, question, kind, en):
     scales = {'IDR million': (6, 'Rp juta'), 'IDR billion': (9, 'Rp miliar')}
     src = grid['source_unit']
     units = [unit for unit, aliases in [('IDR million', ('juta', 'million', 'millions')),
-                                        ('IDR billion', ('miliar', 'billion', 'billions'))]
+                                        ('IDR billion', ('miliar', 'milyar', 'billion', 'billions'))]
              if any(_phrase(a, words) for a in aliases)]
-    if len(units) > 1 or re.search(r'\b(?:usd|eur|dolar|dollar|triliun|trillion|ribu|thousand|percent|persen)\b|[%$€]', question, re.I):
+    if len(units) > 1 or re.search(r'\b(?:usd|eur|dolar|dollars?|triliun|trillions?|ribu|thousands?|percent|persen)\b|[%$€]', question, re.I):
+        return None
+    if not units and re.search(r'\b(?:in|into|dalam|ke|satuan)\s+(?:rp|idr|rupiah)\b', question, re.I):
         return None
     dst = units[0] if units else src
     unit = dst if en else scales[dst][1]
     desc = bool(re.search(r'\b(?:newest|latest first|descending|terbaru|menurun)\b', question, re.I))
     points = []
     for year in sorted(by_year, reverse=desc):
-        value, cell = by_year[year]
+        value, cell, column = by_year[year]
         value = value.scaleb(scales[src][0] - scales[dst][0])
         if not math.isfinite(float(value)):
             return None
         points.append(dict(label=f'FY{year}', value=format(value, 'f'), row=grid['first'],
-                           column=ord(cell[0]) - ord('A') + 1, cell=f"{grid['sheet']}!{cell}",
+                           column=column, cell=f"{grid['sheet']}!{cell}",
                            ordinal=source['ordinal']))
     doc = choice['doc']
     return _chart(doc, names[doc], choice['name'], kind, 'Fiscal year' if en else 'Tahun fiskal',
@@ -162,17 +203,17 @@ def _wide_plot(store, params, names, schema, plan, selection, kind, en, question
             key = ROW_KEY.fullmatch(str(row[axis]).strip())
             if not key or (int(key[1]), int(key[2])) != (year, end) or int(key[3]) not in periods:
                 continue
-            period, rn = int(key[3]), grid['first'] + offset
+            period = int(key[3])
             for category, idx in columns:
                 if idx >= len(row) or (period, idx) in points:
                     return None
                 parsed = _cell_value(str(row[idx]).strip(), grid.get('cell_types', {}).get(f'{offset}:{idx}'))
                 if not parsed or parsed[1] not in ({'number', 'percent'} if percent else {'number'}) or not math.isfinite(float(parsed[0])):
                     return None
-                col = grid.get('first_column', 1) + idx
-                cell = f'{get_column_letter(col)}{rn}'
-                if grid.get('sheet'):
-                    cell = f"{grid['sheet']}!{cell}"
+                coordinates = grid_coordinates(grid, offset, idx)
+                if coordinates is None:
+                    return None
+                rn, col, cell = coordinates
                 points[period, idx] = dict(label=f'P{period:02}' if len(periods) > 1 else category,
                                            value=str(parsed[0]), row=rn, column=col, cell=cell, ordinal=block['ordinal'])
     if len(points) != len(columns) * len(periods):
@@ -191,16 +232,17 @@ def structured_chart(store, params, names, schemas, question, lang):
     """Return (handled, chart). Other intents continue to the generic planner."""
     kinds = [k for k, pattern in [('line', r'\b(line|garis)\b'), ('bar', r'\b(bar|batang)\b')]
              if re.search(pattern, question, re.I)]
-    if not kinds:
+    fiscal_request = re.search(r'\bFY[ \t-]*\d{4}\b|\bfiscal[- ]years?\b|\btahun fiskal\b', question, re.I)
+    if not kinds and not (fiscal_request and chart_request(question)):
         return False, None
-    if len(kinds) != 1:
+    if len(kinds) > 1:
         return True, None
-    kind, en = kinds[0], lang == 'en'
+    kind, en = kinds[0] if kinds else 'line', lang == 'en'
     spans = list(YEAR_SPAN.finditer(question))
     slices = list(PERIOD_SLICE.finditer(question))
     wide = [s for s in schemas if s['doc'] in names and s['doc'] in params['docs']
             and any(WIDE_HEADER.fullmatch(h) for h in s['columns'])]
-    if spans and slices and wide:
+    if kinds and spans and slices and wide:
         selection = _periods(question, spans[0], slices[0])
         if len(spans) != 1 or len(slices) != 1 or not selection:
             return True, None
@@ -208,8 +250,8 @@ def structured_chart(store, params, names, schemas, question, lang):
         if len(plans) != 1:
             return True, None
         return True, _wide_plot(store, params, names, *plans[0], selection, kind, en, question)
-    if re.search(r'\bFY\s*\d{4}\b|\bfiscal years?\b|\btahun fiskal\b', question, re.I):
-        choices = fiscal_choices(store, params, question)
+    if fiscal_request:
+        choices = fiscal_choices(store, params, question, allow_series=True)
         if choices:
             return True, _fiscal_plot(store, params, names, choices, question, kind, en)
     return False, None

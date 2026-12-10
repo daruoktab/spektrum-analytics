@@ -13,7 +13,7 @@ from openpyxl.utils import get_column_letter
 from .structured_plot import (
     PERIOD_SLICE, ROW_KEY, WIDE_HEADER, YEAR_SPAN, _periods, _phrase, _wide_plan, _words,
 )
-from .upload_tables import _cell_value
+from .upload_tables import _cell_value, grid_coordinates
 
 _PERIODIC, _ANNUAL = 'periodic', 'moving annual average'
 _RATE = re.compile(r'(.+?) per ([1-9]\d*) (.+)')
@@ -74,16 +74,20 @@ class PeriodRow:
 
     def refs(self, *indices, header=False):
         grid = self.grid
-        rn = grid.get('header_row') if header else grid['first'] + self.offset
-        cols = sorted({grid.get('first_column', 1) + i for i in indices})
+        sheet = grid.get('sheet')
+        if header and sheet is not None:
+            grid = grid | {'first': grid.get('header_row')}
+        coordinates = [grid_coordinates(grid, 0 if header else self.offset, i) for i in indices]
+        need(coordinates and all(coordinates))
+        rn = coordinates[0][0]
+        cols = sorted({point[1] for point in coordinates})
         ranges = []
         for c in cols:
             if ranges and ranges[-1][1] == c - 1:
                 ranges[-1][1] = c
             else:
                 ranges.append([c, c])
-        if sheet := grid.get('sheet'):
-            need(rn is not None)
+        if sheet is not None:
             def cell(c):
                 return f'{get_column_letter(c)}{rn}'
             loc = ', '.join(f'{sheet}!{cell(a)}' + (f':{cell(b)}' if a != b else '') for a, b in ranges)

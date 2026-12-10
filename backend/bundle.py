@@ -1,95 +1,70 @@
-"""Package the application, optionally including the local reference corpus."""
+"""Build the upload-only VM release from explicit source and UI allowlists."""
 
 import argparse
-import json
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 from tempfile import TemporaryDirectory
 from zipfile import ZIP_DEFLATED, ZipFile
 
-from .build import ROOT, build
+from .public_assets import MANIFEST, PUBLIC_DIR, ROOT, public_paths, regular_file
+
+_RELEASE_FILES = tuple(map(Path, (
+    ".env.example",
+    "backend/__init__.py",
+    "backend/access.py",
+    "backend/app.py",
+    "backend/bundle.py",
+    "backend/configure.py",
+    "backend/document_plot.py",
+    "backend/document_tools.py",
+    "backend/engine.py",
+    "backend/excel_drawings.py",
+    "backend/excel_regions.py",
+    "backend/gemini.py",
+    "backend/ingest.py",
+    "backend/passage_identity.py",
+    "backend/pdf_markdown.py",
+    "backend/pdf_runtime.py",
+    "backend/period_metrics.py",
+    "backend/prompts.py",
+    "backend/public_assets.py",
+    "backend/requirements.in",
+    "backend/requirements.txt",
+    "backend/retrieval.py",
+    "backend/serve.py",
+    "backend/store.py",
+    "backend/structured_plot.py",
+    "backend/TABULAR.md",
+    "backend/upload_charts.py",
+    "backend/upload_decisions.py",
+    "backend/upload_field_intent.py",
+    "backend/upload_fiscal.py",
+    "backend/upload_followup.py",
+    "backend/upload_reconciliation.py",
+    "backend/upload_tables.py",
+    "backend/uploads.py",
+    "backend/VM.md",
+    "backend/xlsx_profile.py",
+)))
 
 
-def public_files(*, with_reference=False):
-    paths = {
-        Path(name)
-        for name in (
-            ".env.example",
-            "backend/requirements.in",
-            "backend/requirements.txt",
-            "backend/TABULAR.md",
-            "backend/VM.md",
-            "docs/PANDUAN.md",
-            "docs/fitur-teknis.md",
-            "docs/arsitektur.pdf",
-            "docs/arsitektur.png",
-            "docs/arsitektur.svg",
-            "docs/arsitektur-teknis.svg",
-            "docs/live-config.json",
-            "docs/vendor/LICENSES.txt",
-            "docs/vendor/upload-chart.js",
-            "scripts/ocr-page.ps1",
-        )
-    }
-    source_patterns = (
-        "backend/*.py",
-        "docs/*.html",
-        "docs/*.css",
-        "docs/*.js",
-        "docs/lib/*.js",
-    )
-    for pattern in source_patterns:
-        paths.update(
-            f.relative_to(ROOT)
-            for f in ROOT.glob(pattern)
-            if not f.name.startswith(".")
-        )
-
-    if with_reference:
-        reference = Path("data/reference")
-        catalog = json.loads((ROOT / reference / "telkom-library.json").read_bytes())
-        for name in (
-            "arpu-telkomsel.json", "financials.json", "passages.json",
-            "public-excerpts.json", "sources.json", "telkom-kit.zip", "telkom-library.json",
-        ):
-            paths.add(reference / name)
-        for entry in catalog:
-            if source_path := entry.get("path"):
-                path = PurePosixPath(source_path)
-                if (
-                    path.parent.as_posix() not in {"data/telkom", "data/telkom-publik"}
-                    or path.name != entry["file"]
-                    or path.name.startswith(".")
-                    or "\\" in source_path
-                ):
-                    raise ValueError(f"Unexpected reference archive path: {path}")
-                paths.add(reference.joinpath(*path.parts[1:]))
-
+def public_files(root: Path = ROOT):
+    paths = (*_RELEASE_FILES, MANIFEST, *(PUBLIC_DIR / asset for asset in public_paths(root)))
     for path in sorted(paths):
-        source = ROOT / path
-        if source.resolve(strict=True) != source or not source.is_file():
-            raise ValueError(f"Expected a regular release file: {path}")
-        yield path, source
+        yield path, regular_file(root, path)
 
 
-def bundle(*, with_reference=False):
-    name = "spektrum-vm-with-reference.zip" if with_reference else "spektrum-vm.zip"
-    out = ROOT / "dist" / name
-    out.parent.mkdir(exist_ok=True)
+def bundle(root: Path = ROOT, *, output: Path | None = None) -> Path:
+    out = output or root / "dist" / "spektrum-vm.zip"
+    out.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=out.parent) as staging:
-        snapshot = Path(staging) / "evidence.json"
-        if with_reference:
-            build(None, None, snapshot, public=True)
         pending = Path(staging) / out.name
         with ZipFile(pending, "w", ZIP_DEFLATED) as archive:
-            for path, source in public_files(with_reference=with_reference):
-                archive.write(source, path)
-            if with_reference:
-                archive.write(snapshot, "data/index/evidence.json")
+            for path, source in public_files(root):
+                archive.write(source, path.as_posix())
         pending.replace(out)
-    print(out)
+    return out
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--with-reference", action="store_true")
-    bundle(with_reference=parser.parse_args().with_reference)
+    argparse.ArgumentParser(description=__doc__).parse_args()
+    print(bundle())

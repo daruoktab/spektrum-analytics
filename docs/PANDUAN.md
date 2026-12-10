@@ -4,16 +4,18 @@ Buka **Ruang chat** dari beranda. Mengunggah, membuka, dan membahas berkas memer
 
 ## Menganalisis lampiran
 
+Setiap percakapan dimulai kosong. Hanya berkas yang sudah diunggah, masih berlaku, dan dicentang di percakapan ini yang dapat menjadi sumber jawaban tentang berkas.
+
 1. Klik **Unggah dokumen** dan pilih hingga delapan berkas per percakapan, masing-masing maksimal 8 MiB. Tunggu hingga pembacaan selesai.
 2. Buka **Berkas percakapan** untuk melihat koleksi menurut format. Klik **Buka** untuk membaca Markdown dengan judul dan tabelnya atau memilih lembar kerja Excel. Tabel menampilkan koordinat sel asli dan bisa digeser ke samping pada layar kecil. Anda juga bisa mengunduh berkas asli. [Buka koleksi](chat.html#berkas)
 3. Pilih percakapan di bilah samping untuk kembali ke chat. Di panel **Sumber**, centang berkas yang ingin disertakan. Minta agen mencari informasi dalam satu dokumen atau membandingkan beberapa sumber.
-4. Tekan nomor kutipan pada jawaban untuk membuka bagian yang dirujuk. Dari rincian grafik, pilih nomor baris untuk mencocokkan titik pada grafik dengan nilai di tabel. Anda juga bisa mengetik “Buka sumber [1]” dalam pertanyaan lanjutan.
+4. Setelah pertanyaan dikirim, status di bawah pesan menunjukkan apa yang sedang dikerjakan, misalnya mencari kutipan atau menghitung dari tabel. Tekan nomor kutipan pada jawaban untuk membuka bagian yang dirujuk. Dari rincian grafik, pilih nomor baris untuk mencocokkan titik pada grafik dengan nilai di tabel. Anda juga bisa mengetik “Buka sumber [1]” dalam pertanyaan lanjutan.
 
 Spektrum menerima tabel XLSX, CSV, dan TSV, dokumen PDF, DOCX, Markdown, dan TXT, serta presentasi PPTX. Format DOC dan PPT lama dapat dibaca jika server menyediakan LibreOffice. Pembacaan teks pada JPG, JPEG, PNG, serta materi visual dalam dokumen yang didukung menggunakan Google AI.
 
-Spektrum membaca teks PDF digital dan menyusunnya sebagai Markdown per halaman. Hydrogen menata judul, paragraf, dan daftar hingga tiga halaman digital yang memenuhi batas ukuran per unggahan, tanpa menulis ulang teks sumber. Tabel dan gambar yang dikenali tetap terpisah dengan lokasi asalnya. Jika penataan tidak bisa dipakai, pembaca tetap menampilkan hasil ekstraksi asli. Pada halaman pindai atau gambar, Hydrogen menyalin dan menata teks pada panggilan OCR yang sama. Untuk hitungan kolom, Spektrum memakai baris dari tabel terstruktur. Pada workbook BEI yang dikenali, Anda juga dapat meminta nilai, sel, dan perubahan untuk satu metrik di dua tahun fiskal yang disebutkan.
+Spektrum membaca teks PDF digital dan menyusunnya sebagai Markdown per halaman. Hydrogen menata judul, paragraf, dan daftar hingga tiga halaman digital yang memenuhi batas ukuran per unggahan, tanpa menulis ulang teks sumber. Tabel dan gambar yang dikenali tetap terpisah dengan lokasi asalnya. Jika penataan tidak bisa dipakai, pembaca tetap menampilkan hasil ekstraksi asli. Pada halaman pindai atau gambar, Hydrogen menyalin dan menata teks pada panggilan OCR yang sama. Untuk hitungan kolom, Spektrum memakai baris dari tabel terstruktur.
 
-Satu lembar kerja dapat memuat beberapa tabel serta gambar tertanam. Pada workbook tahunan BEI yang dikenali, pembaca menampilkan tujuh grid dengan nilai dua tahun fiskal dan alamat sel asli. Isi tambahan dari lembar yang terlihat dapat dicari sebagai teks dalam batas indeks. Buka **Catatan pembacaan berkas** untuk melihat bagian yang dilewati atau cakupan yang dibatasi.
+Satu lembar kerja dapat memuat beberapa tabel serta gambar tertanam. Pembaca memakai batas tabel, header, tipe dan koordinat sel pada berkas yang diunggah. Buka **Catatan pembacaan berkas** untuk melihat bagian yang dilewati atau cakupan yang dibatasi.
 
 Untuk menyimpan hasil pembacaan PDF, buka berkas dan pilih **Unduh halaman** atau **Unduh Markdown**. Jika hasil pembacaan memuat visual, tombol **Markdown + gambar** mengunduh paket ZIP dengan gambar terpilih. Unggah ulang PDF lama di percakapan yang sama agar bisa dibaca dengan versi terbaru.
 
@@ -22,6 +24,8 @@ Untuk menyimpan hasil pembacaan PDF, buka berkas dan pilih **Unduh halaman** ata
 Untuk menghitung satu kolom, gunakan nama kolom pada tabel, misalnya “Berapa total kolom Jumlah Pesanan?” atau “Berapa rata-rata kolom Waktu Proses?”. Spektrum juga dapat mencari nilai minimum dan maksimum. Perhitungan memakai baris detail tabel dan melewati baris ringkasan yang dikenali.
 
 Untuk tabel dengan kolom tahun dan satu nilai per tahun, coba “Jelaskan tren Jumlah Pesanan menurut tahun”. Spektrum mengurutkan tahun dan menampilkan perubahan terakhir beserta grafik dan baris sumber. Anda juga dapat meminta grafik garis dari seri waktu atau grafik batang untuk membandingkan kategori jika kolom yang diperlukan tersedia.
+
+Untuk pertanyaan lanjutan, pertahankan pilihan berkas yang memuat buktinya. Riwayat membantu agen memahami rujukan seperti “periode sebelumnya”; angka jawaban lama bukan pengganti sel atau kutipan yang masih dapat diperiksa. Untuk memeriksa identitas, satuan atau periode yang pernah disebut, minta agen memeriksa kembali **label dan nilai pada dokumen**, lalu buka kutipannya. Jika sumber telah dihapus, kedaluwarsa, atau tidak lagi dipilih, pilih kembali sumber yang sesuai atau unggah ulang.
 
 ## Agen dokumen dan Google AI
 
@@ -33,6 +37,6 @@ Jika ruang chat tertutup karena koneksi terputus atau Gemini tidak tersedia, pil
 
 ## Menyimpan dan menghapus
 
-Riwayat dan identitas percakapan tersimpan dalam sesi tab. Server menyimpan berkas asli dan hasil pembacaan selama tujuh hari secara default. Jika unggahan lama belum memiliki salinan asli yang dapat diunduh atau perlu indeks baru, unggah kembali berkas tersebut di percakapan yang sama.
+Riwayat dan identitas percakapan tersimpan dalam sesi tab. Server menyimpan berkas asli dan hasil pembacaan selama tujuh hari secara default. PDF/XLSX dari versi lama dapat tetap terlihat di koleksi. Jika pertanyaan ditolak karena perlu indeks baru, unduh salinan asli bila tersedia, lalu unggah kembali berkas itu di percakapan yang sama. Periksa kutipan dan lokasi baru sebelum memakai jawaban berikutnya.
 
 Untuk menghapus percakapan, klik ikon tempat sampah di samping judulnya, periksa nama dan nomor urutan pada konfirmasi, lalu setujui. Aplikasi juga menghapus lampiran percakapan tersebut.

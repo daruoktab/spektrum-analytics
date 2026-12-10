@@ -26,7 +26,6 @@ from pypdf.generic import DecodedStreamObject
 
 from . import app as service
 from . import configure, ingest, prompts, uploads
-from .build import LABELS
 from .gemini import ProviderUnavailable
 from .ingest import extract
 from .store import EvidenceStore
@@ -350,77 +349,6 @@ class UploadTest(unittest.TestCase):
         self.assertIn("Operasi", table["location"])
         self.assertEqual(table["grid"]["rows"], [["QRIS", "12"]])
 
-    def test_official_idx_workbook_chat_upload(self):
-        original = (
-            Path(__file__).resolve().parents[1]
-            / "data/raw/idx/FinancialStatement-2025-Tahunan-TLKM.xlsx"
-        )
-        if not original.is_file():
-            self.skipTest(
-                "Official IDX workbook is not distributed in public checkouts"
-            )
-        store = EvidenceStore(None)
-        self.addCleanup(store.close)
-        uploads.initialize(store)
-        with (
-            patch.object(service.app.state, "uploads", store, create=True),
-            patch.dict(os.environ, SPEKTRUM_ACCESS_CODE="code"),
-            mock_online_engine(),
-            patch.object(uploads, "embed", side_effect=fake_embeddings),
-            patch.object(uploads, "ocr", return_value="[tidak terbaca]"),
-        ):
-            http = TestClient(service.app)
-            self.addCleanup(http.close)
-            headers = {
-                "Authorization": "Bearer code",
-                "X-Chat-Token": "a" * 64,
-                "X-Filename": original.name,
-            }
-            response = http.post(
-                "/api/uploads", content=original.read_bytes(), headers=headers
-            )
-            self.assertEqual(response.status_code, 200, response.text)
-            attachment = response.json()
-            self.assertGreater(attachment["chunks"], 7)
-            self.assertIn("14 angka", attachment["warnings"][0])
-            self.assertEqual(attachment["components"]["tables"], 7)
-            preview = http.post(
-                "/api/uploads/read", headers=headers, json={"doc": attachment["doc"]}
-            ).json()
-            metric = next(
-                passage["grid"]
-                for passage in preview["passages"]
-                if passage["location"] == "Sheet 3312000 · sel B6, C6"
-            )
-            self.assertEqual(metric["ref"], "B6:C6")
-            self.assertEqual(metric["first"], 6)
-            self.assertEqual(metric["first_column"], 2)
-            self.assertEqual(metric["header_row"], 4)
-            self.assertEqual(
-                [float(value) for value in metric["rows"][0]], [146742, 149967]
-            )
-            self.assertEqual(metric["source_unit"], "IDR billion")
-            self.assertEqual(
-                [p["year"] for p in metric["fiscal_periods"]], [2025, 2024]
-            )
-            self.assertTrue(
-                any(
-                    p["location"].startswith("Sheet 3610000 · sel ")
-                    for p in preview["passages"]
-                )
-            )
-            revenue = next(
-                p
-                for p in preview["passages"]
-                if p["location"] == "Sheet 3312000 · sel B6, C6"
-            )
-            self.assertEqual(revenue["location"], "Sheet 3312000 · sel B6, C6")
-            self.assertIn("2025 | 146742", revenue["body"])
-            self.assertIn("2024 | 149967", revenue["body"])
-            self.assertIn("IDR billion", revenue["body"])
-            self.assertIn("3312000!B6", revenue["body"])
-            self.assertIn("3312000!C6", revenue["body"])
-
     def test_uploaded_session(self):
         with (
             tempfile.TemporaryDirectory() as d,
@@ -462,7 +390,6 @@ class UploadTest(unittest.TestCase):
                     service.app.state.uploads,
                     hashlib.sha256(headers["X-Chat-Token"].encode()).hexdigest(),
                     uploads.Question.model_validate(q | {"cloud": False} | updates),
-                    load_corpus=service.app.state.require_corpus,
                 )
 
             with patch.dict(os.environ, GEMINI_API_KEY=""):
@@ -477,27 +404,8 @@ class UploadTest(unittest.TestCase):
             self.assertEqual(reopen["evidence"][0]["body"], out["evidence"][1]["body"])
             total = internal_result(question="Hitung total kolom Volume")
             self.assertIn("20 [1]", total["text"])
-            plan = {
-                "intent": "compare",
-                "ticker": "EXCL",
-                "metric": "revenue",
-                "year": 2025,
-            }
-            combined = internal_result(
-                corpus={
-                    "question": q["question"],
-                    "context": plan,
-                    "preview_plan": plan,
-                }
-            )
-            self.assertIn(
-                ["Selisih (Rp miliar)", "8.054,363"], combined["fiscal"]["items"]
-            )
-            self.assertEqual(len(combined["fiscal"]["citations"]), 2)
-            self.assertEqual(len(combined["evidence"]), 2)
             with (
                 patch.dict(os.environ, GEMINI_API_KEY="offline", MODEL_ID="offline"),
-                patch.object(uploads, "DecisionAgent") as agent,
                 patch.object(
                     uploads,
                     "decide_upload",
@@ -519,18 +427,13 @@ class UploadTest(unittest.TestCase):
                 self.assertEqual(
                     reopened.json()["evidence"][0]["body"], out["evidence"][1]["body"]
                 )
-                agent.assert_not_called()
             mixed_aggregate = http.post(
                 "/api/uploads/ask",
                 headers=headers,
                 json=q
                 | {
                     "question": "Berapa total kolom Volume?",
-                    "corpus": {
-                        "question": "Berapa total kolom Volume?",
-                        "context": plan,
-                        "preview_plan": plan | {"intent": "unknown"},
-                    },
+                    "corpus": {"unexpected": "legacy client data"},
                 },
             )
             self.assertEqual(mixed_aggregate.status_code, 422, mixed_aggregate.text)
@@ -650,36 +553,22 @@ class DecisionFirstEndpointTest(unittest.TestCase):
         filename = "laporan-audit-fixture.xlsx"
         workbook = Workbook()
         meta = workbook.active
-        meta.title = "1000000"
-        meta.append(["Mata uang pelaporan", "IDR"])
-        meta.append(
-            [
-                "Pembulatan yang digunakan dalam penyajian jumlah dalam laporan keuangan",
-                "Billion",
-            ]
-        )
-        meta.append(["Tanggal akhir periode berjalan", "2025-12-31"])
-        meta.append(["Tanggal akhir periode sebelumnya", "2024-12-31"])
-        sheet = workbook.create_sheet("3312000")
-        for _ in range(3):
-            sheet.append(["Laporan keuangan konsolidasian"])
-        sheet.append([None, "CurrentYearDuration", "PriorYearDuration"])
-        sheet.append(["Metrik", "FY2025", "FY2024", "Metric"])
-        sheet.append(["Pendapatan", 146742, 149967, "Sales and revenue"])
-        for label in LABELS:
-            if label != "Sales and revenue":
-                sheet.append([label, 200, 100, label])
-        data = office_bytes(workbook)
-        # Only register the generated hash; extraction and passage creation are real.
-        with patch.dict(
-            ingest.IDX_SOURCES,
-            {hashlib.sha256(data).hexdigest(): {"ticker": "TLKM", "filename": filename}},
-        ):
-            return self.uploaded(filename, data)
+        meta.title = "Report fields"
+        meta.append(["Company name", "Copper Grain"])
+        meta.append(["Reporting currency", "IDR"])
+        meta.append(["Presentation units", "Billion"])
+        meta.append(["Current period end date", "2025-12-31"])
+        meta.append(["Prior period end date", "2024-12-31"])
+        sheet = workbook.create_sheet("Ledger")
+        sheet.append(["Financial results"])
+        sheet.append(["Metric", "FY2025", "FY2024"])
+        sheet.append(["Pendapatan", 10621, 12000])
+        sheet.append(["Beban", 200, 100])
+        return self.uploaded(filename, office_bytes(workbook))
 
     def assert_fiscal_revenue_answer(self, doc, filename):
         question = (
-            "Berapa pendapatan konsolidasian TLKM FY2024 dan FY2025? "
+            "Berapa pendapatan Copper Grain FY2024 dan FY2025? "
             "Sebutkan satuan, sheet, dan sel untuk masing-masing angka, "
             "lalu hitung perubahan nominal dan persentasenya."
         )
@@ -691,7 +580,7 @@ class DecisionFirstEndpointTest(unittest.TestCase):
         self.assertEqual(preview_response.status_code, 200, preview_response.text)
         passages = preview_response.json()["passages"]
         source = next(
-            p for p in passages if p["location"] == "Sheet 3312000 · sel B6, C6"
+            p for p in passages if (p.get("grid") or {}).get("fiscal_label") == "Pendapatan"
         )
         self.pick("fiscal_compare", fiscal_metric="Pendapatan", lang="id")
         output = self.ask(question=question, documents=[doc])
@@ -711,9 +600,9 @@ class DecisionFirstEndpointTest(unittest.TestCase):
             },
         )
         for fragment in (
-            "FY2024: Rp149.967 miliar (`3312000!C6`)",
-            "FY2025: Rp146.742 miliar (`3312000!B6`)",
-            "turun Rp3.225 miliar (2,15%)",
+            "FY2024: Rp12.000 miliar (`Ledger!C3`)",
+            "FY2025: Rp10.621 miliar (`Ledger!B3`)",
+            "turun Rp1.379 miliar (11,49%)",
             "[1]",
         ):
             self.assertIn(fragment, output["text"])
@@ -733,21 +622,9 @@ class DecisionFirstEndpointTest(unittest.TestCase):
             self.upload_fiscal_fixture(), "laporan-audit-fixture.xlsx"
         )
 
-    def test_fiscal_comparison_on_local_official_workbook(self):
-        original = (
-            Path(__file__).resolve().parents[1]
-            / "catatan-lokal/berkas-presentasi/id-telkom-indonesia"
-            / "FinancialStatement-2025-Tahunan-TLKM.xlsx"
-        )
-        if not original.is_file():
-            self.skipTest("Local presentation workbook is optional")
-        self.assert_fiscal_revenue_answer(
-            self.uploaded(original.name, original.read_bytes()), original.name
-        )
-
     def test_fiscal_choice_requires_two_explicit_years_on_an_available_grid(self):
         fiscal = self.upload_fiscal_fixture()
-        csv = self.uploaded("ikhtisar.csv", "Tahun,Pendapatan\n2024,149967\n2025,146742")
+        csv = self.uploaded("ikhtisar.csv", "Tahun,Pendapatan\n2024,12000\n2025,10621")
         self.pick("catalog")
         for doc, question in (
             (fiscal, "Pendapatan FY2025?"),
@@ -774,7 +651,7 @@ class DecisionFirstEndpointTest(unittest.TestCase):
         self.assertEqual(output["routing"]["action"], "fiscal_compare")
         self.assertEqual(output["used"], [])
         self.assertEqual(output["evidence"], [])
-        self.assertNotIn("149.967", output["text"])
+        self.assertNotIn("12.000", output["text"])
         self.api.models.generate_content.assert_not_called()
 
     def test_fiscal_table_choice_is_ignored_for_other_actions(self):

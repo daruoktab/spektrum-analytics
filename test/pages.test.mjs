@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { readFile, stat } from 'node:fs/promises';
+import { lstat, readFile } from 'node:fs/promises';
 import { apiBaseFor, fetchApi, publicApiBase } from '../docs/lib/api-endpoint.js';
 
 const project = new URL('https://owner.github.io/demo/');
@@ -39,8 +39,25 @@ test('ngrok browser transport covers anonymous status and authenticated POST wit
   }
 });
 
+const docs = new URL('../docs/', import.meta.url);
+const publicManifest = new URL('../public-assets.txt', import.meta.url);
+
+async function publicFiles() {
+  return (await readFile(publicManifest, 'utf8')).replace(/\r?\n$/, '').split(/\r?\n/);
+}
+
+test('the publication manifest lists only explicit regular frontend assets', async () => {
+  const files = await publicFiles();
+  assert.equal(new Set(files).size, files.length, 'duplicate public path');
+  for (const name of files) {
+    assert.match(name, /^(?:(?:lib|vendor)\/)?[\w-]+\.(?:html|css|js|json|md|svg|txt)$/, name);
+    assert.ok((await lstat(new URL(name, docs))).isFile(), name);
+    assert.ok(!name.endsWith('.json') || name === 'live-config.json', name);
+  }
+});
+
 test('published HTML and its local module/style/asset dependencies resolve under /demo/', async () => {
-  const docs = new URL('../docs/', import.meta.url);
+  const published = new Set(await publicFiles());
   const visited = new Set();
   async function visit(target) {
     assert.equal(target.origin, project.origin);
@@ -48,8 +65,8 @@ test('published HTML and its local module/style/asset dependencies resolve under
     const name = target.pathname.slice(project.pathname.length) || 'index.html';
     if (visited.has(name)) return;
     visited.add(name);
+    assert.ok(published.has(name), `${name} is not in the publication manifest`);
     const file = new URL(name, docs);
-    assert.ok((await stat(file)).isFile(), name);
     let pattern;
     if (name.endsWith('.html')) pattern = /(?:href|src)="([^"]+)"/g;
     else if (name.endsWith('.js')) pattern = /(?:\bfrom\s*|\bimport\(\s*|\bfetch\(\s*)["'](\.{0,2}\/[^"']+)["']/g;
@@ -59,6 +76,12 @@ test('published HTML and its local module/style/asset dependencies resolve under
       if (!/^(?:data:|https?:|#)/.test(ref)) await visit(new URL(ref, target));
     }
   }
-  for (const name of ['index.html','chat.html','emiten.html','studi-kasus.html']) await visit(new URL(name, project));
-  for (const needed of ['chat.js','lib/api-endpoint.js','vendor/upload-chart.js','live-config.json','arsitektur.svg']) assert.ok(visited.has(needed), needed);
+  for (const name of ['index.html', 'chat.html', 'PANDUAN.md', 'vendor/LICENSES.txt']) {
+    await visit(new URL(name, project));
+  }
+  for (const needed of ['chat.js', 'lib/api-endpoint.js', 'vendor/upload-chart.js', 'live-config.json',
+    'arsitektur.svg', 'arsitektur-teknis.svg', 'flowchart.html', 'fitur-teknis.html', 'fitur-teknis.md']) {
+    assert.ok(visited.has(needed), needed);
+  }
+  assert.deepEqual([...published].filter(name => !visited.has(name)), []);
 });

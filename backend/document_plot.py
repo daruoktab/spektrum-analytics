@@ -27,6 +27,10 @@ SCALES = {
     'billion': ('miliar', 'milyar', 'billion'), 'trillion': ('triliun', 'trillion'),
 }
 CURRENCY = {'rp', 'idr', 'rupiah'}
+_OTHER_UNITS = {'usd', 'eur', 'gbp', 'dolar', 'dollar', 'dollars', 'percent',
+                'persen', 'points', 'poin', 'count', 'jumlah', 'permohonan',
+                'units', 'unit', 'kg', 'km', 'ton', 'tonnes', 'kilograms',
+                'petabyte', 'terabyte', 'gigabyte'}
 ALIASES = {'revenue': 'pendapatan', 'requests': 'permohonan', 'rejected': 'ditolak',
            'accepted': 'diterima', 'segment': 'segmen'}
 
@@ -42,13 +46,21 @@ def _scale(tokens):
 def _unit(source, query, lang):
     words, wanted = _tokens(source), _tokens(query)
     scale, requested = _scale(words), _scale(wanted)
+    scale_words = {word for aliases in SCALES.values() for word in aliases}
+    # A parenthetical qualifier such as (estimated) or (consolidated) is
+    # not evidence of a unit. Only use explicit recognizable unit text.
+    if source.strip() != '%' and (not words or words - (CURRENCY | _OTHER_UNITS | scale_words) or len(scale) > 1):
+        return None
     if requested and requested != scale:
         return None
     if wanted & CURRENCY and (not words & CURRENCY or scale and not requested):
         return None
     if (wanted & {'petabyte', 'terabyte', 'gigabyte', 'ton', 'tonnes', 'kilograms'}) - words:
         return None
-    if re.search(r'\b(?:percent|persen|usd|dolar|dollar)\b|%', query, re.I) and not (words & wanted & {'percent','persen','usd','dolar','dollar'}):
+    other_currency = wanted & {'usd', 'eur', 'gbp', 'dolar', 'dollar', 'dollars'}
+    if other_currency and not other_currency <= words:
+        return None
+    if re.search(r'\b(?:percent|persen)\b|%', query, re.I) and not (words & {'percent', 'persen'} or source.strip() == '%'):
         return None
     if words & CURRENCY and len(scale) == 1:
         key = next(iter(scale))
@@ -234,8 +246,9 @@ def _annual(words, phrases, query, ids, lang, height):
         if len(vals) == 1:
             if _scale(_tokens(query)) or _tokens(query) & (CURRENCY | {'persen', 'percent', 'usd'}):
                 continue
-            unit = head.text.split()[0].casefold() if len(head.text.split()) >= 2 else ('count' if lang=='en' else 'jumlah')
-            yield head.text, unit, [(periods[0].text, vals[0].text)]
+            # A bare KPI card gives a metric and value, not a unit. The
+            # first title word cannot be repurposed into a denominator.
+            yield head.text, '', [(periods[0].text, vals[0].text)]
 
 
 def _source(row, name, idx):
@@ -302,11 +315,13 @@ def document_plot_for_question(store, params, names, question, rows, *, lang='id
         plotted.append({'label':label,'value':value,'ordinal':ordinal,'location':src['location'],'source_key':src['source_key'],'evidence_id':src['id']})
         caption.append(f"{label}: {value} [{src['id']}]")
     chart = {'language':'en' if lang == 'en' else 'id', 'kind':'bar' if re.search(r'\b(?:bar|batang)\b', query,re.I) else 'line', 'doc':doc,'file':names[doc],'table':title,'ordinal':points[0][2]['ordinal'], 'x':('Quarter' if lang=='en' else 'Kuartal') if quarterly else ('Year' if lang=='en' else 'Tahun'), 'y':title,'unit':unit,'points':plotted,'filter':''}
-    text = f"{title} ({unit}): " + '; '.join(caption) + '.'
+    caption_title = f'{title} ({unit})' if unit else title
+    text = f'{caption_title}: ' + '; '.join(caption) + '.'
     if not quarterly:
         maximum = max(Decimal(p['value']) for p in plotted)
         peaks = [p for p in plotted if Decimal(p['value']) == maximum]
         if len(peaks) == 1:
             p = peaks[0]
-            text += (' Highest' if lang == 'en' else ' Tertinggi') + f": {p['label']} ({p['value']} {unit}) [{p['evidence_id']}]."
+            value = f"{p['value']} {unit}" if unit else p['value']
+            text += (' Highest' if lang == 'en' else ' Tertinggi') + f": {p['label']} ({value}) [{p['evidence_id']}]."
     return {'text':text, 'chart':chart, 'evidence':evidence, 'used':[s['id'] for s in evidence]}

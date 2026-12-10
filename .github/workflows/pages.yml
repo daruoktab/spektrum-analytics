@@ -20,11 +20,14 @@ jobs:
           node-version: 22
       - run: node --test
       - name: Stage tracked public files and validate public API address
+        shell: bash
         env:
           SPEKTRUM_API_ENDPOINT: ${{ vars.SPEKTRUM_API_ENDPOINT }}
         run: |
           mkdir "$RUNNER_TEMP/spektrum-pages"
-          git archive HEAD:docs | tar --exclude=data --exclude='data/*' -x -C "$RUNNER_TEMP/spektrum-pages"
+          mapfile -t public_assets < public-assets.txt
+          test "${#public_assets[@]}" -gt 0
+          git archive HEAD:docs -- "${public_assets[@]}" | tar -x -C "$RUNNER_TEMP/spektrum-pages"
           node scripts/pages-config.mjs "$RUNNER_TEMP/spektrum-pages/live-config.json"
       - uses: actions/upload-pages-artifact@v3
         with:

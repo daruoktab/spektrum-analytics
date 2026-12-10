@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080" role="img" aria-labelledby="title description">
   <title id="title">Spektrum · Dari data dan dokumen ke jawaban bersumber</title>
-  <desc id="description">Untuk XLSX, SHA-256 berkas menentukan parser: berkas yang terdaftar memakai profil fiskal tetap; berkas lain memakai parser umum. Keduanya membaca nilai dari sel unggahan. Pemeriksaan duplikat terpisah dari pemilihan parser. Spektrum menelusuri berkas terpilih dalam percakapan. RRF menggabungkan peringkat kata kunci dan kemiripan makna jika indeks vektor tersedia. Python menghitung dari sel asli. Hasil hitung dapat langsung ditampilkan; untuk pertanyaan interpretatif, Gemini menyusun jawaban dan dapat meminta bukti tambahan. API referensi terpisah dari unggahan: API ini menyaring satu seri tetap menurut periode dan mengurutkan titik menurut waktu. Selisih awal–akhir disertai rujukan ke sumber.</desc>
+  <desc id="description">Spektrum mengurai unggahan pengguna dan hanya menelusuri berkas yang dipilih dalam percakapan ini. SurrealDB menyimpan berkas dan potongan bukti. RRF menggabungkan peringkat kata kunci dan kemiripan makna jika indeks vektor tersedia. Python menghitung dari sel asli; grafik dan tren memakai periode yang ditemukan di sumber. Gemini dapat menyusun jawaban dan meminta bukti tambahan. Saat rujukan dibuka kembali, identitas potongan diperiksa terhadap bukti aktif, bukan teks jawaban lama.</desc>
   <defs>
     <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto">
       <path d="M0 0l10 5-10 5 3-5z" fill="#376358"/>
@@ -81,10 +81,10 @@
     <text x="363" y="261" class="small">Simpan nomor halaman dan tabel yang dikenali.</text>
     <rect x="350" y="283" width="657" height="61" rx="9" class="model"/>
     <text x="363" y="306" class="strong purple">Grafik dan halaman pindai</text>
-    <text x="363" y="329" class="small">Decision memilih grafik; Hydrogen membaca teks pada gambar.</text>
+    <text x="363" y="329" class="small">Decision 1 memilih visual PDF; Hydrogen membaca teks pada gambar.</text>
     <rect x="350" y="351" width="657" height="48" rx="9" class="process"/>
-    <text x="363" y="371" class="strong ink">XLSX · Cocokkan SHA-256 dengan daftar berkas yang dikenal</text>
-    <text x="363" y="391" class="note">Cocok: profil fiskal tetap. Selain itu: parser umum. Nilai selalu dibaca dari sel unggahan.</text>
+    <text x="363" y="371" class="strong ink">Tabel → baris, kolom, dan lokasi sel</text>
+    <text x="363" y="391" class="note">Baca isi lembar atau berkas berpemisah. Pertahankan satuan dan periode yang tersedia.</text>
     <path d="M1025 289h43" class="line" marker-end="url(#arrow)"/>
 
     <rect x="1074" y="168" width="406" height="244" rx="13" class="card"/>
@@ -182,7 +182,7 @@
 
     <rect x="644" y="870" width="617" height="148" rx="13" class="card"/>
     <text x="663" y="903" class="card-title ink">Grafik hanya dari seri terverifikasi</text>
-    <text x="663" y="934">Baca angka dari tabel atau label PDF, bukan tebakan model.</text>
+    <text x="663" y="934">Baca nilai dan periode dari tabel atau label PDF.</text>
     <text x="663" y="959">Tiap titik menyimpan rujukan ke sumber.</text>
     <text x="663" y="984" class="small muted">Seri ambigu tidak digambar.</text>
 
@@ -193,11 +193,11 @@
     <text x="1296" y="984">Jika rujukan tidak cocok, jangan ganti dengan sumber lain.</text>
   </g>
 
-  <g aria-label="API referensi untuk satu seri tetap, terpisah dari unggahan">
+  <g aria-label="Pemulihan rujukan di dalam berkas unggahan yang sama">
     <rect x="1125" y="1026" width="763" height="49" rx="9" class="document"/>
-    <text x="1144" y="1046" class="strong blue">API referensi · satu seri tetap</text>
-    <text x="1871" y="1046" text-anchor="end" class="small blue">Terpisah dari unggahan</text>
-    <text x="1144" y="1067" class="note">Saring periode → urutkan titik menurut waktu → selisih awal–akhir + halaman sumber.</text>
+    <text x="1144" y="1046" class="strong blue">Rujukan setelah indeks berubah</text>
+    <text x="1871" y="1046" text-anchor="end" class="small blue">Dalam berkas yang sama</text>
+    <text x="1144" y="1067" class="note">Jika nomor potongan bergeser, pulihkan hanya bila satu potongan cocok dengan bukti lama.</text>
   </g>
 
   <path d="M32 1036h1077" stroke="#d0ded5"/>

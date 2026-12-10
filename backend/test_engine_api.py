@@ -36,7 +36,6 @@ class EngineAPITest(unittest.TestCase):
                 ("/api/uploads/read", {"doc": doc}), ("/api/uploads/original", {"doc": doc}),
                 ("/api/uploads/markdown", {"doc": doc}), ("/api/uploads/visual", {"doc": doc, "ordinal": 0}),
                 ("/api/uploads/ask", {"question": "Hello", "cloud": False}),
-                ("/api/timeseries", {}), ("/api/ask", {}),
             ]:
                 with self.subTest(route=route):
                     self.assertEqual(self.http.post(route, json=payload).status_code, 401)

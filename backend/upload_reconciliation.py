@@ -10,18 +10,6 @@ from decimal import Decimal
 
 from . import prompts
 
-_LABELS = {
-    'Total assets': 'assets', 'Total liabilities': 'liabilities', 'Total equity': 'equity',
-    'Total profit (loss)': 'profit', 'Profit (loss) attributable to parent entity': 'parent',
-    'Profit (loss) attributable to non-controlling interests': 'nci',
-    'Cash and cash equivalents': 'position',
-    'Total net increase (decrease) in cash and cash equivalents': 'net',
-    'Cash and cash equivalents cash flows, beginning of the period': 'open',
-    'Effect of exchange rate changes on cash and cash equivalents': 'fx',
-    'Cash and cash equivalent of deconsolidated subsidiaries': 'decon',
-    'Other increase (decrease) in cash and cash equivalents': 'other',
-    'Cash and cash equivalents cash flows, end of the period': 'close',
-}
 _ROLES = {
     'balance': ('liabilities', 'equity', 'assets'),
     'attribution': ('parent', 'nci', 'profit'),
@@ -32,34 +20,6 @@ _TITLES = {
     'attribution': ('Rekonsiliasi laba grup', 'Group profit attribution'),
     'cash': ('Rekonsiliasi saldo kas dan neraca', 'Cash bridge and balance sheet check'),
 }
-_HEADERS = {'CurrentYearDuration': 'current', 'CurrentYearInstant': 'current',
-            'PriorYearDuration': 'prior', 'PriorEndYearInstant': 'prior', 'PriorYearInstant': 'prior'}
-
-
-def statement_operands(sheet, rows, years):
-    """Read typed cells and period labels together, including explicit blank adjustment cells."""
-    headers = rows.get(4, {})
-    periods = [_HEADERS.get(headers.get(c, {}).get('value')) for c in (2, 3)]
-    if set(periods) != {'prior', 'current'} or set(years) != set(periods):
-        return
-    for rn, cells in rows.items():
-        en = cells.get(4, {}).get('value')
-        role = _LABELS.get(en)
-        if role is None:
-            continue
-        for col, period in zip((2, 3), periods, strict=True):
-            cell = cells.get(col, {})
-            raw = cell.get('value')
-            # True empty is distinct from a formula without a cached result, text and errors.
-            valid = cell.get('data_type') == 'n' and type(raw) in (int, float) and Decimal(str(raw)).is_finite()
-            blank = raw is None and not cell.get('has_formula')
-            yield years[period], role, {
-                'sheet': sheet, 'ref': f"{'BC'[col - 2]}{rn}", 'row': rn,
-                'header': headers[col]['value'], 'label_en': en,
-                'label_id': str(cells.get(1, {}).get('value') or en),
-                'value': str(raw) if valid else None, 'blank': blank,
-            }
-
 
 def accounting_checks(operands, unit):
     """Only unique, source-typed operands from the same financial statement may be combined."""
@@ -77,7 +37,7 @@ def accounting_checks(operands, unit):
                    for role, c in cells.items()):
                 continue
             primary = [c for role, c in cells.items() if role != 'position']
-            if len({(c['sheet'], c['header']) for c in primary}) != 1:
+            if len({(c['sheet'], c.get('header_ref'), c['header']) for c in primary}) != 1:
                 continue
             if kind == 'cash':
                 # A different cash-flow layout could contain additional adjustments. Never omit them.

@@ -10,6 +10,7 @@ import secrets
 import xml.etree.ElementTree as ET
 from collections import Counter
 from contextlib import ExitStack, contextmanager
+from contextvars import ContextVar
 from datetime import UTC, datetime, timedelta
 from dataclasses import replace
 from decimal import Decimal
@@ -38,7 +39,7 @@ from .upload_followup import (
     requested_marker, unsupported_rewrite_literals,
 )
 from .engine import EngineNotConfigured, ProviderInvalidResponse, ProviderUnavailable, model_enabled, require_engine
-from .gemini import DecisionAgent, check_provider, provider_operation
+from .gemini import Interpretation, check_provider, provider_operation
 from .ingest import decode_text, extract
 from .pdf_markdown import (
     add_passage_metadata,
@@ -49,9 +50,7 @@ from .pdf_markdown import (
 )
 from .passage_identity import MAX_PACKED_PASSAGES, passage_source_key
 from .retrieval import canonical_terms
-from .schema import Ask, Interpretation
 from .store import EvidenceQueryError
-from .tools import EvidenceTools, financial_answer
 from .upload_charts import (
     annual_result,
     annual_trend,
@@ -60,6 +59,9 @@ from .upload_charts import (
     year_column,
 )
 from .upload_decisions import AGGREGATIONS, ANNUAL_ACTIONS, decide_upload
+from .upload_field_intent import (
+    ADDITIONAL_ANALYSIS, FIELD_TARGET, date_roles, field_context_passages, field_intent, field_kinds, paired_dates, rank_field_passages,
+)
 from .upload_fiscal import FISCAL_COMPARE, fiscal_comparison
 from .upload_tables import _text_value, aggregate, aggregate_column
 
@@ -73,8 +75,10 @@ MIN_READABLE_VERSION = dict.fromkeys((".xlsx", ".csv", ".tsv", ".ppt", ".pptx"),
 EXTRACTION_VERSIONS = (
     MIN_READABLE_VERSION
     | dict.fromkeys((".xlsx", ".csv", ".docx", ".doc", ".pptx", ".ppt"), 2)
-    | {".pdf": 7, ".xlsx": 3}
+    | {".pdf": 8, ".xlsx": 4}
 )
+# Prior indexes remain readable and retain their original bytes, but cannot ground new answers.
+MIN_ASK_VERSION = MIN_READABLE_VERSION | {ext: EXTRACTION_VERSIONS[ext] for ext in (".pdf", ".xlsx")}
 PUBLIC_METADATA = ("doc", "name", "chunks", "warnings", "model")
 CITATION_GROUP = re.compile(r"\[(\d+(?:\s*,\s*\d+)+)\]")
 CITATION_MARKER = re.compile(r"\[\d+(?:\s*,\s*\d+)*\]")
@@ -305,11 +309,37 @@ def indexed_upload(store, fields, name, version, cloud, data):
     return None, False
 
 
-def save(store, owner, name, data, cloud, *, require_agent=False):
+@contextmanager
+def upload_write(store, owner):
+    token = object()
+    with store.lock:
+        active = getattr(store, "_upload_writes", None)
+        if active is None:
+            active = store._upload_writes = {}
+        active.setdefault(owner, set()).add(token)
+    try:
+        yield token
+    finally:
+        with store.lock:
+            tokens = active.get(owner, set())
+            tokens.discard(token)
+            if not tokens:
+                active.pop(owner, None)
+
+
+def save(store, owner, name, data, cloud, *, require_agent=False, write_token=None):
+    if write_token is None:
+        with upload_write(store, owner) as token:
+            return save(store, owner, name, data, cloud, require_agent=require_agent, write_token=token)
+
+    def require_active_write():
+        if write_token not in store._upload_writes.get(owner, ()):
+            raise HTTPException(409, "Percakapan direset saat unggah berlangsung. Unggah ulang jika berkas masih diperlukan.")
     doc = hashlib.sha256(data).hexdigest()
     fields = {"scope": owner, "doc": doc}
     version = extraction_version(name)
     with store.lock:
+        require_active_write()
         prune_expired(store)
         existing, _ = indexed_upload(store, fields, name, version, cloud, data)
         if existing:
@@ -418,6 +448,7 @@ def save(store, owner, name, data, cloud, *, require_agent=False):
         "model": index_model,
     }
     with store.lock:
+        require_active_write()
         prune_expired(store)
         existing, reindexed = indexed_upload(store, fields, name, version, cloud, data)
         if existing:
@@ -622,14 +653,52 @@ def read_visual(selection: Reference, request: Request):
     )
 
 
+class ProgressRequest(BaseModel):
+    request_id: str = Field(pattern=r"^[a-f0-9]{32}$", min_length=32, max_length=32)
+
+
+# Only active request stages are retained. No prompt, filenames or result is stored.
+_stages = {}
+_stages_lock = Lock()
+_current_request = ContextVar("active_upload_question", default=None)
+
+
+def report_stage(stage):
+    key = _current_request.get()
+    if key is not None:
+        with _stages_lock:
+            _stages[key] = stage
+
+
+@contextmanager
+def track_question(store, owner, request_id):
+    if request_id is None:
+        yield
+        return
+    key = (store, owner, request_id)
+    with _stages_lock:
+        if key in _stages:
+            raise HTTPException(409, "Pertanyaan ini masih diproses.")
+        _stages[key] = "received"
+    token = _current_request.set(key)
+    try:
+        yield
+    finally:
+        _current_request.reset(token)
+        with _stages_lock:
+            _stages.pop(key, None)
+
+
 class Question(BaseModel):
+    request_id: str | None = Field(default=None, pattern=r"^[a-f0-9]{32}$", min_length=32, max_length=32)
     question: str = Field(min_length=1, max_length=800, pattern=r"\S")
     previous: str = Field(default="", max_length=800)
     previous_answer: str = Field(default="", max_length=2800)
     documents: list[str] = Field(default_factory=list, max_length=MAX_CHAT_UPLOADS)
     cloud: bool = True
     references: list[Reference] = Field(default_factory=list, max_length=8)
-    corpus: Ask | None = None
+    # Retain the legacy request key only to reject it, without parsing corpus plans.
+    corpus: object | None = None
 
 
 class UploadInterpretation(Interpretation):
@@ -690,6 +759,7 @@ def conversation_answer(q, decision, names=None):
         return simple_answer(greeting(q.question, lang))
     if action in {"help", "outside_documents", "needs_documents"}:
         return simple_answer(prompts.message(action, lang))
+    report_stage("synthesis")
     instruction = prompts.conversation_prompt(action, lang)
     default = prompts.message(
         "clarify_default" if action == "clarify" else "conversation_unavailable",
@@ -758,10 +828,8 @@ def previous_context(q, followup):
     }
 
 
-def answer(
-    store, owner, q, corpus_store=None, *, load_corpus=None, require_agent=False
-):
-    if require_agent and q.corpus is not None:
+def answer(store, owner, q, *, require_agent=False):
+    if "corpus" in q.model_fields_set:
         raise HTTPException(
             422,
             "Agen memakai berkas yang dipilih dalam percakapan. Unggah dokumen acuan melalui panel Sumber.",
@@ -772,8 +840,11 @@ def answer(
             "Aktifkan Google AI untuk bertanya kepada agen dokumen.",
         )
     if require_agent:
+        report_stage("readiness")
         check_provider()
     params = {"scope": owner, "docs": q.documents}
+    if q.documents:
+        report_stage("attachments")
     docs = (
         store.query(
             "SELECT doc,name,model,extraction_version,index_revision FROM attachment "
@@ -783,18 +854,18 @@ def answer(
         if q.documents
         else []
     )
-    if len(docs) != len(set(q.documents)):
+    if {d["doc"] for d in docs} != set(q.documents):
         raise HTTPException(
             404,
             "Lampiran tidak tersedia pada percakapan ini. Unggah ulang jika sudah kedaluwarsa.",
         )
     if any(
         (d.get("extraction_version") or 0)
-        < MIN_READABLE_VERSION.get(Path(d["name"]).suffix.lower(), 0)
+        < MIN_ASK_VERSION.get(Path(d["name"]).suffix.lower(), 0)
         for d in docs
     ):
         raise HTTPException(
-            409, "Unggah ulang lampiran agar indeksnya dapat diperbarui."
+            409, "Indeks lampiran perlu diperbarui sebelum dapat ditanya. Unggah ulang berkas yang sama dari panel Sumber."
         )
     names = {d["doc"]: d["name"] for d in docs}
     decision = None
@@ -802,6 +873,7 @@ def answer(
     if q.cloud:
         if model_enabled():
             try:
+                report_stage("routing")
                 decision = decide_upload(store, params, names, q, client)
             except ProviderUnavailable:
                 if require_agent:
@@ -814,18 +886,33 @@ def answer(
                 raise EngineNotConfigured()
             q = q.model_copy(update={"cloud": False, "previous_answer": ""})
     if names and decision:
+        intent = field_intent(q.question)
         # A prior answer, including any bracketed numbers, is not new source evidence.
         if (marker := requested_marker(q.question)) is not None:
             # Respect the exact printed marker, even when it was not retained.
             decision = replace(decision, action='reopen', reference=marker, source=None)
+        elif (intent.verify or intent.overview or (intent.fields and FIELD_TARGET.search(q.question))) and not chart_request(q.question):
+            explicit_source = (
+                decision.source in names
+                and names[decision.source].casefold() in q.question.casefold()
+            )
+            decision = replace(
+                decision, source=decision.source if explicit_source else None,
+                action="search" if decision.action in {"write", "reopen", "outside_documents", "needs_documents"} else decision.action,
+            )
         elif analytical_followup(q, decision) and decision.action in {"plot", "write", "search"} and not chart_request(q.question):
             decision = replace(decision, action="search", followup=True)
         elif chart_request(q.question) and decision.action in {"write", "search", "summarize", "annual", FISCAL_COMPARE}:
             decision = replace(decision, action="plot")
     result = execute_upload(
-        store, params, q, docs, names, decision, corpus_store, load_corpus, require_agent=require_agent
+        store, params, q, docs, names, decision, require_agent=require_agent
     )
-    cite_passages(store, owner, docs, result["evidence"])
+    if docs:
+        report_stage("checking_sources" if result["evidence"] else "attachments")
+    with store.lock:
+        if not active_uploads(store, owner, docs):
+            raise HTTPException(409, "Lampiran berubah atau kedaluwarsa. Periksa panel Sumber dan coba lagi.")
+        cite_passages(store, owner, docs, result["evidence"])
     local_fallback = result.pop("fallback", None)
     fallback = decision_fallback or local_fallback
     lang = selected_language(decision)
@@ -857,6 +944,18 @@ def answer(
                 else ""
             )
     return result
+
+
+def active_uploads(store, owner, docs):
+    expected = {row["doc"]: row.get("index_revision") for row in docs}
+    if not expected:
+        return True
+    active = store.query(
+        "SELECT doc,index_revision FROM attachment "
+        "WHERE scope=$scope AND doc IN $docs AND expires_at > time::now()",
+        {"scope": owner, "docs": list(expected)},
+    )
+    return {row["doc"]: row.get("index_revision") for row in active} == expected
 
 
 def cite_passages(store, owner, docs, evidence):
@@ -892,7 +991,7 @@ def cite_passages(store, owner, docs, evidence):
             row["source_key"] = source_key
 
 
-def execute_upload(store, params, q, docs, names, decision, corpus_store, load_corpus, *, require_agent=False):
+def execute_upload(store, params, q, docs, names, decision, *, require_agent=False):
     lang = selected_language(decision)
     if decision and decision.action in {
         "greet",
@@ -906,6 +1005,8 @@ def execute_upload(store, params, q, docs, names, decision, corpus_store, load_c
     if not decision and local_conversation(q.question):
         return simple_answer(greeting(q.question, lang))
     if decision and decision.source:
+        if decision.source not in names:
+            raise ProviderInvalidResponse("Sumber pilihan berada di luar lampiran terpilih.")
         params = params | {"docs": [decision.source]}
         docs = [d for d in docs if d["doc"] == decision.source]
         names = {d["doc"]: d["name"] for d in docs}
@@ -916,6 +1017,7 @@ def execute_upload(store, params, q, docs, names, decision, corpus_store, load_c
         ref = reference_markers(q.references).get(ref_num)
         hit = None
         if ref is not None and ref.doc in names:
+            report_stage("citation")
             hit = resolve_reference(store, params["scope"], ref)
         if hit is None:
             return simple_answer(prompts.message("reopen_unavailable", lang))
@@ -937,25 +1039,21 @@ def execute_upload(store, params, q, docs, names, decision, corpus_store, load_c
         return simple_answer(
             prompts.message("catalog_header", lang, files="\n".join(names.values()))
         )
-    if not names and not q.corpus:
+    if not names:
         return simple_answer(
             prompts.message("select_file_cloud" if decision else "select_file_local", lang)
         )
-    if q.corpus and corpus_store is None and load_corpus is not None:
-        corpus_store = load_corpus()
-    fiscal, plan, corpus_error = fiscal_context(corpus_store, q)
-    result = search_answer(
-        store, params, q, docs, names, fiscal, corpus_error, decision, require_agent=require_agent
-    )
-    if fiscal:
-        result["fiscal"] = fiscal
-        result["plan"] = plan.model_dump(exclude_none=True)
-    return result
+    report_stage("retrieval")
+    return search_answer(store, params, q, docs, names, decision, require_agent=require_agent)
 
 
-def search_answer(store, params, q, docs, names, fiscal, corpus_error, decision=None, *, require_agent=False):
+def search_answer(store, params, q, docs, names, decision=None, *, require_agent=False):
     action = decision.action if decision else None
     lang = selected_language(decision)
+    intent = field_intent(q.question)
+    retrieval_action = action in {None, 'search', 'investigate', 'compare_documents', 'summarize'}
+    field_lookup = retrieval_action and bool(intent.overview or (intent.fields and (intent.verify or FIELD_TARGET.search(q.question))))
+    recheck = bool(intent.verify and (q.previous or q.previous_answer or q.references))
     follow = (
         decision.followup
         if decision
@@ -966,26 +1064,31 @@ def search_answer(store, params, q, docs, names, fiscal, corpus_error, decision=
         )
     )
     prior_keys = []
-    if follow:
+    if follow and not (field_lookup or recheck):
         for ref in reference_markers(q.references).values():
             if ref.doc in names and (hit := resolve_reference(store, params['scope'], ref)):
                 prior_keys.append((hit['doc'], hit['ordinal'], passage_source_key(hit)))
-    if (not q.corpus and any(Path(n).suffix.lower() in {'.xlsx', '.csv', '.tsv'} for n in names.values())
+    if (not field_lookup and any(Path(n).suffix.lower() in {'.xlsx', '.csv', '.tsv'} for n in names.values())
             and action not in {FISCAL_COMPARE, 'annual', 'annual_investigate', 'plot'}):
         from .period_metrics import verified_period_answer
         grid_rows = store.query('SELECT doc,location,body,ordinal,method,grid FROM passage '
                                 'WHERE scope=$scope AND doc IN $docs AND grid IS NOT NONE ORDER BY ordinal', params)
         previous = q.previous if follow and (prior_keys or not q.references) else ''
+        if grid_rows:
+            report_stage("table")
         if result := verified_period_answer(q.question, previous, grid_rows, names, lang=lang):
             return result
     prior_calculation = None
     if decision is not None and action == FISCAL_COMPARE:
+        if decision.fiscal_table:
+            report_stage("comparison")
         result = (
             fiscal_comparison(store, params, names, decision.fiscal_table, lang=lang)
             if decision.fiscal_table else None
         )
         return result or simple_answer(prompts.message("fiscal_compare_unavailable", lang))
-    if decision is not None and action in AGGREGATIONS and decision.table and decision.column:
+    if (decision is not None and action in AGGREGATIONS and decision.table
+            and decision.table["doc"] in names and decision.column):
         blocks = store.query(
             "SELECT grid,doc,ordinal FROM passage WHERE scope=$scope AND doc=$doc AND grid.table=$table AND grid.header=$headers",
             {
@@ -995,10 +1098,11 @@ def search_answer(store, params, q, docs, names, fiscal, corpus_error, decision=
                 "headers": decision.table["columns"],
             },
         )
+        report_stage("calculation")
         return aggregate_column(
             AGGREGATIONS[action], decision.column, blocks, names, lang=lang
         )
-    if not decision and (
+    if not decision and not field_lookup and (
         re.search(r"\bkolom\b", q.question, re.IGNORECASE)
         or (follow and "kolom" in q.previous.lower())
     ):
@@ -1008,21 +1112,19 @@ def search_answer(store, params, q, docs, names, fiscal, corpus_error, decision=
         )
         computed = aggregate(q.question, blocks, names)
         if computed is not None:
-            if corpus_error:
-                computed["text"] += prompts.message("corpus_fallback_note", lang)
             return computed
         if follow:
             prior_calculation = aggregate(q.previous, blocks, names)
-    if corpus_error:
-        raise corpus_error
     verified = None
-    if decision is not None and action in ANNUAL_ACTIONS and decision.table and decision.column:
+    if (decision is not None and action in ANNUAL_ACTIONS and decision.table
+            and decision.table["doc"] in names and decision.column):
         axes = [
             h
             for h in decision.table["columns"]
             if year_column(h) and h != decision.column
         ]
         if len(axes) == 1:
+            report_stage("comparison")
             verified = annual_result(
                 store,
                 params,
@@ -1043,13 +1145,13 @@ def search_answer(store, params, q, docs, names, fiscal, corpus_error, decision=
             verified["evidence"],
             verified.get("chart"),
             verified,
-            fiscal,
             None,
         )
-    if not q.cloud:
+    if not q.cloud and not field_lookup:
         trend = annual_trend(store, params, names, q.question)
         if trend is not None:
             return trend
+    report_stage("retrieval")
     rows = (
         store.query(
             "SELECT doc,location,body,ordinal,method,visual,metadata,grid IS NOT NONE AS tabular FROM passage "
@@ -1059,20 +1161,29 @@ def search_answer(store, params, q, docs, names, fiscal, corpus_error, decision=
         if names
         else []
     )
-    if not q.corpus and not q.previous and action in {None, 'search', 'investigate', 'compare_documents'}:
+    if not (field_lookup or intent.verify or q.previous) and action in {None, 'search', 'investigate', 'compare_documents'}:
         from .upload_reconciliation import verified_source_answer
         if result := verified_source_answer(q.question, rows, names, lang=lang):
             return result
     query = q.question
-    by_id = {(r["doc"], r["ordinal"]): r for r in rows}
+    by_id = {(r["doc"], r["ordinal"]): r for r in rows if r["doc"] in names}
+    fields = rank_field_passages(by_id, query, intent=intent) if field_lookup or intent.verify else {}
+    if fields and action in {None, "search", "investigate", "compare_documents", "summarize"}:
+        return field_response(fields, by_id, names, intent, query, lang)
+    direct_context = field_context_passages(by_id, query, intent) if field_lookup else []
+    if field_lookup and not direct_context:
+        return simple_answer(prompts.message("insufficient_evidence", lang))
+    if field_lookup:
+        # Never let earlier calculations or generic semantic neighbors stand in for a field statement.
+        by_id = {key: by_id[key] for key in direct_context}
     prior_keys = [(doc, ordinal) for doc, ordinal, key in prior_keys
                   if (doc, ordinal) in by_id and passage_source_key(by_id[doc, ordinal]) == key]
-    if q.previous and follow:
+    if q.previous and (follow or recheck) and not field_lookup:
         query = q.previous + "\n" + query
     mixed = action == "annual_investigate"
     chart = verified.get("chart") if verified else None
     years = tuple(point["label"] for point in chart["points"][-2:]) if chart else ()
-    lexical = match_passages(
+    lexical = direct_context or match_passages(
         by_id,
         names,
         query,
@@ -1082,7 +1193,7 @@ def search_answer(store, params, q, docs, names, fiscal, corpus_error, decision=
     ranks = {k: 1 / (30 + i) for i, k in enumerate(lexical, 1)}
     use_ai = q.cloud and model_enabled()
     fallback = None
-    if use_ai and any(d["model"] == MODEL for d in docs):
+    if use_ai and not field_lookup and any(d["model"] == MODEL for d in docs):
         try:
             vector = embed(["task: question answering | query: " + query])[0]
         except ProviderUnavailable:
@@ -1126,9 +1237,11 @@ def search_answer(store, params, q, docs, names, fiscal, corpus_error, decision=
         plot = None
         if any(n.lower().endswith('.pdf') for n in scoped_names.values()):
             from .document_plot import document_plot_for_question
+            report_stage("chart")
             plot = document_plot_for_question(store, plot_params, scoped_names, query_plot, plot_rows, lang=lang)
         if not plot and any(r.get('tabular') for r in plot_rows):
             try:
+                report_stage("chart")
                 found = chart_for_question(store, plot_params, scoped_names, query_plot,
                                            q.previous if follow and not prior_plot else '',
                                            [r for r in evidence if r['doc'] in scoped_names], client,
@@ -1158,6 +1271,7 @@ def search_answer(store, params, q, docs, names, fiscal, corpus_error, decision=
         )
     ):
         try:
+            report_stage("chart")
             chart = chart_for_question(
                 store,
                 params,
@@ -1177,9 +1291,12 @@ def search_answer(store, params, q, docs, names, fiscal, corpus_error, decision=
                 raise
             chart = None
     if use_ai and action != "plot" and (evidence or by_id or mixed):
-        tools = DocumentTools(store, params["scope"], names, by_id, match_passages, ocr)
+        tools = DocumentTools(
+            store, params["scope"], names, by_id, match_passages, ocr,
+            active=lambda: active_uploads(store, params["scope"], docs),
+        )
         result = interpret_evidence(
-            q, decision, evidence, chart, verified, fiscal, prior_calculation, tools, require_agent=require_agent
+            q, decision, evidence, chart, verified, prior_calculation, tools, require_agent=require_agent
         )
         if chart and not verified:
             source_plot = chart_response(chart, by_id, names, lang)
@@ -1228,6 +1345,49 @@ def search_answer(store, params, q, docs, names, fiscal, corpus_error, decision=
     if fallback:
         result["fallback"] = fallback
     return result
+
+
+def field_response(fields, by_id, names, intent, query, lang):
+    evidence = pack_evidence(list(fields), by_id, names)
+    values, covered, dates, seen = [], set(), set(), set()
+    used = []
+    for row in evidence:
+        key = (row["doc"], row["ordinal"])
+        for cell in fields[key][1]:
+            locator = cell.get("value_cell")
+            sheet = cell.get("sheet")
+            if locator and sheet and "!" not in locator:
+                locator = f"{sheet}!{locator}"
+            signature = (row["doc"], cell["label"], str(cell["value"]), locator)
+            if signature in seen:
+                continue
+            seen.add(signature)
+            covered.update(field_kinds(cell))
+            if "date" in field_kinds(cell):
+                dates.update(date_roles(cell))
+            source = locator or row["location"]
+            value = f"- {cell['label']}: {cell['value']} ({row['name']} · {source})"
+            # Literal brackets in the source are not chat citation markers.
+            values.append(f"{value.replace('[', '［').replace(']', '］')} [{row['id']}]")
+            if row["id"] not in used:
+                used.append(row["id"])
+    heading = "Fields stated in the selected sources:" if lang == "en" else "Isian yang tertulis di sumber terpilih:"
+    text = heading + "\n" + "\n".join(values)
+    analysis_pending = bool(ADDITIONAL_ANALYSIS.search(query))
+    partial = bool(intent.fields - covered or paired_dates(query, intent) - dates or len(evidence) < len(fields) or analysis_pending)
+    if analysis_pending:
+        text += ("\n\nThe requested analysis is not verified by these field citations."
+                 if lang == "en" else "\n\nAnalisis yang diminta belum terverifikasi oleh kutipan isian ini.")
+    if partial:
+        text += (
+            "\n\nThese citations verify the fields shown only; they do not establish that other fields are absent."
+            if lang == "en" else
+            "\n\nKutipan ini hanya memverifikasi isian yang ditampilkan, bukan bahwa isian lain tidak ada."
+        )
+    return {
+        "text": text, "used": used, "evidence": public_evidence(evidence),
+        **({"partial": True} if partial else {}),
+    }
 
 
 def chart_response(chart, by_id, names, lang):
@@ -1361,6 +1521,11 @@ def public_evidence(evidence):
 def relevant_excerpts(q, evidence, decision):
     # A semantic nearest neighbour alone is not sufficient to label an outage response grounded.
     # Require a literal topic match in passage text (not just a filename or location).
+    intent = field_intent(q.question)
+    if intent.overview or intent.fields and (intent.verify or FIELD_TARGET.search(q.question)):
+        rows = {(r['doc'], r['ordinal']): r for r in evidence}
+        keys = list(rank_field_passages(rows, q.question, intent=intent)) or field_context_passages(rows, q.question, intent)
+        return [rows[key] for key in keys[:2]]
     query = (q.previous + " " if decision and decision.followup else "") + q.question
     rows = {(r['doc'], r['ordinal']): r for r in evidence if r.get('body', '').strip()}
     ranked = match_passages({k: r | {'location': '', 'metadata': {}} for k, r in rows.items()},
@@ -1393,7 +1558,6 @@ def ask_for_synthesis(
     evidence,
     chart,
     verified,
-    fiscal,
     prior_calculation,
     *,
     tools,
@@ -1403,6 +1567,13 @@ def ask_for_synthesis(
     action = decision.action if decision else None
     lang = selected_language(decision)
     prompt = prompts.synthesis_prompt(action, can_search=can_search, lang=lang)
+    lookup = field_intent(q.question)
+    if lookup.overview or (lookup.fields and (lookup.verify or FIELD_TARGET.search(q.question))):
+        prompt += (
+            "\nFor requested document fields, cite only direct declarations; do not infer values from "
+            "tables about another topic. If excerpts do not verify a field, say only that you cannot "
+            "verify it from the evidence searched, never that it is absent from the document."
+        )
     aliases = {doc: file for file, doc in tools.files.items()} if tools else {}
     body_payload = json.dumps(
         {
@@ -1422,7 +1593,6 @@ def ask_for_synthesis(
             "berkas_terpilih": tools.list_files() if tools else [],
             "hasil_alat": tool_outputs,
             "grafik_dari_baris_asli": chart,
-            "hasil_perhitungan": fiscal["items"] if fiscal else None,
             "agregasi_lampiran": prior_calculation["text"]
             if prior_calculation
             else None,
@@ -1593,7 +1763,7 @@ def review_pdf_evidence(q, request, evidence, answer):
 
 
 def interpret_evidence(
-    q, decision, evidence, chart, verified, fiscal, prior_calculation, tools=None, *, require_agent=False
+    q, decision, evidence, chart, verified, prior_calculation, tools=None, *, require_agent=False
 ):
     action = decision.action if decision else None
     lang = selected_language(decision)
@@ -1611,18 +1781,19 @@ def interpret_evidence(
         while True:
             rounds += 1
             can_search = bool(tools and rounds <= 3)
+            report_stage("synthesis")
             result = ask_for_synthesis(
                 q,
                 decision,
                 current,
                 chart,
                 verified,
-                fiscal,
                 prior_calculation,
                 tools=tools,
                 tool_outputs=outputs,
                 can_search=can_search,
             )
+            report_stage("checking_sources")
             latest = check_synthesis(result, current, verified, mixed, lang=lang,
                                      recheck_history=bool(decision and analytical_followup(q, decision)))
             if not latest:
@@ -1674,6 +1845,7 @@ def interpret_evidence(
             if signature in handled:
                 break
             handled.add(signature)
+            report_stage({"table_rows": "table", "inspect_visual": "visual", "read_part": "reading"}.get(request.name, "retrieval"))
             step = tools.run(request)
             if require_agent and step.status == "ocr_unavailable":
                 raise ProviderUnavailable()
@@ -1784,16 +1956,18 @@ async def upload(request: Request):
     ]
     if request.headers.get("X-Use-Google", "1") != "1":
         raise HTTPException(409, "Aktifkan Google AI untuk mengunggah berkas.")
-    await run_in_threadpool(check_provider)
-    data = bytearray()
-    async for piece in request.stream():
-        if len(data) + len(piece) > MAX_BYTES:
-            raise HTTPException(413, "Maksimal 8 MiB per file.")
-        data.extend(piece)
+    store = request.app.state.uploads
     try:
-        return await run_in_threadpool(
-            save, request.app.state.uploads, owner, name, bytes(data), True, require_agent=True
-        )
+        with upload_write(store, owner) as token:
+            await run_in_threadpool(check_provider)
+            data = bytearray()
+            async for piece in request.stream():
+                if len(data) + len(piece) > MAX_BYTES:
+                    raise HTTPException(413, "Maksimal 8 MiB per file.")
+                data.extend(piece)
+            return await run_in_threadpool(
+                save, store, owner, name, bytes(data), True, require_agent=True, write_token=token,
+            )
     except EvidenceQueryError as e:
         raise HTTPException(503, "Indeks lampiran belum dapat menyimpan file.") from e
     except BadZipFile as e:
@@ -1813,67 +1987,36 @@ async def upload(request: Request):
         raise HTTPException(422, str(e)) from e
 
 
-def fiscal_context(corpus_store, q):
-    fiscal = None
-    plan = None
-    corpus_error = None
-    if q.corpus:
-        if corpus_store is None:
-            return None, None, HTTPException(503, "Database bukti belum tersedia.")
-        ask = q.corpus.model_copy(update={"question": q.question})
-        if ask.trail.excel and re.search(
-            r"\b(tadi|tersebut|sebelumnya|angka itu)\b", q.question, re.IGNORECASE
-        ):
-            plan = ask.trail.excel
-        elif q.cloud and model_enabled():
-            agent = DecisionAgent()
-            try:
-                plan = agent.decide(ask)
-            except ProviderUnavailable as e:
-                plan = ask.preview_plan
-                if plan is None:
-                    corpus_error = HTTPException(502, str(e))
-            finally:
-                agent.close()
-        else:
-            plan = ask.preview_plan
-        if plan and plan.intent in {
-            "compare",
-            "investigate",
-            "overview",
-            "peer",
-            "ranking",
-        }:
-            if plan.intent == "investigate":
-                plan = plan.model_copy(update={"intent": "compare"})
-            fiscal = {"text": "", "items": [], "notes": [], "citations": []}
-            tools = EvidenceTools(corpus_store)
-            financial_answer(plan, tools.financial(plan), fiscal)
-            fiscal["trace"] = tools.trace
-        elif corpus_error is None:
-            corpus_error = HTTPException(
-                422,
-                "Pilih metrik dan emiten, atau tanyakan angka di Laporan emiten dahulu lalu rujuk “angka tadi”.",
-            )
-    return fiscal, plan, corpus_error
-
-
 @router.post("/ask")
 def ask_upload(q: Question, request: Request):
-    owner = scope(request)
-    return answer(
-        request.app.state.uploads,
-        owner,
-        q,
-        load_corpus=lambda: request.app.state.require_corpus(),
-        require_agent=True,
-    )
+    owner = scope(request, engine="corpus" not in q.model_fields_set)
+    store = request.app.state.uploads
+    with track_question(store, owner, q.request_id):
+        return answer(store, owner, q, require_agent=True)
+
+
+@router.post("/progress")
+async def query_progress(query: ProgressRequest, request: Request, response: Response):
+    owner = scope(request, engine=False)
+    with _stages_lock:
+        stage = _stages.get((request.app.state.uploads, owner, query.request_id))
+    response.headers["Cache-Control"] = "no-store"
+    return {"stage": stage}
 
 
 @router.post("/clear")
 def clear(request: Request):
-    request.app.state.uploads.query(
-        "BEGIN TRANSACTION; DELETE passage WHERE scope=$scope; DELETE attachment WHERE scope=$scope; COMMIT TRANSACTION;",
-        {"scope": scope(request, engine=False)},
-    )
+    store = request.app.state.uploads
+    owner = scope(request, engine=False)
+    with store.lock:
+        sql = "BEGIN TRANSACTION; DELETE passage WHERE scope=$scope; DELETE attachment WHERE scope=$scope; COMMIT TRANSACTION;"
+        try:
+            store.query(sql, {"scope": owner})
+        except EvidenceQueryError as error:
+            # Clearing is idempotent. Replay once only for an aborted transaction,
+            # still holding the lock so a newer upload cannot slip between attempts.
+            if "not executed due to a failed transaction" not in str(error).lower():
+                raise
+            store.query(sql, {"scope": owner})
+        getattr(store, "_upload_writes", {}).pop(owner, None)
     return {"cleared": True}

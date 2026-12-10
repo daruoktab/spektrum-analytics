@@ -8,7 +8,6 @@ from decimal import Decimal
 from typing import Literal
 
 from google.genai import types
-from openpyxl.utils import get_column_letter
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from . import configure, prompts
@@ -16,7 +15,7 @@ from .gemini import provider_operation
 from .passage_identity import MAX_PACKED_PASSAGES, passage_source_key
 from .retrieval import ALIASES
 from .structured_plot import MAX_POINTS, structured_chart
-from .upload_tables import _SUMMARY_LABEL, _cell_value
+from .upload_tables import _cell_value, grid_coordinates, is_summary_row
 
 
 class PlotColumns(BaseModel):
@@ -154,11 +153,7 @@ def _read_plot(
         if grid["header"] != headers:
             return None
         for offset, row in enumerate(grid["rows"]):
-            if offset in grid.get("summary_rows", []) or any(
-                _SUMMARY_LABEL.match(str(v).strip())
-                for i, v in enumerate(row)
-                if i != y
-            ):
+            if is_summary_row(grid, offset, row, measure=y, label=x):
                 continue
             if filt is not None and (
                 filt >= len(row)
@@ -166,12 +161,12 @@ def _read_plot(
                 != plan.filter_value.strip().casefold()
             ):
                 continue
-            if y >= len(row) or not str(row[y]).strip():
+            kind = grid.get("cell_types", {}).get(f"{offset}:{y}")
+            raw = str(row[y]).strip() if y < len(row) and row[y] is not None else ""
+            if not raw and kind is None:
                 continue
             label = str(row[x]).strip() if x < len(row) else ""
-            parsed = _cell_value(
-                str(row[y]).strip(), grid.get("cell_types", {}).get(f"{offset}:{y}")
-            )
+            parsed = _cell_value(raw, kind)
             if through_year is not None:
                 if not re.fullmatch(r"[0-9]{4}", label):
                     return None
@@ -197,12 +192,13 @@ def _read_plot(
                         field: block[field] for field in ("doc", "ordinal", "location", "method", "body")
                     }
             labels.add(label)
-            row_number = grid["first"] + offset
-            column = grid.get("first_column", 1) + y
-            address = f"{get_column_letter(column)}{row_number}"
+            coordinates = grid_coordinates(grid, offset, y)
+            if coordinates is None:
+                return None
+            row_number, column, address = coordinates
             points.append({
                 "label": label, "value": str(value), "row": row_number,
-                "column": column, "cell": f"{grid['sheet']}!{address}" if grid.get("sheet") else address,
+                "column": column, "cell": address,
                 "ordinal": ordinal,
             })
     if len(points) < minimum_points:

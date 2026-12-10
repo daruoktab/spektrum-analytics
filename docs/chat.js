@@ -14,8 +14,9 @@ function node(tag, text, cls) {
   if (cls) n.className = cls;
   return n;
 }
-const key = "spektrum-chat-v1";
-const draftKey = key + "-drafts";
+const sessionPrefix = "spektrum-chat-v2:";
+const sessionKey = (endpoint) => sessionPrefix + encodeURIComponent(endpoint);
+const isChatId = (value) => typeof value === "string" && /^[a-f0-9]{64}$/.test(value);
 function fresh() {
   const token = Array.from(crypto.getRandomValues(new Uint8Array(32)), (n) =>
     n.toString(16).padStart(2, "0"),
@@ -29,21 +30,51 @@ function fresh() {
     previousUpload: "",
   };
 }
-let chats, active, drafts = new Map();
+let chats, active, sessionEndpoint, drafts = new Map();
 const current = () => chats?.[active];
-function restoreSession() {
-  if (chats) return;
-  try { ({ chats, active } = JSON.parse(sessionStorage.getItem(key))); } catch {}
-  if (!Array.isArray(chats) || !chats[active]) { chats = [fresh()]; active = 0; }
-  for (const chat of chats) chat.cloud = true;
-  try { drafts = new Map(JSON.parse(sessionStorage.getItem(draftKey))); } catch {}
+function restoreSession(endpoint) {
+  if (sessionEndpoint === endpoint && chats) return;
+  sessionEndpoint = endpoint;
+  drafts = new Map();
+  askFailures.clear();
+  const key = sessionKey(endpoint);
+  const tokens = new Set();
+  // v1 never recorded its endpoint. Do not send unbound legacy tokens to any API.
+  let saved;
+  try { saved = JSON.parse(sessionStorage.getItem(key)); } catch {}
+  const stored = saved?.endpoint === endpoint && Array.isArray(saved.chats) ? saved.chats : [];
+  const selectedChat = Number.isInteger(saved?.active) ? stored[saved.active] : null;
+  chats = stored.filter(chat => {
+    if (!isChatId(chat?.token) || tokens.has(chat.token) || typeof chat.title !== "string" ||
+        !Array.isArray(chat.docs) || !Array.isArray(chat.turns)) return false;
+    tokens.add(chat.token);
+    return true;
+  });
+  active = Math.max(0, chats.indexOf(selectedChat));
+  if (!chats.length) chats = [fresh()];
+  for (const chat of chats) {
+    chat.docs = [...new Map(chat.docs.filter(file => isChatId(file?.doc) && typeof file.name === "string")
+      .map(file => [file.doc, { ...file, selected: file.selected !== false }])).values()];
+    chat.turns = chat.turns.filter(turn => turn && (typeof turn.text === "string" ||
+      (Number.isInteger(turn.upload?.ready) && Number.isInteger(turn.upload?.total))));
+    if (!Array.isArray(chat.references)) chat.references = [];
+    if (typeof chat.previousUpload !== "string") chat.previousUpload = "";
+    chat.cloud = true;
+  }
+  try {
+    const data = JSON.parse(sessionStorage.getItem(key + "-drafts"));
+    if (Array.isArray(data)) for (const pair of data) {
+      if (Array.isArray(pair) && tokens.has(pair[0]) && typeof pair[1] === "string") drafts.set(...pair.slice(0, 2));
+    }
+  } catch {}
   persist();
 }
 function rememberDraft(chat, value) {
+  if (base?.href !== sessionEndpoint || !chats?.includes(chat)) return;
   if (value) drafts.set(chat.token, value);
   else drafts.delete(chat.token);
   try {
-    sessionStorage.setItem(draftKey, JSON.stringify([...drafts]));
+    sessionStorage.setItem(sessionKey(sessionEndpoint) + "-drafts", JSON.stringify([...drafts]));
   } catch {}
 }
 const askFailures = new Map();
@@ -55,9 +86,9 @@ function syncSend() {
   $("send").disabled = busy || !canAsk() || !$("question").value.trim();
 }
 function persist() {
-  if (!canQueryLive()) return;
+  if (!canQueryLive() || base.href !== sessionEndpoint) return;
   try {
-    sessionStorage.setItem(key, JSON.stringify({ chats, active }));
+    sessionStorage.setItem(sessionKey(sessionEndpoint), JSON.stringify({ endpoint: sessionEndpoint, chats, active }));
   } catch {
     setStatus("Riwayat terlalu besar untuk disimpan di tab ini.");
   }
@@ -158,11 +189,11 @@ const mountedCharts = new Set();
 const mountedVisuals = new Set();
 const visualCache = new Map();
 
-async function fetchVisualBlob(doc, ordinal, sourceKey, signal, chatToken = current().token) {
-  if (!canQueryLive()) throw Error("Ruang analisis belum aktif.");
-  const cacheKey = `${chatToken}:${doc}:${ordinal}:${sourceKey ?? ""}`;
+async function fetchVisualBlob(doc, ordinal, sourceKey, signal, scope) {
+  requireChatScope(scope);
+  const cacheKey = `${scope.token}:${doc}:${ordinal}:${sourceKey ?? ""}`;
   if (visualCache.has(cacheKey)) return visualCache.get(cacheKey);
-  const blob = await api("uploads/visual", { doc, ordinal, source_key: sourceKey }, { "X-Chat-Token": chatToken }, true, signal);
+  const blob = await api("uploads/visual", { doc, ordinal, source_key: sourceKey }, scope, true, signal);
   if (visualCache.size >= 80) visualCache.delete(visualCache.keys().next().value);
   visualCache.set(cacheKey, blob);
   return blob;
@@ -258,7 +289,10 @@ function documentButton(file, text, className, target = {}) {
   button.setAttribute("aria-label", label + (target.location ? " · " + target.location : ""));
   button.dataset.openDocument = file.doc;
   button.dataset.openPart = String(target.ordinal ?? target.row ?? target.location ?? target.title ?? "");
-  button.onclick = () => openDocument(file, target, button);
+  const chat = current(), life = workspaceLife;
+  button.onclick = () => {
+    if (life === workspaceLife && chat === current()) return openDocument(file, target, button);
+  };
   return button;
 }
 
@@ -540,7 +574,7 @@ function render(turn) {
     return block;
   }
   const lang = turn.trace?.language === "en" ? "en" : "id";
-  const chatToken = current().token;
+  const scope = chatScope(current());
   const formatCitationTitle = (title) => {
     const clean = title
       .replace(/ · (?:Markdown|OCR Gemini|tabel|teks|gambar|grafik)(?= ·|$)/gi, "")
@@ -574,6 +608,7 @@ function render(turn) {
   const meta = node("div", null, "answer-meta");
   meta.append(node("div", "Spektrum", "answer-label"));
   if (turn.trace?.language) meta.append(node("span", turn.trace.language.toUpperCase(), "lang-pill"));
+  if (turn.partial) meta.append(node("strong", lang === "en" ? "Partial answer" : "Jawaban parsial", "partial-label"));
   const copyBtn = node("button", null, "copy-answer-btn");
   copyBtn.type = "button";
   copyBtn.title = lang === "en" ? "Copy answer" : "Salin jawaban";
@@ -611,7 +646,7 @@ function render(turn) {
   const localSearch = turn.localSearch || legacySearch;
   for (const note of turn.notes ?? []) block.append(node("p", note));
   const evidenceGroup = evidence.length >= 3 && !localSearch
-    ? details(lang === "en" ? `View ${evidence.length} supporting sources` : `Lihat ${evidence.length} bukti pendukung`)
+    ? details(lang === "en" ? `View ${evidence.length} retrieved passages` : `Lihat ${evidence.length} bagian yang ditemukan`)
     : null;
   if (evidenceGroup) {
     evidenceGroup.className = "answer-evidence";
@@ -653,7 +688,7 @@ function render(turn) {
                 label: alt || c.visual.label || "Gambar sumber",
                 alt: alt || c.visual.label || "Gambar",
               },
-              signal => fetchVisualBlob(c.doc, c.ordinal, c.source_key, signal, chatToken),
+              signal => fetchVisualBlob(c.doc, c.ordinal, c.source_key, signal, scope),
             );
             picture.figure.className = "chat-inline-visual";
             placeholder.replaceWith(picture.figure);
@@ -702,19 +737,27 @@ function locked(flag, note = "") {
   $("composer").setAttribute("aria-busy", String(flag));
   for (const control of document.querySelectorAll("#library input, #threads button")) control.disabled = flag;
 }
-function apiHeaders(body, extra) {
-  const headers = { "X-Chat-Token": current().token, ...extra };
+function chatScope(chat) {
+  return { token: chat.token, life: workspaceLife, endpoint: base };
+}
+function requireChatScope({ life, endpoint }) {
+  if (!life || life !== workspaceLife || endpoint !== base || life.signal.aborted) {
+    throw Error("Ruang analisis belum aktif.");
+  }
+}
+function apiHeaders(body, token, extra = {}) {
+  const headers = { ...extra, "X-Chat-Token": token };
   if (accessToken) headers.Authorization = "Bearer " + accessToken;
   if (!(body instanceof File)) headers["Content-Type"] = "application/json";
   return headers;
 }
-async function api(path, body, extra = {}, binary = false, signal) {
-  const life = workspaceLife;
-  if (!life) throw Error("Ruang analisis belum aktif.");
+async function api(path, body, scope, binary = false, signal) {
+  requireChatScope(scope);
+  const { life, endpoint, token } = scope;
   let res, data;
   try {
-    res = await workspaceFetch(new URL(path, base), {
-      method: "POST", headers: apiHeaders(body, extra),
+    res = await workspaceFetch(new URL(path, endpoint), {
+      method: "POST", headers: apiHeaders(body, token),
       body: body instanceof File ? body : JSON.stringify(body), signal,
     });
     data = binary && res.ok ? await res.blob() : await res.json();
@@ -743,12 +786,12 @@ function runChatOperation(operation) {
   }, () => operation(controller.signal));
 }
 for (const button of cancelControls) button.onclick = () => chatOperation?.abort();
-async function chatRequest(endpoint, path, body, deadline, signal, extra = {}) {
-  const life = workspaceLife;
-  if (!life || endpoint !== base) throw Error("Ruang analisis belum aktif.");
+async function chatRequest(scope, path, body, deadline, signal, extra = {}) {
+  requireChatScope(scope);
+  const { life, endpoint, token } = scope;
   try {
     const data = await postChatRequest(new URL(path, endpoint), {
-      method: "POST", headers: apiHeaders(body, extra),
+      method: "POST", headers: apiHeaders(body, token, extra),
       body: body instanceof File ? body : JSON.stringify(body), signal,
     }, deadline, workspaceFetch);
     life.signal.throwIfAborted();
@@ -761,17 +804,17 @@ async function chatRequest(endpoint, path, body, deadline, signal, extra = {}) {
 async function upload(files) {
   const chat = current();
   if (busy || !canQueryLive() || !files.length) return;
-  const life = workspaceLife;
+  const scope = chatScope(chat);
+  const { life } = scope;
   const opener = document.activeElement;
   const view = activeView;
-  const endpoint = base;
   ++libraryRevision;
   const result = await runChatOperation(async (signal) => {
     const batch = await runUploadBatch(files, (file, index) => {
       setStatus("Memproses berkas " + (index + 1) + " dari " + files.length + "…");
       if (activeView === "berkas") $("collection-status").textContent = $("status").textContent;
       if (file.size > 8 * 1024 * 1024) throw Error("Ukuran berkas melebihi 8 MiB.");
-      return chatRequest(endpoint, "uploads", file, UPLOAD_TIMEOUT_MS, signal, {
+      return chatRequest(scope, "uploads", file, UPLOAD_TIMEOUT_MS, signal, {
         "Content-Type": "application/octet-stream",
         "X-Filename": encodeURIComponent(file.name),
         "X-Use-Google": "1",
@@ -801,7 +844,49 @@ async function upload(files) {
   }
   return result;
 }
-function setThinking(active, text = "Menelusuri dokumen…", question = "") {
+const queryStageLabels = new Map(Object.entries({
+  received: "Pertanyaan diterima…",
+  readiness: "Memeriksa koneksi layanan…",
+  attachments: "Memeriksa lampiran…",
+  routing: "Memahami pertanyaan…",
+  retrieval: "Mencari bagian yang relevan…",
+  citation: "Membuka kutipan…",
+  table: "Memeriksa tabel…",
+  visual: "Memeriksa gambar…",
+  reading: "Membaca bagian dokumen…",
+  calculation: "Menghitung dari tabel…",
+  comparison: "Membandingkan angka…",
+  chart: "Menyiapkan grafik…",
+  synthesis: "Menyusun jawaban…",
+  checking_sources: "Memeriksa rujukan…",
+}));
+function watchQuery(scope, id, signal, show) {
+  const lifetime = new AbortController();
+  const active = AbortSignal.any([signal, scope.life.signal, lifetime.signal]);
+  let timer;
+  const schedule = (delay) => { timer = setTimeout(read, delay); };
+  const read = async () => {
+    if (active.aborted) return;
+    try {
+      requireChatScope(scope);
+      const body = { request_id: id };
+      const res = await fetchApi(new URL("uploads/progress", scope.endpoint), {
+        method: "POST", headers: apiHeaders(body, scope.token), body: JSON.stringify(body), signal: active,
+      });
+      if (!res.ok) throw Error();
+      const { stage } = await res.json();
+      if (active.aborted) return;
+      show(queryStageLabels.get(stage) || "Menunggu jawaban…");
+      schedule(850);
+    } catch {
+      // Older servers and temporary status failures must not interrupt or retry an ask.
+      if (!active.aborted) show("Menunggu jawaban…");
+    }
+  };
+  schedule(250);
+  return () => { clearTimeout(timer); lifetime.abort(); };
+}
+function setThinking(active, text = "", question = "") {
   const container = $("pending-turn");
   const userBubble = $("pending-user");
   container.hidden = !active;
@@ -828,19 +913,25 @@ async function submit(q) {
   const sharePrevious = sameSources && previous.sourceGoogle;
   askFailures.delete(c.token);
   showConnection();
-  const endpoint = base;
+  const scope = chatScope(c);
+  const { endpoint } = scope;
   rememberDraft(c, $("question").value);
   try {
     await runChatOperation(async (signal) => {
-      setThinking(true, "Menelusuri dokumen…", q);
-      const res = await chatRequest(endpoint, "uploads/ask", {
+      setThinking(true, "Mengirim pertanyaan…", q);
+      const id = Array.from(crypto.getRandomValues(new Uint8Array(16)), n => n.toString(16).padStart(2, "0")).join("");
+      const stop = watchQuery(scope, id, signal, label => {
+        if (current() === c && scope.life === workspaceLife && !signal.aborted) $("thinking-text").textContent = label;
+      });
+      const res = await chatRequest(scope, "uploads/ask", {
+        request_id: id,
         question: q,
         previous: sharePrevious ? c.previousUpload : "",
         previous_answer: sharePrevious ? previous.text?.slice(0, 2800) : undefined,
         documents: docs,
         cloud: true,
         references: sameSources ? restoredReferences(c.references, previous.citations) : [],
-      }, ASK_TIMEOUT_MS, signal);
+      }, ASK_TIMEOUT_MS, signal).finally(stop);
       const uploaded = res.evidence.map((e) => {
         return {
           title: `[${e.id}] ${e.name} · ${e.location} · ${e.method}` +
@@ -863,6 +954,7 @@ async function submit(q) {
         text: res.text,
         sourceDocs: docs,
         sourceGoogle: true,
+        partial: res.partial === true,
         notes: res.notes ?? [],
         citations: uploaded,
         chart: res.chart,
@@ -1047,6 +1139,8 @@ $("new").onclick = () => {
 async function deleteChat(chat) {
   if (busy || !canQueryLive()) return;
   const index = chats.indexOf(chat);
+  const scope = chatScope(chat);
+  const { life } = scope;
   const dialog = $("confirm-delete");
   if (index < 0 || dialog.open) return;
   $("delete-description").textContent = "Percakapan “" + chatTitle(chat) + "” beserta lampirannya akan dihapus.";
@@ -1054,14 +1148,14 @@ async function deleteChat(chat) {
   dialog.showModal();
   await new Promise(resolve => dialog.addEventListener("close", resolve, { once: true }));
   if (dialog.returnValue !== "delete") return;
-  if (busy || !canQueryLive() || chats.indexOf(chat) !== index) return;
-  const life = workspaceLife;
+  if (busy || !canQueryLive() || life !== workspaceLife || chats.indexOf(chat) !== index) return;
   const openThread = current();
   if (openThread === chat) closeDocument(false, true);
   ++libraryRevision;
   locked(true);
   try {
-    if (chat.docs.length) await api("uploads/clear", {}, { "X-Chat-Token": chat.token });
+    // The browser may have canceled before receiving a committed upload receipt.
+    await api("uploads/clear", {}, scope);
     rememberDraft(chat, "");
     askFailures.delete(chat.token);
     for (const cacheKey of visualCache.keys()) {
@@ -1148,7 +1242,7 @@ async function refreshLibrary() {
   const revision = ++libraryRevision;
   const chat = current();
   try {
-    const files = await api("uploads/library", {});
+    const files = await api("uploads/library", {}, chatScope(chat));
     if (revision !== libraryRevision || chat !== current() || busy) return;
     const refreshed = new Map(files.map(file => [file.doc, file]));
     const docs = [];
@@ -1470,6 +1564,7 @@ function closeDocument(returnToSources = false, forceDispose = false) {
 async function openDocument(file, target, opener) {
   const chat = current();
   if (!canQueryLive()) return;
+  const scope = chatScope(chat);
   previewAbort?.abort();
   const controller = new AbortController();
   previewAbort = controller;
@@ -1494,12 +1589,12 @@ async function openDocument(file, target, opener) {
   setRightPane("document");
   mountReader();
   try {
-    const data = await api("uploads/read", { doc: file.doc }, {}, false, controller.signal);
+    const data = await api("uploads/read", { doc: file.doc }, scope, false, controller.signal);
     if (!active()) return;
     const imageType = /\.png$/i.test(data.name) ? "image/png" : /\.jpe?g$/i.test(data.name) ? "image/jpeg" : "";
     let pictureBlob;
     const picture = data.has_original && imageType ? previewPicture({ mime: imageType, label: "Gambar asli", alt: data.name }, async signal => {
-      pictureBlob = await api("uploads/original", { doc: file.doc }, {}, true, signal);
+      pictureBlob = await api("uploads/original", { doc: file.doc }, scope, true, signal);
       return pictureBlob;
     }) : null;
     disposePreview = () => picture?.dispose();
@@ -1514,7 +1609,7 @@ async function openDocument(file, target, opener) {
       readingNotes.append(list);
     }
     const reader = buildPreview(data, target, picture?.figure, readingNotes,
-      ({ ordinal, source_key }, signal) => fetchVisualBlob(file.doc, ordinal, source_key, signal, chat.token));
+      ({ ordinal, source_key }, signal) => fetchVisualBlob(file.doc, ordinal, source_key, signal, scope));
     disposePreview = () => {
       reader.dispose();
       picture?.dispose();
@@ -1545,7 +1640,7 @@ async function openDocument(file, target, opener) {
         }
         button.disabled = true;
         try {
-          const zip = await api("uploads/markdown", { doc: file.doc, page }, {}, true);
+          const zip = await api("uploads/markdown", { doc: file.doc, page }, scope, true);
           if (active()) downloadBlob(zip, filename + "-markdown.zip");
         } catch (error) {
           if (active()) $("preview-download-status").textContent = error.message;
@@ -1563,10 +1658,11 @@ async function openDocument(file, target, opener) {
     }
     download.disabled = false;
     download.onclick = async () => {
+      if (!active()) return;
       download.disabled = true;
       $("preview-download-status").textContent = "";
       try {
-        const blob = pictureBlob ?? await api("uploads/original", { doc: file.doc }, {}, true);
+        const blob = pictureBlob ?? await api("uploads/original", { doc: file.doc }, scope, true);
         if (active()) downloadBlob(blob, data.name);
       } catch (error) {
         if (active()) $("preview-download-status").textContent = error.message;
@@ -1677,7 +1773,7 @@ document.querySelector(".skip-link").onclick = (event) => {
 const gate = $("engine-gate"), retry = $("gate-retry"), code = $("code");
 const offlineMessage = "Percakapan dan berkas tersedia saat Gemini terhubung.";
 let needsProviderProbe = false;
-const outageKey = key + "-provider-outage";
+const outageKey = "spektrum-chat-v1-provider-outage";
 function gateState(message = offlineMessage, checking = false) {
   $("gate-message").textContent = message;
   retry.disabled = checking;
@@ -1796,7 +1892,7 @@ async function discoverConnection(focus = false) {
     }
     base = candidate; accessToken = token; workspaceLife = new AbortController();
     code.removeAttribute("aria-invalid");
-    restoreSession();
+    restoreSession(candidate.href);
     $("question").value = drafts.get(current().token) ?? "";
     chatShell.hidden = chatShell.inert = document.querySelector(".skip-link").hidden = false;
     gate.hidden = true;

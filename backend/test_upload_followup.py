@@ -52,3 +52,17 @@ class FollowupTest(unittest.TestCase):
         self.assertIsNone(endpoint_comparison(question, plot | {'used': []}, 'en'))
         plot['chart']['points'][0]['value'] = 'NaN'
         self.assertIsNone(endpoint_comparison(question, plot, 'en'))
+
+    def test_does_not_answer_explicit_unit_conversion_with_raw_delta(self):
+        plot = {'chart': {'kind': 'line', 'y': 'Volume', 'unit': 'million rupiah', 'points': [
+            {'label': 'A', 'value': '1200'}, {'label': 'B', 'value': '2900'},
+        ]}, 'used': [1], 'evidence': [{'id': 1}]}
+        base = 'What is the change from first to last'
+        self.assertIn('1700 million rupiah', endpoint_comparison(base + '?', plot, 'en')['text'])
+        for q in (base + ' in billions?', base + ' in USD?', base + ' in furlongs?',
+                  base + '? Convert the answer.', base + '? Express it using new units.',
+                  base + ' in the requested units: barrels?', base + ' in the base currency?',
+                  'Berapa selisih dari awal ke akhir dalam miliar rupiah?',
+                  'Berapa perubahan dari awal ke akhir? Ganti satuannya.'):
+            with self.subTest(q=q):
+                self.assertIsNone(endpoint_comparison(q, plot, 'en'))

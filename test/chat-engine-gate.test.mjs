@@ -7,19 +7,27 @@ import * as recovery from '../docs/lib/chat-recovery.js';
 
 const read = name => readFileSync(new URL('../docs/' + name, import.meta.url), 'utf8');
 const html = read('chat.html');
-const moduleBody = read('chat.js').replace(/^import [\s\S]*?;\s*/gm, '').replace(/discoverConnection\(\);\s*$/, `({ boot: discoverConnection(), retry: discoverConnection, upload, openDocument, submit, showView, startChat, current, canQueryLive })`);
+const moduleBody = read('chat.js').replace(/^import [\s\S]*?;\s*/gm, '').replace(/discoverConnection\(\);\s*$/, `({ boot: discoverConnection(), retry: discoverConnection, upload, openDocument, submit, showView, startChat, current, canQueryLive, closeWorkspace, chatScope, api })`);
 const configOK = {model:true, indexed:true, uploads:true, requiresCode:false, engine:'test'};
-const key = 'spektrum-chat-v1';
+const localEndpoint = 'https://demo.example/api/';
+const scopedKey = endpoint => 'spektrum-chat-v2:' + encodeURIComponent(endpoint);
+const key = scopedKey(localEndpoint);
 const localChat = {token:'a'.repeat(64), title:'Private history', docs:[], turns:[], cloud:false};
+const savedSession = (endpoint, chat, draft) => [
+  [scopedKey(endpoint), JSON.stringify({endpoint, active:0, chats:[chat]})],
+  [scopedKey(endpoint) + '-drafts', JSON.stringify([[chat.token, draft]])],
+];
 const tick = () => new Promise(resolve => setImmediate(resolve));
 function deferred() { let resolve; return {promise:new Promise(r => {resolve=r;}), resolve}; }
 class Element extends EventTarget {
-  value=''; dataset={}; attrs={}; classList={contains:()=>false,toggle:()=>{}}; children=[];
+  value=''; open=false; dataset={}; attrs={}; classList={contains:()=>false,toggle:()=>{}}; children=[];
   setAttribute(k,v) { this.attrs[k]=v; } removeAttribute(k) { delete this.attrs[k]; }
+  showModal() { this.open=true; }
+  close(value) { this.returnValue=value; this.open=false; this.dispatchEvent(new Event('close')); }
   focus() {} append(...els) { this.children.push(...els); } replaceChildren(...els) { this.children=els; }
   querySelectorAll() { return []; } querySelector() { return new Element(); }
 }
-function app({status=()=>Response.json(configOK), ready=()=>Response.json({ready:true,probed:false}), request=()=>Response.json([]), config=()=>({endpoint:''})}={}) {
+function app({status=()=>Response.json(configOK), ready=()=>Response.json({ready:true,probed:false}), request=()=>Response.json([]), config=()=>({endpoint:''}), timers={setTimeout,clearTimeout}, session=savedSession(localEndpoint, localChat, 'Private draft')}={}) {
   const elements=new Map(), win=new EventTarget(), dom=new Element(), reads=[], calls=[];
   const get = id => { if (!elements.has(id)) elements.set(id,new Element()); return elements.get(id); };
   for (const tag of html.match(/<[a-z][^>]*>/g)) {
@@ -28,9 +36,9 @@ function app({status=()=>Response.json(configOK), ready=()=>Response.json({ready
   }
   get('.chat-shell').hidden = get('.chat-shell').inert = true;
   dom.querySelector=get; dom.getElementById=get; dom.body=new Element(); dom.createElement=()=>new Element();
-  const stored = new Map([[key,JSON.stringify({active:0,chats:[localChat]})],[key+'-drafts',JSON.stringify([[localChat.token,'Private draft']])]]);
+  const stored = new Map(session);
   const ctx = { ...recovery, apiBaseFor, document:dom, window:win, navigator:{onLine:true}, location:new URL('https://demo.example/chat.html#berkas'),
-    AbortController, AbortSignal, URL, crypto, File, matchMedia:()=>new Element(),
+    AbortController, AbortSignal, URL, crypto, File, ...timers, matchMedia:()=>new Element(),
     sessionStorage:{getItem:k=>{reads.push(k);return stored.get(k);},setItem:(k,v)=>stored.set(k,v),removeItem:k=>stored.delete(k)},
     fetch:async()=>Response.json(config()), fetchApi:async(url,options)=>{
       calls.push({url,options});
@@ -111,4 +119,94 @@ test('a 503 on the first upload locks the whole batch; a 502 answer error on ret
   await a.retry(); await tick(); a.get('question').value='Question'; await a.submit('Question');
   assert.equal(a.canQueryLive(),true); assert.equal(a.get('question').value,'Question'); assert.equal(a.current().turns.length,0);
   const ask=a.calls.find(({url})=>url.pathname==='/api/uploads/ask'); assert.equal(JSON.parse(ask.options.body).cloud,true);
+});
+
+test('history, drafts and their chat tokens stay with their verified API across reconnects', async () => {
+  const otherOrigin = 'https://other.example';
+  const otherEndpoint = otherOrigin + '/api/';
+  const otherChat = { ...localChat, token:'b'.repeat(64), title:'Other history' };
+  let origin = '';
+  const a = app({
+    config: () => ({endpoint:origin}),
+    status: () => Response.json({...configOK, requiresCode: Boolean(origin)}),
+    session: [...savedSession(localEndpoint, localChat, 'Private draft'), ...savedSession(otherEndpoint, otherChat, 'Other draft')],
+  });
+  await a.boot; await tick();
+  assert.equal(a.current().token, localChat.token);
+  assert.equal(a.get('question').value, 'Private draft');
+  const oldScope = a.chatScope(a.current());
+
+  a.closeWorkspace(); origin = otherOrigin;
+  await a.retry();
+  assert.equal(a.canQueryLive(), false);
+  assert.equal(a.reads.includes(scopedKey(otherEndpoint)), false);
+  a.get('code').value = 'fixture'; await a.retry(); await tick();
+  assert.equal(a.current().token, otherChat.token);
+  assert.equal(a.get('question').value, 'Other draft');
+  const requests = a.calls.length;
+  await assert.rejects(a.api('uploads/read', {}, oldScope), /belum aktif/);
+  assert.equal(a.calls.length, requests);
+  assert.ok(a.calls.filter(({url}) => url.origin === otherOrigin).every(({options}) =>
+    !options.headers?.['X-Chat-Token'] || options.headers['X-Chat-Token'] === otherChat.token));
+
+  a.closeWorkspace(); origin = '';
+  await a.retry(); await tick();
+  assert.equal(a.current().token, localChat.token);
+  assert.equal(a.get('question').value, 'Private draft');
+});
+
+test('unbound legacy history and invalid saved tokens are not restored or sent', async () => {
+  const session = [
+    ['spektrum-chat-v1', JSON.stringify({active:0, chats:[localChat]})],
+    ['spektrum-chat-v1-drafts', JSON.stringify([[localChat.token, 'Legacy draft']])],
+    ...savedSession(localEndpoint, {...localChat, token:'not-a-chat-token'}, 'Invalid draft'),
+  ];
+  const a = app({session});
+  await a.boot; await tick();
+  assert.notEqual(a.current().token, localChat.token);
+  assert.match(a.current().token, /^[a-f0-9]{64}$/);
+  assert.equal(a.get('question').value, '');
+  assert.ok(a.reads.every(value => !['spektrum-chat-v1', 'spektrum-chat-v1-drafts'].includes(value)));
+  const library = a.calls.find(({url}) => url.pathname.endsWith('/library'));
+  assert.equal(library.options.headers['X-Chat-Token'], a.current().token);
+});
+
+test('deleting a non-active chat clears its exact token even without a local upload receipt', async () => {
+  const removedChat = {...localChat, token:'b'.repeat(64), title:'Unconfirmed upload'};
+  const a = app({session:[[key, JSON.stringify({endpoint:localEndpoint, active:1, chats:[removedChat, localChat]})]],
+    request: url => Response.json(url.pathname.endsWith('/clear') ? {cleared:true} : []),
+  });
+  await a.boot; await tick();
+  const deleting = a.get('threads').children[0].children[1].onclick();
+  assert.equal(a.get('confirm-delete').open, true);
+  a.get('confirm-delete').close('delete');
+  await deleting;
+  const clear = a.calls.filter(({url}) => url.pathname.endsWith('/clear'));
+  assert.equal(clear.length, 1);
+  assert.equal(clear[0].options.headers['X-Chat-Token'], removedChat.token);
+  assert.equal(a.current().token, localChat.token);
+  assert.equal(JSON.parse(a.stored.get(key)).chats.length, 1);
+});
+
+test('query status comes from this request and ignores late updates after cancellation', async () => {
+  let next, stage='routing'; const askReply=deferred(), late=deferred();
+  const timers={setTimeout:cb=>(next=cb,1),clearTimeout:()=>{next=null;}};
+  const a=app({timers,request:(url)=>url.pathname.endsWith('/ask')?askReply.promise:
+    url.pathname.endsWith('/progress')?(stage === 'late' ? late.promise : Response.json({stage})):Response.json([])});
+  await a.boot; await tick(); a.get('question').value='Halo'; const pending=a.submit('Halo');
+  const label=()=>a.get('thinking-text').textContent;
+  assert.equal(label(),'Mengirim pertanyaan…');
+  await next(); assert.equal(label(),'Memahami pertanyaan…');
+  const ask=a.calls.find(c=>c.url.pathname.endsWith('/ask'));
+  const progress=a.calls.find(c=>c.url.pathname.endsWith('/progress'));
+  const id=JSON.parse(ask.options.body).request_id; assert.match(id,/^[a-f0-9]{32}$/);
+  assert.equal(progress.options.headers['X-Chat-Token'],ask.options.headers['X-Chat-Token']);
+  assert.deepEqual(JSON.parse(progress.options.body),{request_id:id});
+  stage='calculation'; await next(); assert.equal(label(),'Menghitung dari tabel…');
+  stage='unrecognized'; await next(); assert.equal(label(),'Menunggu jawaban…');
+  stage='late'; const delayed=next(); a.get('ask-status-cancel').onclick(); await pending;
+  late.resolve(Response.json({stage:'synthesis'})); await delayed;
+  assert.equal(a.get('pending-turn').hidden,true); assert.equal(label(),''); assert.equal(next,null);
+  assert.equal(a.calls.filter(c=>c.url.pathname.endsWith('/ask')).length,1);
+  assert.equal(a.get('question').value,'Halo'); askReply.resolve(Response.json({}));
 });

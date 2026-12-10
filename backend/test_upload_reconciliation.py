@@ -1,7 +1,7 @@
 """Offline regression tests, including alternate dates, layouts, signs, scope and missing data."""
 import unittest
 
-from .upload_reconciliation import accounting_checks, conflict_items, render_check, statement_operands, verified_source_answer
+from .upload_reconciliation import accounting_checks, conflict_items, render_check, verified_source_answer
 
 
 def row(doc='a', loc='Sheet Example', **kwargs):
@@ -10,20 +10,27 @@ def row(doc='a', loc='Sheet Example', **kwargs):
 
 class ReconciliationTest(unittest.TestCase):
     def test_reversed_periods_and_nonzero_residual(self):
-        rows = {4: {2: {'value': 'PriorEndYearInstant'}, 3: {'value': 'CurrentYearInstant'}}}
-        for i, (k, v) in enumerate([('Total liabilities', 8), ('Total assets', 11), ('Total equity', 4)], 19):
-            rows[i] = {2: {'value': 70, 'data_type': 'n'}, 3: {'value': v, 'data_type': 'n'}, 4: {'value': k}}
-        values = list(statement_operands('example', rows, {'current': 2031, 'prior': 2030}))
+        values = [
+            (year, role, {'sheet': 'ledger', 'ref': f'{column}{rn}', 'row': rn,
+                          'header': f'FY{year}', 'header_ref': f'{column}9',
+                          'label_en': f'Total {role}', 'label_id': f'Total {role}',
+                          'value': str(value if year == 2031 else 70), 'blank': False})
+            for rn, (role, value) in enumerate([('liabilities', 8), ('assets', 11), ('equity', 4)], 19)
+            for year, column in [(2031, 'AC'), (2030, 'G')]
+        ]
         checks = list(accounting_checks(values, 'IDR million'))
         check = next(c for c in checks if c['year'] == 2031)
         self.assertIn('8 + 4 = 12', render_check(check, 'en'))
         source = row(metadata={'accounting_check': check}, body=render_check(check, 'id'))
         ans = verified_source_answer('Is the FY2031 balance sheet balanced? Use assets and equity.', [source], {'a':'x.xlsx'}, lang='en')
-        self.assertIn('Not balanced', ans['text']); self.assertIn('example!C20', ans['text']); self.assertIn(': -1.', ans['text'])
+        self.assertIn('Not balanced', ans['text']); self.assertIn('ledger!AC20', ans['text']); self.assertIn(': -1.', ans['text'])
         self.assertEqual(ans['evidence'][0]['ordinal'], 8)
         for q in ['Is the balance sheet balanced? Use assets.', 'FY2030 and FY2031: balanced balance sheet assets?']:
             self.assertIsNone(verified_source_answer(q, [source], {'a':'x.xlsx'}, lang='en'))
         self.assertEqual(list(accounting_checks(values + values, 'IDR million')), [])
+        values = [value for value in values if value[0] == 2031]
+        values[0][2]['header_ref'] = 'AD9'
+        self.assertFalse(list(accounting_checks(values, 'IDR million')))
 
     def test_optional_blank_is_not_a_cached_formula_or_zero(self):
         vals = [('open', 10), ('net', 3), ('fx', 2), ('decon', None), ('other', -1), ('close', 14), ('position', 14)]

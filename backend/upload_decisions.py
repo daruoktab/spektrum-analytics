@@ -20,7 +20,7 @@ AGGREGATIONS = {
     "maximum": "maksimum",
 }
 RETRIEVAL = {
-    "search": "Answer a specific factual question by finding passages and citing original sources.",
+    "search": "Answer a specific factual question by finding passages and citing original sources. Use for checking or correcting a document fact, including metadata, even when a previous citation is supplied.",
     "summarize": "Summarize a file or collection, including broad takeaways even without topic keywords.",
     "compare_documents": "Compare findings across files or reconcile different sources, citing the relevant files separately.",
     "investigate": "Find reported reasons for a change using passages. Use this for a why question without an annual trend calculation.",
@@ -140,7 +140,7 @@ def ranked_columns(schemas, query):
 
 def decide_upload(store, params, names, q, client_factory):
     schemas = table_schemas(store, params) if names else []
-    fiscal = fiscal_choices(store, params, q.question) if names and not q.corpus else {}
+    fiscal = fiscal_choices(store, params, q.question) if names else {}
     columns = {
         f"c{i}": entry
         for i, entry in enumerate(
@@ -149,7 +149,7 @@ def decide_upload(store, params, names, q, client_factory):
     }
     files = {f"f{i}": doc for i, doc in enumerate(names)}
     actions = dict(CONVERSATION)
-    if names or q.corpus:
+    if names:
         actions.update(RETRIEVAL)
         actions["annual_investigate"] = TABLE_TOOLS["annual_investigate"]
     else:
@@ -203,6 +203,9 @@ def decide_upload(store, params, names, q, client_factory):
             "Use outside_documents for unrelated requests, including general knowledge, creative writing, or unrelated brainstorming. "
             "Use write if the request can be answered from the excerpt in the current or a referenced previous question, even when no files are selected. "
             "If the answer requires reading selected files or adding facts about them, use a source workflow. "
+            "A correction, confirmation, or verification of a file fact is search, not write or reopen. "
+            "When asked for a reporting field (such as the preparer, reporting date, currency, or units), look for the directly labeled field rather than inferring it from a numerical table. "
+            "Use reopen only when asked to show a specific citation verbatim, not when checking a claim or finding better evidence. "
             "Use needs_documents when offered if the requested passage or file is missing. "
             "Use actual source schemas for data work. "
             "If offered, use fiscal_compare for one exact workbook metric across the two named fiscal years, "
@@ -233,7 +236,7 @@ def decide_upload(store, params, names, q, client_factory):
         )
     if len(files) > 1:
         questions["source"] = choice(
-            "Restrict to a file only if the user wants an answer exclusively from it. Use all selected files for cross-file comparisons or if the user names a table for figures and also wants other files for reasons.",
+            "Restrict to a file only if the latest user question explicitly wants an answer exclusively from it. For corrections and verification, search all selected files unless explicitly restricted; a prior citation is not a source restriction. Use all selected files for cross-file comparisons or if the user names a table for figures and also wants other files for reasons.",
             {
                 "selected": "Use all user-selected files.",
                 **{k: names[d] for k, d in files.items()},

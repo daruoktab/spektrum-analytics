@@ -43,10 +43,11 @@ test("the ask handler keeps exact draft text and does not commit a turn if the r
   const question = { value: "  Draf dengan spasi  ", focus: () => {} };
   const elements = { question, "retry-ask": { hidden: true }, sources: {} };
   const askFailures = new Map(), saved = new Map(), locks = [], thinking = [];
-  let attempts = 0;
+  let attempts = 0, stopped = 0;
   const submit = runInNewContext(submitSource + "\nsubmit", {
     $: (id) => elements[id],
     current: () => chat,
+    chatScope: (c) => ({ endpoint: url, token: c.token }),
     base: url,
     busy: false,
     activeView: "percakapan",
@@ -56,7 +57,9 @@ test("the ask handler keeps exact draft text and does not commit a turn if the r
     rememberDraft: (c, value) => saved.set(c.token, value),
     runChatOperation: (operation) => withChatLock((value) => locks.push(value), operation),
     setThinking: (value) => thinking.push(value),
-    chatRequest: (_, path, body) => {
+    crypto, watchQuery: () => () => { stopped++; },
+    chatRequest: (scope, path, body) => {
+      assert.equal(scope.token, chat.token);
       assert.equal(path, "uploads/ask");
       assert.equal(body.question, question.value.trim());
       return postChatRequest(url, options, 10, () => { attempts++; return noCompletion(); });
@@ -76,6 +79,7 @@ test("the ask handler keeps exact draft text and does not commit a turn if the r
   assert.equal(chat.previousUpload, "previous");
   assert.deepEqual(locks, [true, false]);
   assert.deepEqual(thinking, [true, false]);
+  assert.equal(stopped, 1);
   assert.equal(attempts, 1);
   assert.match(askFailures.get(chat.token), /Waktu tunggu/);
 });

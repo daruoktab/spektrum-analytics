@@ -299,7 +299,7 @@ class MediaIngestTest(unittest.TestCase):
 
     def test_plain_text_strips_uuencoded_binary_and_html_markup(self):
         noisy = (
-            "<SEC-DOCUMENT>0001001807-26-000028.txt : 20260515\n"
+            "<SEC-DOCUMENT>synthetic-filing.txt : 20410515\n"
             "<SEC-HEADER>\n"
             "FORM TYPE:\t6-K\n"
             "</SEC-HEADER>\n"
@@ -307,8 +307,8 @@ class MediaIngestTest(unittest.TestCase):
             "<TYPE>6-K\n"
             "<TEXT>\n"
             "<html><head><style>.x{color:red}</style></head><body>"
-            "<p style=\"font-size:11pt;\">&#8203;PT&#160;Telkom Indonesia Tbk</p>"
-            "<div><p>Laporan Form 20-F telah disampaikan.</p></div>"
+            "<p style=\"font-size:11pt;\">&#8203;PT&#160;Reka Sintetis</p>"
+            "<div><p>Laporan uji telah disampaikan.</p></div>"
             "</body></html>\n"
             "</TEXT>\n"
             "</DOCUMENT>\n"
@@ -326,8 +326,8 @@ class MediaIngestTest(unittest.TestCase):
         )
         chunks, warnings = extract("filing.txt", noisy.encode("utf-8"))
         combined = "\n".join(c["body"] for c in chunks)
-        self.assertIn("PT Telkom Indonesia Tbk", combined)
-        self.assertIn("Laporan Form 20-F telah disampaikan.", combined)
+        self.assertIn("PT Reka Sintetis", combined)
+        self.assertIn("Laporan uji telah disampaikan.", combined)
         self.assertNotIn("<p style", combined)
         self.assertNotIn("M_]C_X", combined)
         self.assertEqual(len(warnings), 2)

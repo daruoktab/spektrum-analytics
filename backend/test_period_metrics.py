@@ -1,16 +1,9 @@
-"""Bounded analytic intents, exact source coordinates and optional original raw tables."""
-import csv
-import json
-import re
+"""Bounded analytic intents, exact source coordinates from synthetic tables."""
 import unittest
-from pathlib import Path
-
-from openpyxl import load_workbook
 
 from .period_metrics import verified_period_answer
 
 
-ROOT = Path(__file__).resolve().parents[1]
 NAMES = {'selected': 'anonymous'}
 YEAR = 'Jan 2037 to Dec 2038 (Period 03)'
 PRIOR = 'Jan 2036 to Dec 2037 (Period 03)'
@@ -122,69 +115,32 @@ class PeriodMetricsTest(unittest.TestCase):
             self.assertIsNone(answer(RANK, [self.b | {'grid': self.b['grid'] | {'header':h}}]))
 
 
-@unittest.skipUnless((ROOT / 'benchmark/demo/orr.json').is_file(), 'optional private benchmark manifest not installed')
-class OriginalWideTablesTest(unittest.TestCase):
-    def test_all_six_original_prompts_from_original_raw_files(self):
-        # Keep this runnable with just openpyxl (no DB, provider or PDFs).
-        packs = ROOT / 'catatan-lokal' / 'berkas-presentasi'
-        cases = {c['id']: c for c in json.loads((ROOT / 'benchmark/demo/orr.json').read_text(encoding='utf-8'))}
-        checks = {'orr-02': ['Sheet 1!L100', 'Sheet 1!E100', 'Sheet 1!B100:O100'],
-                  'orr-03': ['Sheet 1!AB100', 'Sheet 1!X100', 'Sheet 1!P100:AC100'],
-                  'orr-04': ['Sheet 1!F100', 'Sheet 1!T100'], 'orr-05': ['Sheet 1!M81', 'Sheet 1!M94'],
-                  'orr-07': ['row 100, field(s) 4, 9', 'row 100, field(s) 5, 10'],
-                  'orr-09': ['row 100, field(s) 5', 'header, field(s) 1–11']}
-        for key, refs in checks.items():
-            with self.subTest(key=key):
-                case = cases[key]
-                path = next(packs.rglob(case['docs'][0]), None)
-                if path is None:
-                    self.skipTest('optional original input pack is not installed')
-                if path.suffix == '.xlsx':
-                    wb = load_workbook(path, data_only=True, read_only=True)
-                    try:
-                        sheet = wb.active
-                        raw = list(sheet.values)
-                        extra = {'sheet':sheet.title, 'header_row':1}
-                    finally:
-                        wb.close()
-                else:
-                    with path.open(encoding='utf-8-sig', newline='') as f:
-                        raw = list(csv.reader(f))
-                    extra = {}
-                blocks = [block(i, raw[0], raw[i:i+8], first=i+1, **extra) for i in range(1,len(raw),8)]
-                prev = cases.get(case.get('previous_case'), {}).get('question', '')
-                result = answer(case['question'], blocks, prev, {'selected':path.name})
-                self.assertIsNotNone(result)
-                text = result['text']
-                for pattern in case['checks']['all']:
-                    self.assertRegex(text, re.compile(pattern, re.I))
-                for ref in refs:
-                    self.assertIn(ref, text)
-                self.assertEqual(len(result['used']), 2 if key == 'orr-05' else 1)
-                for ev in result['evidence']:
-                    self.assertEqual(ev['name'], path.name)
-                    self.assertIn(f"[{ev['id']}]", text)
+    def test_sheet_without_a_native_column_origin_abstains(self):
+        for bad in (None, 'B', 0, 16384):
+            grid = self.b['grid'] | {'first_column': bad}
+            if bad is None:
+                del grid['first_column']
+            self.assertIsNone(answer(RANK, [self.b | {'grid': grid}]))
 
-    def test_originals_through_native_ingestor_when_dependencies_present(self):
-        try:
-            from .ingest import extract
-        except ImportError as exc:
-            self.skipTest(f'optional full backend runtime unavailable: {exc}')
-        cases = {c['id']: c for c in json.loads((ROOT / 'benchmark/demo/orr.json').read_text('utf-8'))}
-        packs = ROOT / 'catatan-lokal' / 'berkas-presentasi'
-        cache = {}
-        for key in ('orr-02', 'orr-03', 'orr-04', 'orr-05', 'orr-07', 'orr-09'):
-            with self.subTest(case=key):
-                c = cases[key]
-                source = next(packs.rglob(c['docs'][0]), None)
-                if not source:
-                    self.skipTest('optional original input pack is not installed')
-                if source not in cache:
-                    chunks, _ = extract(source.name, source.read_bytes())
-                    cache[source] = [r | {'doc': 'selected', 'ordinal': j} for j, r in enumerate(chunks)]
-                prev = cases.get(c.get('previous_case'), {}).get('question', '')
-                result = answer(c['question'], cache[source], prev, {'selected': source.name})
-                self.assertIsNotNone(result)
-                for pat in c['checks']['all']:
-                    self.assertRegex(result['text'], re.compile(pat, re.I))
-                self.assertEqual(len(result['used']), 2 if key == 'orr-05' else 1)
+    def test_synthetic_native_workbook_reads_offset_regions(self):
+        from io import BytesIO
+        from openpyxl import Workbook
+        from .ingest import extract
+
+        workbook = Workbook()
+        sheet = workbook.active
+        sheet.title = 'Fictional rates'
+        samples = [self.h, self.row, ['1', '19.02', PRIOR, '2', '3', '4', '5']]
+        for rn, values in enumerate(samples, 23):
+            for col, value in enumerate(values, 26):
+                sheet.cell(rn, col, value)
+        sheet['AA24'].value = 0.15
+        sheet['AA24'].number_format = '0.00%'
+        buffer = BytesIO()
+        workbook.save(buffer)
+        chunks, _ = extract('invented.xlsx', buffer.getvalue())
+        rows = [chunk | {'doc': 'selected', 'ordinal': i} for i, chunk in enumerate(chunks)]
+        response = answer(CHANGE, rows)
+        self.assertIn('Fictional rates!AA24', response['text'])
+        self.assertIn('Fictional rates!AA25', response['text'])
+        self.assertIn('4.02 percentage points', response['text'])

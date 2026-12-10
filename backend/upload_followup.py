@@ -58,6 +58,25 @@ def unsupported_rewrite_literals(answer, supplied):
     return literals(answer) - literals(supplied)
 
 
+_UNIT_CHANGE = re.compile(
+    r"\b(?:convert\w*|conversion|konversi\w*|ubah(?:lah|kan)?|ganti(?:lah)?|rescal\w*|"
+    r"express(?:ed)?|nyatakan|dinyatakan|in units? of|dalam satuan|"
+    r"(?:different|other|new|another|requested) units?|base currency|"
+    r"satuan (?:lain|berbeda|baru|yang diminta))\b", re.I
+)
+# This reader only computes the raw series delta. Even a request using a
+# recognized currency/scale is not evidence that its unit equals the series.
+_DENOMINATION = re.compile(
+    r"(?:[$€£]|\b(?:usd|idr|eur|gbp|rp|rupiah|dollars?|dolar|euros?|pounds?|"
+    r"thousands?|millions?|billions?|trillions?|ribu|juta|mil(?:i|yi)ar|triliun)\b)", re.I
+)
+_EXPLICIT_OUTPUT = re.compile(
+    r"\b(?:in|into|as|dalam|menjadi)\s+(?!(?:the|that|this|our|same|its|their|"
+    r"those|these|chart|graph|period|time|English|Indonesian|bahasa|grafik|periode|"
+    r"waktu|langkah|kuartal|antara|data|tabel|urutan)\b)[^.!?]+[.!?]?\s*$", re.I
+)
+
+
 def endpoint_comparison(question, plot, lang):
     """Only the unambiguous first-to-last and/or first-vs-last step operation.
 
@@ -71,6 +90,8 @@ def endpoint_comparison(question, plot, lang):
             and re.search(r"\b(change|increase|difference|delta|kenaikan|selisih|perubahan|penurunan)\b", question, re.I)):
         return None
     if re.search(r"%|\b(percent(?:age)?|persen(?:tase)?|why|mengapa|kenapa|average|rata-rata)\b", question, re.I):
+        return None
+    if _UNIT_CHANGE.search(question) or _DENOMINATION.search(question) or _EXPLICIT_OUTPUT.search(question):
         return None
     chart = plot['chart']
     if chart['kind'] != 'line' or not plot.get('used'):

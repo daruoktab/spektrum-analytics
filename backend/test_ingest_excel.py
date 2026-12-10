@@ -9,9 +9,7 @@ from zipfile import ZipFile
 from openpyxl import Workbook
 from openpyxl.worksheet.table import Table, TableColumn
 
-from . import uploads
 from .ingest import extract
-from .store import EvidenceStore
 from .upload_tables import aggregate
 
 NS = {"x": "http://schemas.openxmlformats.org/spreadsheetml/2006/main"}
@@ -250,6 +248,9 @@ class ExcelIngestTest(unittest.TestCase):
         self.assertNotIn("header_row", grid)
 
     def test_trend_uses_only_the_matching_native_range_on_the_sheet(self):
+        from . import uploads
+        from .store import EvidenceStore
+
         book = Workbook()
         sheet = book.active
         sheet.title = "Hasil"
@@ -281,15 +282,41 @@ class ExcelIngestTest(unittest.TestCase):
         self.assertEqual(
             answer["chart"]["table"], "Sheet Hasil · Tabel HasilVolume (B4:C6)"
         )
+        points = answer["chart"]["points"]
         self.assertEqual(
-            answer["chart"]["points"],
-            [
-                {"row": 5, "label": "2024", "value": "18"},
-                {"row": 6, "label": "2025", "value": "20"},
-            ],
+            [(point["row"], point["label"], point["value"], point["cell"]) for point in points],
+            [(5, "2024", "18", "Hasil!C5"), (6, "2025", "20", "Hasil!C6")],
         )
+        self.assertTrue(all(point["ordinal"] == answer["evidence"][0]["ordinal"] for point in points))
         self.assertIn("B4:C6", answer["evidence"][0]["location"])
         self.assertNotIn("AnggaranBiaya", answer["text"])
+
+    def test_source_addressed_metadata_is_persisted_with_the_uploaded_passage(self):
+        from . import uploads
+        from .store import EvidenceStore
+
+        book = Workbook()
+        sheet = book.active
+        sheet.title = "Pemantauan wilayah"
+        sheet["J810"], sheet["M810"] = "Tanggal diterbitkan", date(2039, 6, 17)
+        sheet["J818"], sheet["L818"] = "Reporting currency", "EUR"
+        store = EvidenceStore(None)
+        self.addCleanup(store.close)
+        uploads.initialize(store)
+        scope = "native-workbook"
+        saved = uploads.save(store, scope, "pengamatan.xlsx", workbook_bytes(book), False)
+        records = store.query(
+            "SELECT body,metadata FROM passage WHERE scope=$scope AND doc=$doc "
+            "AND metadata.kind='xlsx_metadata'",
+            {"scope": scope, "doc": saved["doc"]},
+        )
+        entry, = records
+        fields = entry["metadata"]["cells"]
+        self.assertIn("Pemantauan wilayah!M810", entry["body"])
+        self.assertEqual(
+            [(f["label_cell"], f["value_cell"], f["value"]) for f in fields],
+            [("J810", "M810", "2039-06-17"), ("J818", "L818", "EUR")],
+        )
 
     def test_unbounded_and_overlapping_native_declarations_fail_explicitly(self):
         for extra, message in (

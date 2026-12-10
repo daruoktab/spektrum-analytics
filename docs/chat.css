@@ -591,10 +591,6 @@ aside input[type="password"] {
 .presentation-section:last-child {
   padding-bottom: 55px;
 }
-.telkom-archive {
-  margin-top: 0;
-  margin-bottom: clamp(38px, 7vw, 84px);
-}
 .archive-group {
   margin-bottom: 24px;
 }

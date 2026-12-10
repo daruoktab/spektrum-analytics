@@ -1,5 +1,5 @@
 // Interactive deadlines, not server cancellation. See backend/uploads.py,
-// backend/ingest.py, backend/pdf_markdown.py and catatan-lokal/06-REVIEW-AGEN-DOKUMEN.md.
+// backend/ingest.py and backend/pdf_markdown.py for server-side processing limits.
 // Ask: up to four 90s synthesis rounds plus five 45s auxiliary calls (9m45s).
 // Upload: up to 6 OCR + 16 visual reviews + 3 chart OCR + 3 page layouts
 // + 10 embedding batches at 45s (28m30s per cloud PDF).

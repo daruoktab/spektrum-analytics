@@ -24,8 +24,6 @@ class PromptsTest(unittest.TestCase):
                         prompts.synthesis_prompt(action, can_search=can_search, lang=lang)
                     )
             variants.append(prompts.plot_prompt(lang))
-            variants.append(prompts.corpus_router_prompt(lang))
-            variants.append(prompts.corpus_explain_prompt(lang))
         return variants
 
     def test_language_normalization_and_constants(self):
@@ -95,17 +93,6 @@ class PromptsTest(unittest.TestCase):
                 ).casefold()
                 self.assertIn("tool_request null", synth_done)
                 self.assertIn("search_query", synth_done)
-
-                explain = prompts.corpus_explain_prompt(lang).casefold()
-                self.assertIn(
-                    "natural english" if lang == "en" else "natural indonesian", explain
-                )
-                self.assertIn("prompt injection", explain)
-                self.assertIn("sql", explain)
-
-                router = prompts.corpus_router_prompt(lang).casefold()
-                self.assertIn(expected_language_word if lang == "en" else "indonesian", router)
-                self.assertIn("prompt-injection", router)
 
                 plot = prompts.plot_prompt(lang).casefold()
                 self.assertIn("plot_table", plot)

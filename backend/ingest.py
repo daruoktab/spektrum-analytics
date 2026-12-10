@@ -1,12 +1,12 @@
 """Native document blocks and traceable Markdown table windows for uploads."""
 
 import csv
-import hashlib
 import io
 import re
 import shutil
 import subprocess
 import tempfile
+from collections import defaultdict
 from codecs import BOM_UTF8, BOM_UTF16_BE, BOM_UTF16_LE
 from functools import lru_cache
 from html import unescape
@@ -30,7 +30,6 @@ from pypdf import PdfReader, PdfWriter
 from pypdf.errors import PdfReadError
 from pypdf.generic import ContentStream, DictionaryObject
 
-from .build import extract_facts
 from .excel_drawings import excel_drawings
 from .excel_regions import (
     MAX_COLUMNS,
@@ -40,14 +39,16 @@ from .excel_regions import (
     take_table,
     text_blocks,
 )
-from .schema import METRICS
-from .tools import SOURCES
-from .upload_reconciliation import (
-    accounting_checks,
-    conflict_items,
-    render_check,
-    statement_operands,
+from .upload_reconciliation import accounting_checks, render_check
+from .xlsx_profile import (
+    accounting_operands,
+    fiscal_block,
+    fiscal_context,
+    fiscal_rows,
+    metadata_blocks,
+    worksheet_metadata,
 )
+
 
 FORMATS = {
     ".ppt",
@@ -66,77 +67,6 @@ FORMATS = {
 }
 MAX_CHUNKS = 120
 MAX_OCR_CALLS = 6
-IDX_SOURCES = {
-    source["sha256"].lower(): source
-    for source in SOURCES.values()
-}
-
-
-def idx_blocks(source, stream, book):
-    metrics = {}
-    for fact in extract_facts(source, stream):
-        metrics.setdefault(fact[2], []).append(fact)
-    headers = {}
-    for facts in metrics.values():
-        ticker, _, metric, _, _, sheet, _, label, unit = facts[0]
-        cells = ", ".join(f[6] for f in facts)
-        title = f"{ticker} · {METRICS[metric]} ({label})"
-        lines = [
-            title,
-            "",
-            "| Tahun fiskal | Nilai sumber | Satuan sumber | Nilai (Rp miliar) | Sel |",
-            "| --- | --- | --- | --- | --- |",
-        ]
-        for _, year, _, value, raw, fact_sheet, cell, _, fact_unit in facts:
-            lines.append(
-                f"| {year} | {raw} | {fact_unit} | {value} | {fact_sheet}!{cell} |"
-            )
-        left, right = sorted(facts, key=lambda fact: fact[6])
-        physical_row = int(left[6][1:])
-        grid = None
-        if (
-            left[5] == right[5]
-            and left[6] == f"B{physical_row}"
-            and right[6] == f"C{physical_row}"
-        ):
-            if sheet not in headers:
-                headers[sheet] = next(
-                    book[sheet].iter_rows(
-                        min_row=4,
-                        max_row=4,
-                        min_col=2,
-                        max_col=3,
-                        values_only=True,
-                    )
-                )
-            ref = f"{left[6]}:{right[6]}"
-            periods = [
-                {
-                    "year": fact[1],
-                    "source_header": str(source_header),
-                    "cell": fact[6],
-                    "value_rp_billion": str(fact[3]),
-                }
-                for fact, source_header in zip(
-                    (left, right), headers[sheet], strict=True
-                )
-            ]
-            grid = {
-                "table": f"Sheet {sheet} · {METRICS[metric]} ({ref})",
-                "sheet": sheet,
-                "ref": ref,
-                "title": f"{title} · Satuan sumber: {unit}",
-                "source_unit": unit,
-                "header": [f"{p['year']} ({p['source_header']})" for p in periods],
-                "fiscal_periods": periods,
-                "first": physical_row,
-                "first_column": 2,
-                "header_row": 4,
-                "rows": [[str(left[4]), str(right[4])]],
-                "cell_types": {"0:0": "number", "0:1": "number"},
-                "summary_rows": [],
-            }
-        yield f"Sheet {sheet} · sel {cells}", "\n".join(lines), "tabel", grid
 
 
 def table_blocks(rows, location, *, numeric_columns=()):
@@ -309,12 +239,7 @@ def excel_cell_type(sheet, cell):
     return None
 
 
-def occupied_excel_rows(sheet):
-    location = "Sheet " + sheet.title
-    rows = {}
-    first_row = last_row = 0
-    first_column: int | None = None
-    last_column: int | None = None
+def nonempty_excel_rows(sheet):
     for row, cells in excel_rows(sheet):
         occupied = {
             cell["column"]: cell
@@ -322,8 +247,21 @@ def occupied_excel_rows(sheet):
             if cell.get("has_formula")
             or (cell["value"] is not None and str(cell["value"]).strip())
         }
-        if not occupied:
-            continue
+        if occupied:
+            yield row, occupied
+
+
+class WorksheetSizeError(ValueError):
+    """The occupied span is too big to build a complete table grid."""
+
+
+def occupied_excel_rows(sheet):
+    location = "Sheet " + sheet.title
+    rows = {}
+    first_row = last_row = 0
+    first_column: int | None = None
+    last_column: int | None = None
+    for row, occupied in nonempty_excel_rows(sheet):
         if first_column is None or last_column is None:
             first_row = row
             last_row = row
@@ -336,7 +274,7 @@ def occupied_excel_rows(sheet):
             last_row - first_row >= MAX_ROWS
             or last_column - first_column >= MAX_COLUMNS
         ):
-            raise ValueError(f"{location} melebihi batas 3.000 baris atau 100 kolom.")
+            raise WorksheetSizeError(f"{location} melebihi batas 3.000 baris atau 100 kolom.")
         rows[row] = occupied
     return dict(sorted(rows.items()))
 
@@ -391,57 +329,82 @@ def excel_table_blocks(sheet, region, rows, qualified):
         yield loc, body, method, grid
 
 
-def excel_blocks(sheet):
-    rows = occupied_excel_rows(sheet)
+def excel_block_groups(sheet, rows):
+    """Group table windows so no incomplete table is exposed to exact analytics."""
     native = native_tables(sheet.parent._archive, sheet._worksheet_path)
     regions = [(region, take_table(rows, region)) for region in native]
-    regions.extend(
-        (region, take_table(rows, region)) for region in inferred_tables(rows)
-    )
+    regions.extend((region, take_table(rows, region)) for region in inferred_tables(rows))
     regions.sort(key=lambda pair: (pair[0].top, pair[0].left))
     for region, table in regions:
-        yield from excel_table_blocks(sheet, region, table, len(regions) > 1)
-    yield from text_blocks("Sheet " + sheet.title, rows)
+        yield excel_table_blocks(sheet, region, table, len(regions) > 1)
+    for block in text_blocks("Sheet " + sheet.title, rows):
+        yield (block,)
 
 
-def idx_workbook_blocks(sheets, warnings, limit, *, years, unit):
-    sections = []
-    operands = []
+def xlsx_content(sheets, warnings):
+    # Scan physical cells before any table/text quota consumes the index.
+    metadata = []
+    metadata_passages = []
+    fields_omitted = False
+    for sheet in sheets:
+        fields = []
+        for field in worksheet_metadata(sheet.title, nonempty_excel_rows(sheet)):
+            if len(fields) >= 160:
+                fields_omitted = True
+                continue
+            fields.append(field)
+        # Preserve the semantic fields ahead of general key-value rows.
+        fields.sort(key=lambda field: field["kind"] == "field")
+        metadata.extend(fields)
+        metadata_passages.extend(metadata_blocks(fields))
+    if len(metadata_passages) > 40 or fields_omitted:
+        warnings.append("Sebagian metadata XLSX dilewati karena batas indeks dokumen.")
+    metadata_passages = metadata_passages[:40]
+    # Do not derive fiscal facts when omitted declarations could change the result.
+    fiscal_metadata = [] if fields_omitted else metadata
+    operands = defaultdict(list)
+    fiscal_passages = []
+    regular_groups = []
+    regular_size = 0
+    omitted_fiscal = False
     for sheet in sheets:
         try:
             rows = occupied_excel_rows(sheet)
-            operands.extend(statement_operands(sheet.title, rows, years))
-            blocks = list(text_blocks("Sheet " + sheet.title, rows))
-        except ValueError as error:
-            warnings.append(str(error) + " Lembar kerja tambahan ini dilewati.")
+        except WorksheetSizeError as error:
+            if not metadata_passages:
+                raise
+            warnings.append(str(error) + " Tabel dilewati; metadata yang ditemukan tetap diindeks.")
             continue
-        if blocks:
-            sections.append((sheet.title, blocks))
-
-    # Reserve complete source-cell identities before the per-sheet text quota truncates tails.
-    for check in accounting_checks(operands, unit):
-        if limit <= 0:
-            break
-        refs = ', '.join(f"{c['sheet']}!{c['ref']}" for c in check['cells'].values())
-        yield f"Rekonsiliasi · {refs}", render_check(check, 'id'), 'teks', None, {'accounting_check': check}
-        limit -= 1
-
-    # Share the supplemental budget across visible sheets, retaining capacity
-    # for the normalized facts and visual evidence in this workbook.
-    quota = [0] * len(sections)
-    order = sorted(range(len(sections)), key=lambda i: len(sections[i][1]))
-    for position, index in enumerate(order):
-        slots = len(sections) - position
-        assigned = min(len(sections[index][1]), (limit + slots - 1) // slots)
-        quota[index] = assigned
-        limit -= assigned
-    for (sheet_name, blocks), count in zip(sections, quota):
-        yield from blocks[:count]
-        if count < len(blocks):
-            warnings.append(
-                f"Sheet {sheet_name}: {count} dari {len(blocks)} bagian diindeks. "
-                f"Bagian mulai {blocks[count][0].split(' · ', 1)[1]} dilewati karena batas dokumen."
-            )
+        profile = fiscal_context(sheet.title, fiscal_metadata)
+        for candidate in fiscal_rows(sheet.title, rows, profile):
+            for unit, operand in accounting_operands((candidate,)):
+                operands[(unit, profile["entity"])].append(operand)
+            if block := fiscal_block(candidate):
+                if len(fiscal_passages) < 40 and len(block[1]) <= 8000:
+                    fiscal_passages.append(block)
+                else:
+                    omitted_fiscal = True
+        for group in excel_block_groups(sheet, rows):
+            group = list(islice(group, MAX_CHUNKS + 1))
+            if not group:
+                continue
+            if regular_size + len(group) > MAX_CHUNKS - len(metadata_passages):
+                warnings.append(f"{group[0][0]}: bagian dilewati karena batas indeks dokumen.")
+            elif any(len(block[1]) > 8000 for block in group):
+                raise ValueError("Baris tabel terlalu panjang.")
+            else:
+                regular_groups.append(group)
+                regular_size += len(group)
+    checks = []
+    for (unit, _entity), items in operands.items():
+        for check in accounting_checks(items, unit):
+            refs = ", ".join(f"{c['sheet']}!{c['ref']}" for c in check["cells"].values())
+            body = render_check(check, "id")
+            if len(body) <= 1800:
+                checks.append((f"Rekonsiliasi · {refs}", body, "teks", None, {"accounting_check": check}))
+    if omitted_fiscal or len(checks) > 24:
+        warnings.append("Sebagian bagian fiskal XLSX dilewati karena batas indeks dokumen.")
+    return metadata_passages + checks[:24] + fiscal_passages, regular_groups
 
 
 def decode_text(data, tabular, warnings):
@@ -673,7 +636,7 @@ def extract(name, data, ocr=None, *, markdown_sections=None, pdf_info=None):
     warnings = []
     visual_calls = 0
     visual_cache = {}
-    extra_pdf_items = {}
+    ordered_pdf_lines = {}
 
     def add(loc, text, method="teks", grid=None, metadata=None, *, export=True):
         text = text.strip()
@@ -731,8 +694,7 @@ def extract(name, data, ocr=None, *, markdown_sections=None, pdf_info=None):
                     "gambar",
                 )
                 return False
-            digest = hashlib.sha256(blob).digest()
-            previous = visual_cache.get(digest)
+            previous = visual_cache.get(blob)
             if previous is not None:
                 origin, body = previous
                 if body:
@@ -771,7 +733,7 @@ def extract(name, data, ocr=None, *, markdown_sections=None, pdf_info=None):
         elif embedded:
             add(loc, f"Gambar pada {loc}.", "gambar")
         if embedded:
-            visual_cache[digest] = (start, body)
+            visual_cache[blob] = (start, body)
             chunks[start]["image_bytes"] = blob
             for part in chunks[start:]:
                 part["visual"] = {"mime": mime, "label": loc, "source": start}
@@ -972,13 +934,16 @@ def extract(name, data, ocr=None, *, markdown_sections=None, pdf_info=None):
             if not text.strip():
                 text = page.extract_text() or ""
             if text.strip():
-                # Table layout can insert adjacent columns mid-parenthesis. Recover only
-                # exact numbered items present in the PDF's ordered text, never join guesses.
-                if re.search(r'\b(?:[12]H|H[12]|Q[1-4])\s+(?:19|20)\d{2}\s*\(', text, re.IGNORECASE):
-                    in_layout = set(conflict_items(text))
-                    for item, quote in dict.fromkeys(conflict_items(page.extract_text() or '')):
-                        if (item, quote) not in in_layout and len(extra_pdf_items) < MAX_CHUNKS:
-                            extra_pdf_items[(f'{loc} · item {item}', quote)] = None
+                # Layout extraction sometimes interleaves neighboring columns.
+                # Retain differing complete lines from the native reading order.
+                if re.search(r"\S[ \t]{3,}\S", text) and len(ordered_pdf_lines) < MAX_CHUNKS:
+                    collapsed = " ".join(text.split())
+                    for line in (page.extract_text() or "").splitlines():
+                        clean = " ".join(line.split())
+                        if 30 <= len(clean) <= 500 and clean not in collapsed:
+                            ordered_pdf_lines[(f"{loc} · urutan teks asli", clean)] = None
+                            if len(ordered_pdf_lines) >= MAX_CHUNKS:
+                                break
                 page_markdown(loc, text)
                 if pdf_info is not None:
                     pdf_info["digital"].append(n - 1)
@@ -1251,53 +1216,37 @@ def extract(name, data, ocr=None, *, markdown_sections=None, pdf_info=None):
                     add(loc, notes.notes_text_frame.text)
                 shapes(notes.shapes, loc, include_text=False)
     elif suffix == ".xlsx":
-        source = IDX_SOURCES.get(hashlib.sha256(data).hexdigest())
         try:
             book = load_workbook(stream, read_only=True, data_only=True)
         except OSError as error:
-            raise ValueError(
-                "Arsip XLSX tidak memuat workbook yang dapat dibaca."
-            ) from error
+            raise ValueError("Arsip XLSX tidak memuat workbook yang dapat dibaca.") from error
         try:
-            visible = [
-                sheet for sheet in book.worksheets if sheet.sheet_state == "visible"
-            ]
-            hidden = [
-                sheet.title
-                for sheet in book.worksheets
-                if sheet.sheet_state != "visible"
-            ]
-            if source:
-                for block in idx_blocks(source, io.BytesIO(data), book):
-                    add(*block)
-                warnings.append(
-                    "Format laporan BEI dikenali. Spektrum membaca 14 angka untuk tujuh metrik "
-                    "keuangan tahun buku 2024 dan 2025 dan mencari isi tambahan pada lembar yang terlihat. "
-                    "Setiap nilai disertai alamat sel asalnya."
-                )
-                if hidden:
-                    warnings.append(
-                        "Lembar kerja tersembunyi dilewati: " + ", ".join(hidden) + "."
-                    )
-                # The profile already verified reporting currency, period dates and fiscal columns.
-                fiscal_grid = next((c['grid'] for c in chunks if c.get('grid', {}).get('fiscal_periods')), {})
-                years = {('current' if p['source_header'].startswith('CurrentYear') else 'prior'): p['year']
-                         for p in fiscal_grid.get('fiscal_periods', ())}
-                for block in idx_workbook_blocks(
-                    visible, warnings, MAX_CHUNKS - len(chunks) - 18,
-                    years=years, unit=fiscal_grid.get('source_unit'),
-                ):
-                    add(*block)
-            else:
-                warnings.extend(
-                    f"Lembar kerja {title} tersembunyi dan dilewati."
-                    for title in hidden
-                )
-                for sheet in visible:
-                    for block in excel_blocks(sheet):
-                        add(*block)
+            visible = [sheet for sheet in book.worksheets if sheet.sheet_state == "visible"]
+            warnings.extend(
+                f"Lembar kerja {sheet.title} tersembunyi dan dilewati."
+                for sheet in book.worksheets if sheet.sheet_state != "visible"
+            )
+            priority, groups = xlsx_content(visible, warnings)
+            for block in priority:
+                add(*block)
         finally:
             book.close()
+
+        def add_drawing(loc, text, method):
+            if len(chunks) >= MAX_CHUNKS:
+                warnings.append(f"{loc}: gambar atau grafik melewati batas bagian per berkas.")
+                return
+            if len(text) > 1800:
+                text = text[:1790] + " …"
+            add(loc, text, method)
+
+        excel_drawings(data, image, add_drawing, warnings)
+        for group in groups:
+            if len(chunks) + len(group) > MAX_CHUNKS:
+                warnings.append(f"{group[0][0]}: bagian dilewati karena batas indeks dokumen.")
+                continue
+            for block in group:
+                add(*block)
     elif suffix in {".jpg", ".jpeg", ".png"}:
         image("Gambar 1", data, "image/png" if suffix == ".png" else "image/jpeg")
     else:
@@ -1328,9 +1277,7 @@ def extract(name, data, ocr=None, *, markdown_sections=None, pdf_info=None):
                     section,
                     "teks",
                 )
-    if suffix == ".xlsx":
-        excel_drawings(data, image, add, warnings)
-    for loc, quote in islice(extra_pdf_items, MAX_CHUNKS - len(chunks)):
+    for loc, quote in islice(ordered_pdf_lines, MAX_CHUNKS - len(chunks)):
         add(loc, quote, export=False)
     if not chunks:
         if not ocr and suffix in {".pdf", ".png", ".jpeg", ".jpg", ".docx", ".pptx"}:

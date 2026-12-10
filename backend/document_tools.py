@@ -1,11 +1,13 @@
 """Bounded evidence tools for the active chat's selected attachments."""
 
+from contextlib import nullcontext
 from dataclasses import dataclass, field
 from typing import Literal
 
 from pydantic import BaseModel, Field, model_validator
 
 from .engine import ProviderInvalidResponse, ProviderUnavailable
+from .upload_field_intent import rank_field_passages
 
 
 class DocumentToolRequest(BaseModel):
@@ -52,14 +54,18 @@ class ToolResult:
 
 
 class DocumentTools:
-    def __init__(self, store, scope, names, rows, rank, ocr):
+    def __init__(self, store, scope, names, rows, rank, ocr, *, active=None):
         self.store = store
         self.scope = scope
-        self.names = names
-        self.files = {f"f{i}": doc for i, doc in enumerate(names, 1)}
-        self.rows = rows
+        self.names = dict(names)
+        self.files = {f"f{i}": doc for i, doc in enumerate(self.names, 1)}
+        self.rows = {
+            key: row for key, row in rows.items()
+            if key[0] in self.names and row.get("doc", key[0]) == key[0]
+        }
         self.rank = rank
         self.ocr = ocr
+        self.active = active
         self.inspections = 0
 
     def list_files(self):
@@ -74,6 +80,8 @@ class DocumentTools:
             return ToolResult("out_of_scope")
         if doc is None and request.name != "search" and len(self.files) == 1:
             doc = next(iter(self.files.values()))
+        if self.active and not self.active():
+            return ToolResult("out_of_scope")
         if request.name == "list_parts":
             return self.list_parts(doc, request.ordinal)
         if request.name == "search":
@@ -82,7 +90,8 @@ class DocumentTools:
                 for key, row in self.rows.items()
                 if doc is None or key[0] == doc
             }
-            ranked = self.rank(eligible, self.names, request.query)
+            fields = rank_field_passages(eligible, request.query)
+            ranked = list(fields) or self.rank(eligible, self.names, request.query)
             return (
                 ToolResult("ok", evidence=ranked[:5])
                 if ranked
@@ -153,9 +162,17 @@ class DocumentTools:
             or row["location"].casefold().startswith(loc + " · ")
         ]
 
+    def query(self, sql, params):
+        with self.store.lock if self.active else nullcontext():
+            if self.active and not self.active():
+                return None
+            return self.store.query(sql, params)
+
     def row_field(self, key, field):
         # Field names are supplied only by the tool implementation.
-        return self.store.query(
+        if key[0] not in self.names or field not in {"grid", "image_bytes"}:
+            return None
+        return self.query(
             f"SELECT VALUE {field} FROM ONLY type::record('passage',[$scope,$doc,$ordinal])",
             {"scope": self.scope, "doc": key[0], "ordinal": key[1]},
         )
@@ -168,7 +185,7 @@ class DocumentTools:
         last = min(last or first + 7, first + 11)
         if last < first:
             return ToolResult("invalid_row_range")
-        blocks = self.store.query(
+        blocks = self.query(
             "SELECT ordinal,grid FROM passage WHERE scope=$scope AND doc=$doc "
             "AND grid.table=$table AND grid.header=$header AND grid.first <= $last "
             "AND grid.first + array::len(grid.rows) > $first ORDER BY ordinal LIMIT 8",
@@ -184,7 +201,9 @@ class DocumentTools:
         citations, rows = [], []
         chars = 0
         truncated = False
-        for block in blocks:
+        for block in blocks or ():
+            if (key[0], block["ordinal"]) not in self.rows:
+                continue
             part = block["grid"]
             for offset, values in enumerate(part["rows"]):
                 number = part["first"] + offset

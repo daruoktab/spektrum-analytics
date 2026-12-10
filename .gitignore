@@ -1,7 +1,7 @@
 *.docx
 /docs/data/
 /data/reference/
-online-retail.zip
+/*.zip
 data/raw/
 .~lock.*#
 .env
@@ -9,19 +9,19 @@ data/raw/
 !.env.example
 node_modules/
 .venv/
-.venv-dspy/
+.venv-*/
 __pycache__/
 dist/
 catatan-lokal/
 /*-LOKAL.md
 /*-PRIBADI.md
 /history.txt
-/Metodologi-RAG-Excel-Kompleks.pdf
-/Metodologi RAG Excel Kompleks.md
+/*.pdf
+/Metodologi*.md
 data/index/
 .wrangler/
 .dev.vars*
 
-# Local assessment material and recorded answers are not public deliverables.
-/benchmark/demo/
-/experiments/dspy/
+# Local workspaces
+/benchmark/
+/experiments/

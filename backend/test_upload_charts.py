@@ -17,6 +17,7 @@ class ChartToolTest(unittest.TestCase):
         uploads.initialize(self.store)
         data = b"Periode,Area,Unit\nQ1,A,12\nQ1,B,75\nQ2,A,33\nSubtotal,A,45"
         self.doc = uploads.save(self.store, "mine", "hasil.csv", data, False)["doc"]
+        self.filename = "hasil.csv"
         self.plan = PlotColumns(
             table_id="T1",
             x="Periode",
@@ -31,7 +32,7 @@ class ChartToolTest(unittest.TestCase):
             return upload_charts.chart_for_question(
                 self.store,
                 {"scope": owner, "docs": [self.doc]},
-                {self.doc: "hasil.csv"},
+                {self.doc: self.filename},
                 "Bagaimana tren unit untuk area A?",
                 "",
                 [],
@@ -56,6 +57,16 @@ class ChartToolTest(unittest.TestCase):
         ):
             self.assertIsNone(self.plot(self.plan.model_copy(update=args)))
         self.assertIsNone(self.plot(None))
+
+    def test_category_with_total_prefix_remains_a_plotted_point(self):
+        content = b'Area,Count,Type\nTotal Logistics,12,A\nEast Dock,8,A\nGrand Total,20,A'
+        self.filename = 'shipments.csv'
+        self.doc = uploads.save(self.store, 'mine', self.filename, content, False)['doc']
+        plan = PlotColumns(table_id='T1', x='Area', y='Count', kind='bar', filter_column='Type', filter_value='A')
+        points = self.plot(plan)['points']
+        self.assertEqual([(p['label'], p['value'], p['cell']) for p in points], [
+            ('Total Logistics', '12', 'B2'), ('East Dock', '8', 'B3'),
+        ])
 
     def test_local_trend_reads_current_selection_in_year_order(self):
         question = "Jelaskan tren pendapatan menurut tahun pada tabel ini."

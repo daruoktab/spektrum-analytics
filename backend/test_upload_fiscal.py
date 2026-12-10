@@ -13,18 +13,23 @@ class FiscalComparisonTest(unittest.TestCase):
         self.choice = {"doc": "chosen", "ordinal": 3, "name": "metric", "years": (2024, 2025)}
         self.grid = {
             "table": "metric",
-            "sheet": "3312000",
+            "sheet": "Invented ledger",
             "source_unit": "IDR million",
             "first": 6,
-            "rows": [["56518141", "55886870"]],
-            "cell_types": {"0:0": "number", "0:1": "number"},
-            "fiscal_periods": [{"year": 2025, "cell": "B6"}, {"year": 2024, "cell": "C6"}],
+            "first_column": 27,
+            "header_row": 3,
+            "rows": [["1484", "unused", "1390"]],
+            "cell_types": {"0:0": "number", "0:2": "number"},
+            "fiscal_periods": [
+                {"year": 2025, "cell": "AA6", "column": 27, "header_cell": "AA3"},
+                {"year": 2024, "cell": "AC6", "column": 29, "header_cell": "AC3"},
+            ],
         }
         self.row = {
             "doc": "chosen",
             "ordinal": 3,
-            "location": "Sheet 3312000 · sel B6, C6",
-            "body": "ISAT · Pendapatan",
+            "location": "Sheet Invented ledger · sel AA6, AC6",
+            "body": "Copper Grain · Revenue",
             "method": "tabel",
             "grid": self.grid,
         }
@@ -44,9 +49,9 @@ class FiscalComparisonTest(unittest.TestCase):
     def test_compares_raw_millions_and_cites_the_original_passage(self):
         result = self.compare("en")
         self.assertIsNotNone(result)
-        self.assertIn("FY2024: 55,886,870 IDR million (`3312000!C6`)", result["text"])
-        self.assertIn("FY2025: 56,518,141 IDR million (`3312000!B6`)", result["text"])
-        self.assertIn("up 631,271 IDR million (1.13%)", result["text"])
+        self.assertIn("FY2024: 1,390 IDR million (`Invented ledger!AC6`)", result["text"])
+        self.assertIn("FY2025: 1,484 IDR million (`Invented ledger!AA6`)", result["text"])
+        self.assertIn("up 94 IDR million (6.76%)", result["text"])
         self.assertEqual(result["used"], [1])
         self.assertEqual(result["evidence"][0]["body"], self.row["body"])
         self.assertEqual(result["evidence"][0]["ordinal"], 3)
@@ -55,7 +60,7 @@ class FiscalComparisonTest(unittest.TestCase):
     def test_omits_percentage_when_baseline_is_zero_or_negative(self):
         for base in ("0", "-20"):
             with self.subTest(base=base):
-                self.grid["rows"] = [["100", base]]
+                self.grid["rows"] = [["100", "unused", base]]
                 result = self.compare()
                 self.assertIsNotNone(result)
                 self.assertIn("nilai awal nol atau negatif", result["text"])
@@ -66,5 +71,47 @@ class FiscalComparisonTest(unittest.TestCase):
         self.assertIsNone(self.compare())
         self.store.query.assert_not_called()
         self.choice["doc"] = "chosen"
-        self.grid["fiscal_periods"][0]["cell"] = "B7"
+        self.grid["fiscal_periods"][0]["cell"] = "AA7"
         self.assertIsNone(self.compare())
+
+    def test_synthetic_workbook_profiles_issuer_periods_and_accounting_coordinates(self):
+        from io import BytesIO
+        from openpyxl import Workbook
+        from .ingest import extract
+        from .structured_plot import structured_chart
+
+        wb = Workbook()
+        sheet = wb.active
+        sheet.title = 'Invented P&L'
+        for address, value in {
+            'J4': 'Issuer', 'L4': 'Copper Grain', 'J5': 'Units', 'L5': 'IDR million',
+            'G17': 'FY2031', 'AA17': 'FY2029', 'AC17': 'FY2030', 'AD17': 'Account',
+            'G18': 40, 'AA18': 51, 'AC18': 43, 'AD18': 'Revenue',
+            'G19': 60, 'AA19': 46, 'AC19': 52, 'AD19': 'Total assets',
+            'G20': 25, 'AA20': 17, 'AC20': 20, 'AD20': 'Total liabilities',
+            'G21': 35, 'AA21': 29, 'AC21': 32, 'AD21': 'Total equity',
+        }.items():
+            sheet[address] = value
+        buffer = BytesIO()
+        wb.save(buffer)
+        chunks, _ = extract('private.xlsx', buffer.getvalue())
+        grids = [chunk | {'doc': 'chosen', 'ordinal': i} for i, chunk in enumerate(chunks)
+                 if (chunk.get('grid') or {}).get('fiscal_periods')]
+        records = [dict(doc=r['doc'], ordinal=r['ordinal'], name=r['grid']['table'],
+                        label=r['grid']['fiscal_label'], aliases=r['grid']['fiscal_aliases'],
+                        periods=r['grid']['fiscal_periods'], entity=r['grid']['fiscal_entity']) for r in grids]
+        self.store.query.side_effect = lambda sql, p: records if 'IN $docs' in sql else [
+            r for r in grids if r['ordinal'] == p['ordinal']]
+        question = 'Plot Copper Grain revenue from FY2029 through FY2031.'
+        handled, result = structured_chart(self.store, self.params, self.names, [], question, 'en')
+        self.assertTrue(handled)
+        self.assertEqual([(p['label'], p['value'], p['cell']) for p in result['points']], [
+            ('FY2029', '51', 'Invented P&L!AA18'), ('FY2030', '43', 'Invented P&L!AC18'),
+            ('FY2031', '40', 'Invented P&L!G18'),
+        ])
+        self.assertEqual(structured_chart(self.store, self.params, self.names, [],
+                                          question.replace('Copper Grain', 'Rose Mill'), 'en'), (True, None))
+        checks = [(chunk.get('metadata') or {}).get('accounting_check') for chunk in chunks]
+        check = next(check for check in checks if check and check['year'] == 2030)
+        self.assertEqual(check['cells']['assets']['header_ref'], 'AC17')
+        self.assertEqual(check['cells']['assets']['ref'], 'AC19')
