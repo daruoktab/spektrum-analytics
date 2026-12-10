@@ -18,6 +18,7 @@ def public_files():
             "backend/TABULAR.md",
             "backend/VM.md",
             "docs/PANDUAN.md",
+            "docs/fitur-teknis.md",
             "docs/arsitektur.pdf",
             "docs/arsitektur.png",
             "docs/arsitektur.svg",
