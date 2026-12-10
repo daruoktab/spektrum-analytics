@@ -227,6 +227,30 @@ class ChatStorageContractTest(unittest.TestCase):
             self.assert_answer_sources(self.ask(client, TOKEN_A, [alpha], **refs), {alpha: "apricots"})
             self.assertCountEqual([file["doc"] for file in self.library(client, TOKEN_A)], [alpha, beta])
 
+    def test_follow_up_opens_the_ninth_and_tenth_history_references(self):
+        fixture = ('Evidence from the synthetic logistics register. ' * 500).encode()
+        with TestClient(service.app) as client:
+            status = self.assert_status(client.get('/api/status')).json()
+            self.assertEqual(status['historyReferenceLimit'], 10)
+            doc = self.upload(client, TOKEN_A, 'logistics.txt', fixture)
+            answer = self.assert_status(self.ask(client, TOKEN_A, [doc])).json()
+            references = [
+                {key: row[key] for key in ('doc', 'ordinal', 'source_key')}
+                | {'evidence_id': row['id']}
+                for row in answer['evidence']
+            ]
+            self.assertEqual(len(references), 10)
+            for marker in (9, 10):
+                with self.subTest(marker=marker):
+                    source = self.assert_status(self.ask(
+                        client, TOKEN_A, [doc], f'Open source [{marker}]', references=references,
+                    )).json()
+                    [reopened] = source['evidence']
+                    self.assertEqual(reopened['ordinal'], references[marker - 1]['ordinal'])
+                    self.assertEqual(reopened['source_key'], references[marker - 1]['source_key'])
+            too_many = references + [references[-1] | {'evidence_id': 11}]
+            self.assert_status(self.ask(client, TOKEN_A, [doc], references=too_many), 422)
+
     def test_clear_rejects_preclear_upload_work_without_revoking_new_uploads(self):
         reached_provider, finish_work = Event(), Event()
 

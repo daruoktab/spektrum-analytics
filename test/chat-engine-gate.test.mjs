@@ -5,6 +5,7 @@ import { runInNewContext } from 'node:vm';
 import { apiCandidatesFor } from '../docs/lib/api-endpoint.js';
 import * as recovery from '../docs/lib/chat-recovery.js';
 import { describeComponents, fileCategory } from '../docs/lib/workspace-files.js';
+import * as referenceTools from '../docs/lib/chat-references.js';
 
 const read = name => readFileSync(new URL('../docs/' + name, import.meta.url), 'utf8');
 const html = read('chat.html');
@@ -21,7 +22,7 @@ const savedSession = (endpoint, chat, draft) => [
 const tick = () => new Promise(resolve => setImmediate(resolve));
 function deferred() { let resolve; return {promise:new Promise(r => {resolve=r;}), resolve}; }
 class Element extends EventTarget {
-  value=''; open=false; dataset={}; attrs={}; classList={contains:()=>false,toggle:()=>{}}; children=[];
+  value=''; open=false; dataset={}; attrs={}; classList={contains:()=>false,toggle:()=>{},add:()=>{}}; children=[];
   setAttribute(k,v) { this.attrs[k]=v; } removeAttribute(k) { delete this.attrs[k]; }
   showModal() { this.open=true; }
   close(value) { this.returnValue=value; this.open=false; this.dispatchEvent(new Event('close')); }
@@ -38,7 +39,9 @@ function app({status=()=>Response.json(configOK), ready=()=>Response.json({ready
   get('.chat-shell').hidden = get('.chat-shell').inert = true;
   dom.querySelector=get; dom.getElementById=get; dom.body=new Element(); dom.createElement=()=>new Element();
   const stored = new Map(session);
-  const ctx = { ...recovery, apiCandidatesFor, describeComponents, fileCategory, document:dom, window:win, navigator:{onLine:true}, location:new URL('https://demo.example/chat.html#berkas'),
+  const ctx = { ...recovery, ...referenceTools, apiCandidatesFor, describeComponents, fileCategory,
+    markdownDocument: () => new Element(), groupChatCitations: () => {},
+    document:dom, window:win, navigator:{onLine:true}, location:new URL('https://demo.example/chat.html#berkas'),
     AbortController, AbortSignal:signals, URL, crypto, File, ...timers, matchMedia:()=>new Element(),
     sessionStorage:{getItem:k=>{reads.push(k);return stored.get(k);},setItem:(k,v)=>stored.set(k,v),removeItem:k=>stored.delete(k)},
     fetch:async()=>Response.json(config()), fetchApi:async(url,options)=>{
@@ -52,6 +55,26 @@ test('inactive initial markup exposes no workspace or Gemini enable switch',()=>
   assert.match(html,/<div class="chat-shell" hidden inert>/);
   assert.match(html,/id="engine-gate"/);
   assert.doesNotMatch(html,/enable-gemini|Berkas tetap dapat/i);
+});
+
+test('sends ten history references only to a backend advertising support', async () => {
+  const doc = 'c'.repeat(64);
+  const references = Array.from({length: 10}, (_, ordinal) => ({doc, ordinal, evidence_id: ordinal + 1}));
+  const chat = {...localChat, docs: [{doc, name: 'Register.txt', selected: true}], references,
+    previousUpload: 'Summarize the register.', turns: [{role: 'assistant', text: 'Summary [1].',
+      sourceDocs: [doc], sourceGoogle: true, citations: []}]};
+  for (const [advertised, expected] of [[undefined, 8], [10, 10]]) {
+    const a = app({
+      status: () => Response.json({...configOK, historyReferenceLimit: advertised}),
+      session: savedSession(localEndpoint, chat, ''),
+      request: url => Response.json(url.pathname.endsWith('/ask') ? {text: 'Done.', evidence: [], used: []} : chat.docs),
+    });
+    await a.boot;
+    await a.submit('Open the latest source.');
+    const sent = a.calls.find(({url}) => url.pathname.endsWith('/ask'));
+    assert.ok(sent);
+    assert.deepEqual(JSON.parse(sent.options.body).references, references.slice(0, expected));
+  }
 });
 
 test('pending status, failed status and pending readiness never read local history or dispatch workspace actions',async()=>{

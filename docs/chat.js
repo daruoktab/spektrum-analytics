@@ -5,7 +5,7 @@ import {
   runUploadBatch, uploadFeedback, withChatLock,
 } from "./lib/chat-recovery.js?v=15";
 import { groupChatCitations } from "./lib/chat-citations.js";
-import { boundedReferences, restoredReferences } from "./lib/chat-references.js";
+import { boundedReferences, historyReferenceLimit, restoredReferences } from "./lib/chat-references.js?v=17";
 import { apiCandidatesFor, fetchApi } from "./lib/api-endpoint.js?v=16";
 const $ = (id) => document.getElementById(id);
 function node(tag, text, cls) {
@@ -79,6 +79,7 @@ function rememberDraft(chat, value) {
 }
 const askFailures = new Map();
 let base, busy = false, workspaceLife, probe, codeOrigin, accessToken = "";
+let activeHistoryReferenceLimit;
 let sourceOpener;
 function canQueryLive() { return Boolean(workspaceLife && !workspaceLife.signal.aborted); }
 const canAsk = canQueryLive;
@@ -738,7 +739,7 @@ function locked(flag, note = "") {
   for (const control of document.querySelectorAll("#library input, #threads button")) control.disabled = flag;
 }
 function chatScope(chat) {
-  return { token: chat.token, life: workspaceLife, endpoint: base };
+  return { token: chat.token, life: workspaceLife, endpoint: base, referenceLimit: activeHistoryReferenceLimit };
 }
 function requireChatScope({ life, endpoint }) {
   if (!life || life !== workspaceLife || endpoint !== base || life.signal.aborted) {
@@ -924,7 +925,7 @@ async function submit(q) {
         previous_answer: sharePrevious ? previous.text?.slice(0, 2800) : undefined,
         documents: docs,
         cloud: true,
-        references: sameSources ? restoredReferences(c.references, previous.citations) : [],
+        references: sameSources ? restoredReferences(c.references, previous.citations).slice(0, scope.referenceLimit) : [],
       }, ASK_TIMEOUT_MS).finally(stop);
       requireChatScope(scope);
       const uploaded = res.evidence.map((e) => {
@@ -1796,6 +1797,7 @@ function closeWorkspace(message = offlineMessage) {
   const life = workspaceLife;
   workspaceLife = undefined;
   base = standby = undefined;
+  activeHistoryReferenceLimit = undefined;
   accessToken = "";
   $("active-deployment").textContent = "";
   probe?.abort(); probe = undefined;
@@ -1900,7 +1902,7 @@ async function probeCandidate(candidate, attempt, focus) {
   readySignal.throwIfAborted();
   if (result?.ready !== true || typeof result.probed !== "boolean" || (verify && !result.probed)) throw Error();
   if (verify) clearOutage(url.origin);
-  return { token };
+  return { token, referenceLimit: historyReferenceLimit(s) };
 }
 async function discoverConnection(focus = false, candidates) {
   if (probe || workspaceLife) return;
@@ -1930,6 +1932,7 @@ async function discoverConnection(focus = false, candidates) {
       base = candidate.base;
       standby = candidate.role === "vps" ? undefined : candidates.find(c => c.role === "vps");
       accessToken = verified.token;
+      activeHistoryReferenceLimit = verified.referenceLimit;
       workspaceLife = new AbortController();
       code.removeAttribute("aria-invalid");
       restoreSession(base.href);

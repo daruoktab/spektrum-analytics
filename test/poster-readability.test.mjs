@@ -45,6 +45,6 @@ test('technical poster keeps scoped storage, citation recovery, and analytical t
 
 test('technical poster distinguishes history references from the retrieval budget', async () => {
   const copy = (await labels('arsitektur-teknis.svg')).join(' ');
-  assert.match(copy, /Cek rujukan riwayat ≤8 · pilihan aktif \+ hash sumber/);
+  assert.match(copy, /Cek rujukan riwayat ≤10 · pilihan aktif \+ hash sumber/);
   assert.match(copy, /Pencarian biasa ≤5 cuplikan jalur khusus ≤10 cuplikan/);
 });

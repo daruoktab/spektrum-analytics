@@ -76,6 +76,7 @@ MODEL = configure.EMBEDDING_MODEL
 DIM = configure.EMBEDDING_DIM
 MAX_BYTES = 8 * 1024 * 1024
 MAX_CHAT_UPLOADS = 8
+MAX_HISTORY_REFERENCES = 10
 RRF_K = 25
 SYNTHESIS_TIMEOUT_MS = 90_000
 MIN_READABLE_VERSION = dict.fromkeys((".xlsx", ".csv", ".tsv", ".ppt", ".pptx"), 1)
@@ -705,7 +706,7 @@ class Question(BaseModel):
     previous_answer: str = Field(default="", max_length=2800)
     documents: list[str] = Field(default_factory=list, max_length=MAX_CHAT_UPLOADS)
     cloud: bool = True
-    references: list[Reference] = Field(default_factory=list, max_length=8)
+    references: list[Reference] = Field(default_factory=list, max_length=MAX_HISTORY_REFERENCES)
     # Retain the legacy request key only to reject it, without parsing corpus plans.
     corpus: object | None = None
 

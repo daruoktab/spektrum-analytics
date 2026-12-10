@@ -1,5 +1,12 @@
 // The source number printed in an answer belongs to that turn, not to the
 // position of a reference in the (bounded and prioritized) next request.
+const MAX_HISTORY_REFERENCES = 10;
+
+export function historyReferenceLimit(status) {
+  const limit = status.historyReferenceLimit;
+  return Number.isSafeInteger(limit) && limit > 0 ? Math.min(limit, MAX_HISTORY_REFERENCES) : 8;
+}
+
 export function boundedReferences(rows = [], used = []) {
   const cited = new Set(used), seen = new Map();
   for (const [i, row] of rows.entries()) {
@@ -13,7 +20,7 @@ export function boundedReferences(rows = [], used = []) {
   }
   return [...seen.values()].filter(Boolean)
     .sort((a, b) => Number(cited.has(b.evidence_id)) - Number(cited.has(a.evidence_id)))
-    .slice(0, 8);
+    .slice(0, MAX_HISTORY_REFERENCES);
 }
 
 // Migrate old sessionStorage, which kept ordinal-filtered references without

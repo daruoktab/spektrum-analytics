@@ -58,6 +58,7 @@ def status(request: Request):
         "engine": "SurrealDB embedded",
         "build": "agent-workspace-v3",
         "requiresCode": not gateway and bool(access_code()),
+        "historyReferenceLimit": uploads.MAX_HISTORY_REFERENCES,
     }
     if gateway:
         result["accessMode"] = "gateway"
