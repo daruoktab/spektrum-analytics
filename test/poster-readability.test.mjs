@@ -24,7 +24,8 @@ test('both posters limit the analytical flow to user-selected uploads and source
     assert.match(copy,/grafik/i,file);
     assert.match(copy,/rujukan/i,file);
     assert.match(copy,/RRF[^\n]{0,5}k = 25\b/,file);
-    assert.match(copy,/Paket ≤10 bukti/,file);
+    assert.match(copy,/pencarian biasa ≤5 cuplikan/i,file);
+    assert.doesNotMatch(copy,/Paket ≤10 bukti|Rujukan lama dahulu/i,file);
     assert.match(copy,/bukan ramalan/i,file);
     // No dataset examples or separate data-query endpoint in copy or tooltips.
     assert.doesNotMatch(svg,/\b(?:contoh|demo dataset)\b|\/api\/(?!uploads(?:\/|\b)|ready\b)/i,file);
@@ -40,4 +41,10 @@ test('technical poster keeps scoped storage, citation recovery, and analytical t
   }
   const overview=(await labels('arsitektur.svg')).join(' ');
   assert.match(overview,/satu potongan cocok/i);
+});
+
+test('technical poster distinguishes history references from the retrieval budget', async () => {
+  const copy = (await labels('arsitektur-teknis.svg')).join(' ');
+  assert.match(copy, /Cek rujukan riwayat ≤8 · pilihan aktif \+ hash sumber/);
+  assert.match(copy, /Pencarian biasa ≤5 cuplikan jalur khusus ≤10 cuplikan/);
 });

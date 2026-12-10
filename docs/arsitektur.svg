@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080" role="img" aria-labelledby="title description">
   <title id="title">Spektrum · Dari data dan dokumen ke jawaban bersumber</title>
-  <desc id="description">Spektrum mengurai unggahan pengguna dan hanya menelusuri berkas yang dipilih dalam percakapan ini. SurrealDB menyimpan berkas dan potongan bukti. RRF (k = 25) menggabungkan peringkat kata kunci dan kemiripan makna jika indeks vektor tersedia. Paket pencarian memuat maksimal 10 potongan bukti. Python menghitung dari sel asli; grafik dan tren memakai periode yang ditemukan di sumber. Gemini dapat menyusun jawaban dan meminta bukti tambahan. Saat rujukan dibuka kembali, identitas potongan diperiksa terhadap bukti aktif, bukan teks jawaban lama.</desc>
+  <desc id="description">Spektrum mengurai unggahan pengguna dan hanya menelusuri berkas yang dipilih dalam percakapan ini. SurrealDB menyimpan berkas dan potongan bukti. RRF (k = 25) menggabungkan peringkat kata kunci dan kemiripan makna jika indeks vektor tersedia. Pencarian biasa mengemas hingga lima cuplikan bukti. Rute yang perlu cakupan lebih luas dapat mengemas hingga sepuluh. Python menghitung dari sel asli; grafik dan tren memakai periode yang ditemukan di sumber. Gemini dapat menyusun jawaban dan meminta bukti tambahan. Saat rujukan dibuka kembali, identitas potongan diperiksa terhadap bukti aktif, bukan teks jawaban lama.</desc>
   <defs>
     <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto">
       <path d="M0 0l10 5-10 5 3-5z" fill="#376358"/>
@@ -132,7 +132,7 @@
     <rect x="391" y="532" width="477" height="92" rx="9" class="document"/>
     <text x="405" y="557" class="strong blue">Pencarian dokumen: kata kunci + makna</text>
     <text x="405" y="581" class="small">Urutkan kecocokan kata pada teks dan metadata.</text>
-    <text x="405" y="604" class="small">Dengan vektor: fusi RRF (k = 25). Paket ≤10 bukti.</text>
+    <text x="405" y="604" class="small">RRF (k = 25) · pencarian biasa ≤5 cuplikan</text>
     <rect x="391" y="631" width="477" height="69" rx="9" class="process"/>
     <text x="405" y="656" class="strong ink">Perhitungan terverifikasi</text>
     <text x="405" y="681" class="small">Python menghitung dari sel asli dengan Decimal.</text>
