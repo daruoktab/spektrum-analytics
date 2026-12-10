@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="124" viewBox="0 0 360 124" fill="none" role="presentation" aria-hidden="true">
+  <defs>
+    <pattern id="s-dots" width="12" height="12" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="0.85" fill="#9bb8a8" fill-opacity="0.38"/>
+    </pattern>
+    <style>
+      .mono { font-family: ui-monospace, Consolas, monospace; font-weight: 700; }
+      .sans { font-family: Inter, "Segoe UI", Arial, sans-serif; }
+      .c1 { animation: checkPop 2s ease-in-out; }
+      .c2 { animation: checkPop 2s ease-in-out .7s; }
+      .c3 { animation: checkPop 2s ease-in-out 1.4s; }
+      .slide-arrow { animation: arrowNudge 3.2s ease-in-out; }
+      @keyframes checkPop { 0%, 100% { fill: #9ec8b1; } 25%, 65% { fill: #1f735a; } }
+      @keyframes arrowNudge { 0%, 100% { transform: translateX(0px); } 50% { transform: translateX(4px); } }
+      @media (prefers-reduced-motion: reduce) { .c1, .c2, .c3, .slide-arrow { animation: none !important; fill: #1f735a; } }
+    </style>
+  </defs>
+  <rect width="360" height="124" fill="#fafaf5"/>
+  <rect x="0" y="0" width="166" height="124" fill="url(#s-dots)"/>
+
+  <!-- Three tidy file badges on the left -->
+  <g transform="translate(18 18)">
+    <rect width="62" height="88" rx="9" fill="#fdfcf5" stroke="#b9ccbf" stroke-width="1.2"/>
+    <rect x="9" y="10" width="44" height="16" rx="4" fill="#dceee2"/>
+    <text x="31" y="21.5" class="mono" font-size="9.5" text-anchor="middle" fill="#215e4b">XLSX</text>
+    <path d="M11 36 H51 M11 49 H51 M11 62 H51 M11 75 H51 M31 36 V75" stroke="#bfd5c6" stroke-width="1"/>
+  </g>
+  <g transform="translate(64 26)">
+    <rect width="62" height="80" rx="9" fill="#fffdf8" stroke="#cbbeb0" stroke-width="1.2"/>
+    <rect x="9" y="10" width="44" height="16" rx="4" fill="#f5e7d5"/>
+    <text x="31" y="21.5" class="mono" font-size="9.5" text-anchor="middle" fill="#925737">PDF</text>
+    <rect x="11" y="36" width="38" height="4" rx="2" fill="#c7bdb0"/>
+    <rect x="11" y="46" width="40" height="4" rx="2" fill="#c7bdb0"/>
+    <rect x="11" y="56" width="28" height="4" rx="2" fill="#d7cfc4"/>
+  </g>
+  <g transform="translate(108 34)">
+    <rect width="58" height="72" rx="9" fill="#f6f3fb" stroke="#bfb7cf" stroke-width="1.2"/>
+    <rect x="8" y="9" width="42" height="16" rx="4" fill="#e9e2f3"/>
+    <text x="29" y="20.5" class="mono" font-size="9" text-anchor="middle" fill="#62537c">PPTX</text>
+    <rect x="12" y="45" width="9" height="16" rx="2" fill="#cfc7df"/>
+    <rect x="25" y="37" width="9" height="24" rx="2" fill="#9b8eb7"/>
+    <rect x="38" y="31" width="9" height="30" rx="2" fill="#247a61"/>
+  </g>
+
+  <!-- Arrow into scoped panel -->
+  <g class="slide-arrow" stroke="#2f6c5c" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M174 62 H193"/>
+    <path d="M188 57 L194 62 L188 67"/>
+  </g>
+
+  <!-- Scoped "Sumber" tray on right -->
+  <rect x="204" y="16" width="138" height="92" rx="11" fill="#edf5ef" stroke="#9ec0ac" stroke-width="1.2" stroke-dasharray="4 3"/>
+  <text x="218" y="34" class="sans" font-size="10.5" font-weight="700" letter-spacing="0.5" fill="#1b5446">SUMBER TERPILIH</text>
+
+  <g transform="translate(216 42)">
+    <rect width="114" height="17" rx="5" fill="#ffffff" stroke="#cee0d4" stroke-width="1"/>
+    <circle class="c1" cx="11" cy="8.5" r="4.8"/>
+    <path d="M9 8.5 L10.5 10 L13.5 7" stroke="#ffffff" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="22" y="6.5" width="56" height="4" rx="2" fill="#5e7f72"/>
+    <text x="105" y="11.5" class="mono" font-size="8" text-anchor="end" fill="#587469">XLSX</text>
+  </g>
+  <g transform="translate(216 63)">
+    <rect width="114" height="17" rx="5" fill="#ffffff" stroke="#cee0d4" stroke-width="1"/>
+    <circle class="c2" cx="11" cy="8.5" r="4.8"/>
+    <path d="M9 8.5 L10.5 10 L13.5 7" stroke="#ffffff" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="22" y="6.5" width="48" height="4" rx="2" fill="#8f674e"/>
+    <text x="105" y="11.5" class="mono" font-size="8" text-anchor="end" fill="#8f674e">PDF</text>
+  </g>
+  <g transform="translate(216 84)">
+    <rect width="114" height="17" rx="5" fill="#ffffff" stroke="#cee0d4" stroke-width="1"/>
+    <circle class="c3" cx="11" cy="8.5" r="4.8"/>
+    <path d="M9 8.5 L10.5 10 L13.5 7" stroke="#ffffff" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="22" y="6.5" width="44" height="4" rx="2" fill="#6d6086"/>
+    <text x="105" y="11.5" class="mono" font-size="8" text-anchor="end" fill="#6d6086">PPTX</text>
+  </g>
+</svg>

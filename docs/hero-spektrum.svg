@@ -1,0 +1,173 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="420" viewBox="0 0 600 420" fill="none" role="presentation" aria-hidden="true">
+  <defs>
+    <pattern id="dot-grid" width="14" height="14" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1" fill="#8fb09e" fill-opacity="0.45"/>
+    </pattern>
+    <radialGradient id="studio-glow" cx="50%" cy="42%" r="62%">
+      <stop offset="0%" stop-color="#f2f8f3" stop-opacity="0.88"/>
+      <stop offset="100%" stop-color="#dde9df" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="folder-front" x1="0%" y1="0%" x2="92%" y2="100%">
+      <stop offset="0%" stop-color="#247a61"/>
+      <stop offset="100%" stop-color="#124e42"/>
+    </linearGradient>
+    <linearGradient id="folder-back" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#357262"/>
+      <stop offset="100%" stop-color="#22574a"/>
+    </linearGradient>
+    <filter id="soft-shadow" x="-14%" y="-14%" width="128%" height="136%">
+      <feDropShadow dx="0" dy="10" stdDeviation="11" flood-color="#183b31" flood-opacity="0.14"/>
+    </filter>
+    <filter id="card-shadow" x="-15%" y="-15%" width="130%" height="138%">
+      <feDropShadow dx="0" dy="4" stdDeviation="5" flood-color="#1a3d33" flood-opacity="0.11"/>
+    </filter>
+    <style>
+      .mono { font-family: ui-monospace, Consolas, "Segoe UI", monospace; font-weight: 700; }
+      .sans { font-family: Inter, "Segoe UI", Arial, sans-serif; }
+      .sheet-a { animation: floatA 3.2s ease-in-out; }
+      .sheet-b { animation: floatB 3.6s ease-in-out; }
+      .sheet-c { animation: floatC 3.4s ease-in-out; }
+      .trace-flow { stroke-dasharray: 5 6; animation: dashMove 4.4s linear; }
+      .cell-pulse { animation: cellGlow 3.2s ease-in-out; }
+      .cite-pulse { animation: citeGlow 3.2s ease-in-out .8s; }
+      .dot-ring { animation: ringPulse 3.6s ease-out; transform-origin: 388px 57px; }
+      .badge-float { animation: badgeBob 3.8s ease-in-out; }
+      @keyframes floatA { 0%, 100% { transform: translateY(0px); } 50% { transform: translateY(-4px); } }
+      @keyframes floatB { 0%, 100% { transform: translateY(0px); } 50% { transform: translateY(-6px); } }
+      @keyframes floatC { 0%, 100% { transform: translateY(0px); } 50% { transform: translateY(-4px); } }
+      @keyframes dashMove { from { stroke-dashoffset: 0; } to { stroke-dashoffset: -110; } }
+      @keyframes cellGlow { 0%, 100% { fill: #d6efe0; stroke: #63a484; } 50% { fill: #b4e4c9; stroke: #1e6e58; } }
+      @keyframes citeGlow { 0%, 100% { fill: #f5e5cc; } 50% { fill: #ebd0a6; } }
+      @keyframes ringPulse { 0% { opacity: 0.65; transform: scale(0.8); } 100% { opacity: 0; transform: scale(2.1); } }
+      @keyframes badgeBob { 0%, 100% { transform: translateY(0px); } 50% { transform: translateY(-3px); } }
+      @media (prefers-reduced-motion: reduce) {
+        .sheet-a, .sheet-b, .sheet-c, .trace-flow, .cell-pulse, .cite-pulse, .dot-ring, .badge-float {
+          animation: none !important;
+        }
+      }
+    </style>
+  </defs>
+
+  <!-- Botanical paper canvas -->
+  <rect width="600" height="420" fill="#dfeadd"/>
+  <rect width="600" height="420" fill="url(#studio-glow)"/>
+  <rect width="600" height="420" fill="url(#dot-grid)"/>
+
+  <!-- Subtle architectural backdrop arc -->
+  <circle cx="292" cy="258" r="194" stroke="#b9d0c1" stroke-width="1" stroke-dasharray="3 6" opacity="0.7"/>
+
+  <!-- Main Folder Composition -->
+  <g transform="translate(0, 18)" filter="url(#soft-shadow)">
+    <!-- Folder Back + Tab -->
+    <g transform="rotate(-4.5 288 265)">
+      <path d="M98 168 C98 160 104 154 112 154 H228 C236 154 241 159 246 167 L254 179 H472 C480 179 486 185 486 193 V342 C486 350 480 356 472 356 H112 C104 356 98 350 98 342 Z" fill="url(#folder-back)"/>
+    </g>
+
+    <!-- Sheet 1: XLSX (left) -->
+    <g class="sheet-a">
+      <g transform="translate(94 110) rotate(-13)">
+        <rect width="144" height="178" rx="10" fill="#fdfcf4" stroke="#b6c7b9" stroke-width="1.3"/>
+        <text x="15" y="29" class="mono" font-size="14" letter-spacing="1.2" fill="#2b614e">XLSX</text>
+        <circle cx="67" cy="24" r="3.2" fill="#3a8c6e"/>
+        <!-- Crisp mini grid -->
+        <g transform="translate(15 44)">
+          <rect width="114" height="92" rx="4" fill="#f7faf6" stroke="#99b6a3" stroke-width="1"/>
+          <path d="M0 23 H114 M0 46 H114 M0 69 H114 M38 0 V92 M76 0 V92" stroke="#c3d7c9" stroke-width="0.9"/>
+          <rect x="1" y="1" width="112" height="21" rx="3" fill="#e6f2ea"/>
+          <!-- Highlighted verified cell -->
+          <rect class="cell-pulse" x="39" y="24" width="36" height="21" rx="2" stroke-width="1.4"/>
+          <rect x="7" y="9" width="22" height="4.5" rx="2" fill="#6b9682"/>
+          <rect x="46" y="9" width="22" height="4.5" rx="2" fill="#6b9682"/>
+          <rect x="84" y="9" width="20" height="4.5" rx="2" fill="#6b9682"/>
+          <rect x="8" y="33" width="20" height="3.5" rx="1.5" fill="#9fb5a7"/>
+          <rect x="46" y="33" width="22" height="3.5" rx="1.5" fill="#1e624e"/>
+          <rect x="84" y="33" width="18" height="3.5" rx="1.5" fill="#9fb5a7"/>
+          <rect x="8" y="56" width="23" height="3.5" rx="1.5" fill="#9fb5a7"/>
+          <rect x="46" y="56" width="19" height="3.5" rx="1.5" fill="#9fb5a7"/>
+          <rect x="84" y="56" width="21" height="3.5" rx="1.5" fill="#9fb5a7"/>
+        </g>
+      </g>
+    </g>
+
+    <!-- Sheet 2: PDF (center) -->
+    <g class="sheet-b">
+      <g transform="translate(216 74) rotate(0.5)">
+        <rect width="152" height="196" rx="10" fill="#fffdf7" stroke="#c4bcb0" stroke-width="1.3"/>
+        <text x="16" y="30" class="mono" font-size="14" letter-spacing="1.2" fill="#98583b">PDF</text>
+        <rect x="98" y="16" width="38" height="17" rx="8.5" fill="#f7ebd9"/>
+        <text x="117" y="28" class="mono" font-size="9.5" text-anchor="middle" fill="#8f5b2d">p.12</text>
+        <!-- Editorial text lines + cited highlight clearly above folder edge -->
+        <rect x="16" y="45" width="84" height="5" rx="2.5" fill="#a99f91"/>
+        <rect x="16" y="58" width="118" height="4" rx="2" fill="#cbc3b7"/>
+        <!-- Highlighted evidence excerpt -->
+        <rect class="cite-pulse" x="12" y="70" width="114" height="28" rx="6"/>
+        <rect x="18" y="77" width="74" height="4" rx="2" fill="#8f5b2d"/>
+        <rect x="18" y="87" width="56" height="4" rx="2" fill="#ad7a4b"/>
+        <rect x="98" y="76" width="22" height="16" rx="5" fill="#62537c"/>
+        <text x="109" y="87.5" class="mono" font-size="9.5" text-anchor="middle" fill="#ffffff">[1]</text>
+        <rect x="16" y="109" width="114" height="4" rx="2" fill="#cbc3b7"/>
+        <rect x="16" y="120" width="96" height="4" rx="2" fill="#d6cfc4"/>
+      </g>
+    </g>
+
+    <!-- Sheet 3: PPTX (right, elevated so chart peeks cleanly) -->
+    <g class="sheet-c">
+      <g transform="translate(356 106) rotate(11)">
+        <rect width="144" height="174" rx="10" fill="#f5f3fb" stroke="#b6aec7" stroke-width="1.3"/>
+        <text x="15" y="29" class="mono" font-size="14" letter-spacing="1.2" fill="#62537c">PPTX</text>
+        <!-- Slide visual card -->
+        <g transform="translate(15 42)">
+          <rect width="114" height="72" rx="6" fill="#ffffff" stroke="#ccc5db" stroke-width="1"/>
+          <path d="M12 58 H102" stroke="#d5cfe2" stroke-width="1"/>
+          <rect x="20" y="38" width="16" height="20" rx="3" fill="#d9d2e9"/>
+          <rect x="48" y="26" width="16" height="32" rx="3" fill="#9a8cb8"/>
+          <rect x="76" y="16" width="16" height="42" rx="3" fill="#247a61"/>
+          <path d="M28 34 L56 22 L84 12" stroke="#62537c" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+          <circle cx="84" cy="12" r="3" fill="#62537c"/>
+        </g>
+      </g>
+    </g>
+
+    <!-- Folder Front Cover -->
+    <g transform="rotate(-4.5 288 265)">
+      <path d="M100 226 C100 218 106 212 114 212 H476 C484 212 490 218 489 226 L478 345 C477 352 471 358 463 358 H115 C107 358 101 352 100 344 Z" fill="url(#folder-front)" stroke="#236652" stroke-width="1.2"/>
+      <!-- Crisp top edge highlight -->
+      <path d="M114 213.5 H476" stroke="#7dc09a" stroke-width="2" stroke-linecap="round" opacity="0.88"/>
+      <!-- Spektrum 3-wave brand emblem -->
+      <g transform="translate(132 279)" stroke="#e6f4ec" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M0 4 H10 L13 7 H24"/>
+        <path d="M0 11 H6 L9 14 H24"/>
+        <path d="M0 18 H13 L16 21 H24"/>
+      </g>
+      <text x="132" y="328" class="sans" font-size="18" font-weight="600" fill="#edf6ef" letter-spacing="-0.3">Berkas pilihan Anda</text>
+      <!-- Subtle index status pill -->
+      <g transform="translate(384 316)" opacity="0.86">
+        <rect width="70" height="20" rx="10" fill="#0f3e34" stroke="#3c836c" stroke-width="1"/>
+        <circle cx="14" cy="10" r="3.2" fill="#8ad8b1"/>
+        <text x="23" y="13.5" class="mono" font-size="9.5" fill="#d9efe2">INDEX</text>
+      </g>
+    </g>
+  </g>
+
+  <!-- Clean flowing provenance trace arcs routed cleanly in open space (never crossing text) -->
+  <path class="trace-flow" d="M158 122 C202 58, 278 44, 366 54" stroke="#2c6f5c" stroke-width="1.5" stroke-linecap="round" opacity="0.82"/>
+  <path class="trace-flow" d="M368 112 C382 104, 396 96, 412 88" stroke="#62537c" stroke-width="1.55" stroke-linecap="round"/>
+
+  <!-- Floating Verified Citation Pill (top-right) -->
+  <g class="badge-float" filter="url(#card-shadow)">
+    <rect x="366" y="28" width="206" height="58" rx="13" fill="#ffffff" stroke="#bdd3c5" stroke-width="1.2"/>
+    <circle class="dot-ring" cx="388" cy="57" r="7" fill="#46a37f"/>
+    <circle cx="388" cy="57" r="4.8" fill="#1d745a"/>
+    <text x="404" y="52" class="sans" font-size="13.5" font-weight="650" fill="#163b32">Bukti terverifikasi</text>
+    <rect x="536" y="39" width="24" height="17" rx="5" fill="#ebe4f3"/>
+    <text x="548" y="51" class="mono" font-size="10" text-anchor="middle" fill="#5e4068">[1]</text>
+    <text x="404" y="71" class="mono" font-size="10.5" fill="#5a7268">Sel B4 · Hal. 12 · Decimal</text>
+  </g>
+
+  <!-- Subtle scope badge (bottom-left) -->
+  <g filter="url(#card-shadow)">
+    <rect x="28" y="362" width="174" height="32" rx="16" fill="#fcfdf9" stroke="#bfd3c6" stroke-width="1.1"/>
+    <circle cx="45" cy="378" r="4" fill="#247a61"/>
+    <text x="57" y="382" class="sans" font-size="11.5" font-weight="600" fill="#2c4f44">Terbatas berkas terpilih</text>
+  </g>
+</svg>

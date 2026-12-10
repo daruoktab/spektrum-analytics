@@ -8,12 +8,13 @@
     <title>Ruang analisis · Spektrum</title>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M4 7h7l2 2h7M4 12h4l2 2h10M4 17h9l2 2h5' fill='none' stroke='%23163b2a' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
     <link rel="stylesheet" href="./chat.css" />
-    <link rel="stylesheet" href="./workspace.css?v=14" />
+    <link rel="stylesheet" href="./workspace.css?v=15" />
   </head>
   <body class="workspace-page">
     <main id="engine-gate" aria-labelledby="gate-title">
       <div class="gate-card">
         <a class="brand" href="./"><span class="logo" aria-hidden="true"><svg><use href="#icon-brand" /></svg></span>Spektrum</a>
+        <img class="gate-art" src="./gate-ready.svg" width="220" height="56" alt="" aria-hidden="true" />
         <h1 id="gate-title" tabindex="-1">Ruang analisis belum aktif</h1>
         <p id="gate-message" role="status">Ruang kerja memerlukan koneksi ke Gemini.</p>
         <form id="gate-form">
@@ -66,7 +67,7 @@
             </header>
             <div id="scroll">
               <section id="welcome" aria-labelledby="welcome-title">
-                <span class="symbol" aria-hidden="true"><svg><use href="#icon-file" /></svg></span>
+                <span class="symbol symbol-art" aria-hidden="true"><img src="./chat-welcome.svg" width="180" height="84" alt="" /></span>
                 <h1 id="welcome-title">Apa yang ingin Anda analisis?</h1>
                 <p>Mulai dari tabel atau laporan Anda. Bandingkan angka antarperiode, lalu tanyakan bukti apa yang membantu menjelaskan perubahannya.</p>
                 <button id="welcome-attach" aria-describedby="cloud-notice" class="upload-target" type="button">

@@ -1,5 +1,9 @@
 arsitektur-teknis.svg
 arsitektur.svg
+cap-kinerja.svg
+cap-rujukan.svg
+cap-sumber.svg
+chat-welcome.svg
 chat.css
 chat.html
 chat.js
@@ -8,6 +12,8 @@ fitur-teknis.md
 flowchart.css
 flowchart.html
 flowchart.js
+gate-ready.svg
+hero-spektrum.svg
 home.css
 home.js
 index.html

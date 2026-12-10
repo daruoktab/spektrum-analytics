@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="180" height="84" viewBox="0 0 180 84" fill="none" role="presentation" aria-hidden="true">
+  <defs>
+    <linearGradient id="emblem-bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#22755d"/>
+      <stop offset="100%" stop-color="#134e41"/>
+    </linearGradient>
+    <filter id="emblem-shadow" x="-20%" y="-20%" width="140%" height="145%">
+      <feDropShadow dx="0" dy="4" stdDeviation="4.5" flood-color="#144438" flood-opacity="0.16"/>
+    </filter>
+    <style>
+      .mono { font-family: ui-monospace, Consolas, monospace; font-weight: 700; }
+      .left-card { animation: driftL 3s ease-in-out; }
+      .right-card { animation: driftR 3.3s ease-in-out; }
+      .spark-a { animation: twinkle 3.2s ease-in-out; transform-origin: 146px 20px; }
+      .spark-b { animation: twinkle 3.2s ease-in-out .8s; transform-origin: 34px 24px; }
+      @keyframes driftL { 0%, 100% { transform: translateY(0px); } 50% { transform: translateY(-3.5px); } }
+      @keyframes driftR { 0%, 100% { transform: translateY(0px); } 50% { transform: translateY(-4px); } }
+      @keyframes twinkle { 0%, 100% { opacity: 0.45; transform: scale(0.85); } 50% { opacity: 1; transform: scale(1.1); } }
+      @media (prefers-reduced-motion: reduce) { .left-card, .right-card, .spark-a, .spark-b { animation: none !important; } }
+    </style>
+  </defs>
+
+  <!-- Soft botanical backdrop oval -->
+  <ellipse cx="90" cy="48" rx="74" ry="28" fill="#e8f3eb" opacity="0.72"/>
+
+  <!-- Left floating spreadsheet mini-card -->
+  <g class="left-card">
+    <g transform="translate(26 24) rotate(-11)">
+      <rect width="46" height="44" rx="8" fill="#fcfdf8" stroke="#b9cfc1" stroke-width="1.2"/>
+      <rect x="7" y="8" width="32" height="7" rx="2" fill="#dceee2"/>
+      <path d="M8 21 H38 M8 29 H38 M23 16 V36" stroke="#c3d8ca" stroke-width="1"/>
+      <rect x="24" y="22" width="13" height="6" rx="1.5" fill="#9fd0b4"/>
+    </g>
+  </g>
+
+  <!-- Right floating chart/citation mini-card -->
+  <g class="right-card">
+    <g transform="translate(110 20) rotate(11)">
+      <rect width="46" height="44" rx="8" fill="#f7f4fc" stroke="#c4bad6" stroke-width="1.2"/>
+      <rect x="8" y="25" width="7" height="11" rx="2" fill="#d5cbe6"/>
+      <rect x="19" y="19" width="7" height="17" rx="2" fill="#9a8ab8"/>
+      <rect x="30" y="13" width="7" height="23" rx="2" fill="#23765e"/>
+    </g>
+  </g>
+
+  <!-- Center Spektrum forest-green emblem -->
+  <g filter="url(#emblem-shadow)">
+    <rect x="65" y="16" width="50" height="50" rx="15" fill="url(#emblem-bg)" stroke="#72b690" stroke-width="1"/>
+    <g transform="translate(77 29)" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M0 4 H10 L13 7 H26"/>
+      <path d="M0 12 H6 L9 15 H26"/>
+      <path d="M0 20 H14 L17 23 H26"/>
+    </g>
+  </g>
+
+  <!-- Tiny editorial citation chip -->
+  <rect x="104" y="51" width="24" height="16" rx="6" fill="#fffaf0" stroke="#d5bea0" stroke-width="1"/>
+  <text x="116" y="62.2" class="mono" font-size="9" text-anchor="middle" fill="#8f5b2d">[1]</text>
+
+  <!-- Subtle 4-point editorial sparkles -->
+  <path class="spark-a" d="M146 13 L147.8 18.2 L153 20 L147.8 21.8 L146 27 L144.2 21.8 L139 20 L144.2 18.2 Z" fill="#6b5889"/>
+  <path class="spark-b" d="M34 19 L35.3 22.7 L39 24 L35.3 25.3 L34 29 L32.7 25.3 L29 24 L32.7 22.7 Z" fill="#297a61"/>
+</svg>

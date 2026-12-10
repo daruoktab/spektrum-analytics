@@ -7,7 +7,7 @@
     <meta name="description" content="Analisis data operasional dan dokumen lewat chat. Bandingkan kinerja, telusuri perubahan, dan periksa tabel atau kutipan yang mendukung jawaban." />
     <title>Spektrum · Chatbot analitik data dan dokumen</title>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M4 7h7l2 2h7M4 12h4l2 2h10M4 17h9l2 2h5' fill='none' stroke='%23163b2a' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
-    <link rel="stylesheet" href="./home.css" />
+    <link rel="stylesheet" href="./home.css?v=2" />
     <script type="module" src="./home.js"></script>
   </head>
   <body id="beranda">
@@ -30,30 +30,24 @@
           <a class="primary" href="./chat.html">Buka ruang chat <span aria-hidden="true">→</span></a>
         </div>
         <div class="artboard" aria-hidden="true">
-          <div class="folder">
-            <div class="folder-back"></div>
-            <div class="sheet sheet-grid"><span>XLSX</span><i></i></div>
-            <div class="sheet sheet-text"><span>PDF</span><i></i></div>
-            <div class="sheet sheet-slide"><span>PPTX</span><i></i></div>
-            <div class="folder-front"><span class="folder-mark"><svg width="24" height="24"><use href="#spektrum-mark"/></svg></span><span>Berkas pilihan Anda</span></div>
-          </div>
+          <img class="hero-art" src="./hero-spektrum.svg" width="600" height="420" alt="" />
         </div>
       </section>
       <section class="capabilities" id="kemampuan" aria-labelledby="cap-title">
         <h2 id="cap-title">Cara kerja Spektrum</h2>
         <div class="cap-grid">
           <article>
-            <div class="glyph upload-icon" aria-hidden="true">↑</div>
+            <div class="cap-visual" aria-hidden="true"><img src="./cap-sumber.svg" width="360" height="124" alt="" /></div>
             <h3>Siapkan sumber</h3>
             <p>Unggah berkas atau tempel kutipan yang ingin Anda bahas. Di panel <strong>Sumber</strong>, pilih dokumen untuk pertanyaan Anda. Anda bisa membaca PDF per halaman, memeriksa isi lembar Excel, dan membuka visual yang ditemukan saat berkas dibaca.</p>
           </article>
           <article>
-            <div class="glyph table-icon" aria-hidden="true">Σ</div>
+            <div class="cap-visual" aria-hidden="true"><img src="./cap-kinerja.svg" width="360" height="124" alt="" /></div>
             <h3>Bandingkan kinerja</h3>
             <p>Misalnya, bandingkan keterlambatan kereta antarwilayah. Lalu tanyakan apakah ada penjelasan di laporan. Selisih angka menunjukkan apa yang berubah, bukan otomatis penyebabnya.</p>
           </article>
           <article>
-            <div class="glyph quote-icon" aria-hidden="true">“</div>
+            <div class="cap-visual" aria-hidden="true"><img src="./cap-rujukan.svg" width="360" height="124" alt="" /></div>
             <h3>Periksa sumber jawaban</h3>
             <p>Klik nomor kutipan untuk membuka halaman, slide, atau tabel yang dirujuk. Pada grafik, Anda bisa menelusuri titik data ke baris asal. Hasil pembacaan PDF dapat diunduh sebagai Markdown, termasuk tabel dan visual yang berhasil dibaca.</p>
           </article>

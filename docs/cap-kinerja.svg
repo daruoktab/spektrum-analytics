@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="124" viewBox="0 0 360 124" fill="none" role="presentation" aria-hidden="true">
+  <defs>
+    <style>
+      .mono { font-family: ui-monospace, Consolas, monospace; font-weight: 700; }
+      .sans { font-family: Inter, "Segoe UI", Arial, sans-serif; }
+      .trend-glow { stroke-dasharray: 26 184; animation: tracePulse 4.6s linear; }
+      .peak-halo { animation: haloPop 3.6s ease-out; transform-origin: 196px 30px; }
+      @keyframes tracePulse { from { stroke-dashoffset: 210; } to { stroke-dashoffset: 0; } }
+      @keyframes haloPop { 0% { opacity: 0.65; transform: scale(0.75); } 100% { opacity: 0; transform: scale(2.1); } }
+      @media (prefers-reduced-motion: reduce) { .trend-glow, .peak-halo { animation: none !important; opacity: 0; } }
+    </style>
+  </defs>
+  <rect width="360" height="124" fill="#fafaf5"/>
+
+  <!-- Minimal chart grid -->
+  <g stroke="#e0e6df" stroke-width="1">
+    <path d="M20 30 H220"/>
+    <path d="M20 54 H220"/>
+    <path d="M20 78 H220"/>
+    <path d="M20 100 H220" stroke="#c3d0c5" stroke-width="1.2"/>
+  </g>
+
+  <!-- 4 period bars -->
+  <rect x="30" y="68" width="32" height="32" rx="5" fill="#dceadb"/>
+  <rect x="80" y="54" width="32" height="46" rx="5" fill="#c3decb"/>
+  <rect x="130" y="61" width="32" height="39" rx="5" fill="#f1dec0"/>
+  <rect x="180" y="34" width="32" height="66" rx="5" fill="#21725a"/>
+
+  <!-- Period labels -->
+  <text x="46" y="114" class="mono" font-size="9.5" text-anchor="middle" fill="#6b7f76">P1</text>
+  <text x="96" y="114" class="mono" font-size="9.5" text-anchor="middle" fill="#6b7f76">P2</text>
+  <text x="146" y="114" class="mono" font-size="9.5" text-anchor="middle" fill="#8f5b2d">P3</text>
+  <text x="196" y="114" class="mono" font-size="9.5" text-anchor="middle" fill="#175244">P4</text>
+
+  <!-- Always-visible crisp trend curve + subtle traveling sheen -->
+  <path d="M46 62 L96 48 L146 55 L196 30" stroke="#154d40" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <path class="trend-glow" d="M46 62 L96 48 L146 55 L196 30" stroke="#7fd1a8" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="46" cy="62" r="3.3" fill="#fafaf5" stroke="#154d40" stroke-width="2"/>
+  <circle cx="96" cy="48" r="3.3" fill="#fafaf5" stroke="#154d40" stroke-width="2"/>
+  <circle cx="146" cy="55" r="3.3" fill="#fafaf5" stroke="#8f5b2d" stroke-width="2"/>
+  <circle class="peak-halo" cx="196" cy="30" r="6.5" fill="#d99a4e"/>
+  <circle cx="196" cy="30" r="4" fill="#d99a4e" stroke="#154d40" stroke-width="1.6"/>
+
+  <!-- Right verified delta card (generous padding, zero overflow) -->
+  <rect x="234" y="18" width="110" height="88" rx="11" fill="#ffffff" stroke="#d5dfd6" stroke-width="1.2"/>
+  <rect x="246" y="29" width="28" height="22" rx="6" fill="#f5e6cf"/>
+  <text x="260" y="44" font-family="Georgia, serif" font-size="14" font-weight="700" text-anchor="middle" fill="#8f5b2d">Δ</text>
+  <rect x="282" y="34" width="48" height="5" rx="2.5" fill="#215e4b"/>
+  <rect x="282" y="44" width="34" height="4" rx="2" fill="#9fb2a8"/>
+  <path d="M246 62 H332" stroke="#e4ebe5" stroke-width="1"/>
+  <text x="246" y="77" class="mono" font-size="10" fill="#1c5c4b">Decimal</text>
+  <text x="246" y="92" class="sans" font-size="10" fill="#5e746a">Hitung sel asli</text>
+</svg>
