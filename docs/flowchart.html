@@ -6,16 +6,25 @@
   <link rel="stylesheet" href="./flowchart.css">
   <script type="module" src="./flowchart.js"></script>
 </head>
-<body>
+<body id="viewer">
   <header>
-    <div class="heading"><a href="./#arsitektur">← Kembali ke arsitektur</a><h1>Flowchart teknis <span>4K</span></h1></div>
+    <div class="heading">
+      <a href="./#arsitektur" aria-label="Kembali ke arsitektur"><span aria-hidden="true">←</span> Kembali</a>
+      <h1>Flowchart teknis <span>4K</span></h1>
+    </div>
     <div class="tools" role="group" aria-label="Tampilan poster">
-      <button id="smaller" type="button" aria-label="Perkecil poster">−</button><output id="scale" aria-live="polite">Otomatis</output><button id="larger" type="button" aria-label="Perbesar poster">+</button>
-      <button id="fit" type="button">Pas layar</button><button id="actual" type="button">100%</button>
+      <div class="zoom">
+        <button id="smaller" type="button" aria-label="Perkecil poster" title="Perkecil (−)">−</button>
+        <output id="scale" aria-live="polite">Otomatis</output>
+        <button id="larger" type="button" aria-label="Perbesar poster" title="Perbesar (+)">+</button>
+      </div>
+      <button id="fit" type="button" title="Pas layar (0)">Pas layar</button>
+      <button id="fullscreen" type="button">Layar penuh</button>
       <a href="./arsitektur-teknis.svg" download="Spektrum-flowchart-teknis-4K.svg">Unduh SVG</a>
     </div>
   </header>
-  <main id="viewport" tabindex="0" aria-label="Poster arsitektur teknis; gunakan tombol zoom lalu gulir untuk melihat detail">
-    <img id="poster" src="./arsitektur-teknis.svg" width="3840" height="2160" alt="Flowchart teknis Spektrum: pemeriksaan kesiapan Gemini, ingest dan indeks SurrealDB, pemilihan operasi, hitungan dan pencarian bukti, validasi jawaban, grafik, serta pertanyaan lanjutan.">
+  <main id="viewport" tabindex="0" aria-label="Poster arsitektur teknis; tekan plus atau minus untuk zoom, 0 untuk pas layar. Gulir atau seret untuk melihat detail.">
+    <img id="poster" src="./arsitektur-teknis.svg" width="3840" height="2160" draggable="false" alt="Flowchart teknis Spektrum: pemeriksaan kesiapan Gemini, ingest dan indeks SurrealDB, pemilihan operasi, hitungan dan pencarian bukti, validasi jawaban, grafik, serta pertanyaan lanjutan.">
   </main>
+  <p id="viewer-status" role="status"></p>
 </body></html>
