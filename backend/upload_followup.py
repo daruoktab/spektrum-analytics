@@ -28,12 +28,38 @@ _FOLLOW = re.compile(r"\b(?:tadi|tersebut|sebelumnya|that (?:chart|graph|peak|pe
 _REWRITE = re.compile(r"\b(?:rewrite|rephrase|translate|paraphrase|terjemahkan|parafras\w*|tulis ulang)\b", re.I)
 
 
+def no_chart(question):
+    # An explicitly rejected prohibition is not itself an instruction.
+    question = re.sub(r'\b(?:bukan berarti|that (?:does not|doesn.t) mean)\b[^.;!?]*[.;!?]', ' ', question, flags=re.I)
+    if re.search(r"\b(?:do not|don't|don’t|no need to|jangan|tidak perlu)\s+(?:(?:create|draw|show|render|make|generate|membuat|buat(?:kan)?|tampilkan|menggambar)\s+)?(?:(?:a|an|any|another|new|sebuah)\s+){0,2}(?:chart|graph|plot|grafik|diagram)\b",question,re.I):return True
+    return bool(re.search(r'\b(?:no (?:new )?(?:chart|graph|plot)|(?:text|teks) only|without (?:a |another )?(?:chart|graph)|tanpa (?:membuat )?(?:grafik|diagram)|teks saja|jangan (?:buat(?:kan)? |gambar(?:kan)? )?(?:grafik|diagram))\b',question,re.I))
+
+
+def forecast_request(question):
+    question = re.sub(r"\b(?:do not|don't|don’t|no|without|jangan|tanpa|tidak perlu)\s+(?:(?:make|give|provide|generate|buat(?:kan)?|membuat|memberi)\s+)?(?:a\s+)?(?:forecast\w*|predict\w*|proyek\w*|predik\w*|ramal\w*)\b", ' ', question, flags=re.I)
+    return bool(re.search(r'\b(?:forecast(?:ing|s)?|predict(?:ion|s|ed)?|prediksi(?:kan)?|proyeksi(?:kan)?|ramal(?:kan|an)?)\b',question,re.I))
+
+
 def chart_request(question):
+    if no_chart(question):
+        return False
     if re.match(r'\s*(?:(?:please|tolong)\s+)?(?:plot|chart|graph|gambarkan|visuali[sz]\w*)\b', question, re.I):
         return True
     # A request to read/compare an existing chart is not a visualization request.
-    draw, chart = _DRAW.search(question), _CHART.search(question)
-    return bool(chart and draw and 0 < chart.start() - draw.start() < 55)
+    for draw in _DRAW.finditer(question):
+        chart = _CHART.search(question, draw.end())
+        if chart and chart.start() - draw.end() < 55:
+            between = question[draw.end():chart.start()]
+            if not re.search(r'[.;!?]|\b(?:peak|puncak|highest|lowest|nilai|value|existing|previous|from|pada|dari)\b', between, re.I):
+                return True
+    return False
+
+
+def peak_request(q):
+    q = re.sub(r'\b(?:not not|tidak bukan)\s+(?=(?:the |yang )?(?:highest|lowest|peak|maximum|minimum|tertinggi|terendah|puncak)\b)', '', q, flags=re.I)
+    return (bool(re.search(r'\b(?:highest|lowest|maximum|minimum|peak|puncak|tertinggi|terendah)\b',q,re.I))
+            and bool(re.search(r'\b(?:which|when|date|tanggal|kapan|periode mana|bulan apa)\b',q,re.I))
+            and not re.search(r'\b(?:not (?:the )?(?:highest|lowest|peak|maximum|minimum)|bukan (?:yang )?(?:tertinggi|terendah|puncak)|top|bottom|second|kedua|why|mengapa|except|kecuali|average|rata|between|before|after)\b',q,re.I))
 
 
 def analytical_followup(q, decision):
@@ -94,7 +120,7 @@ def endpoint_comparison(question, plot, lang):
     if _UNIT_CHANGE.search(question) or _DENOMINATION.search(question) or _EXPLICIT_OUTPUT.search(question):
         return None
     chart = plot['chart']
-    if chart['kind'] != 'line' or not plot.get('used'):
+    if chart['kind'] not in {'line','bar'} or not plot.get('used'):
         return None
     pts = chart['points']
     if len(pts) < 2:
@@ -108,7 +134,9 @@ def endpoint_comparison(question, plot, lang):
     unit = chart.get('unit') or ''
     suffix = (' percentage points' if lang == 'en' else ' poin persentase') if unit in {'%', 'percent'} else ('' if unit in {'number', ''} else ' ' + unit)
     def interval(a, b):
-        value = format(nums[b] - nums[a], 'f')
+        delta = nums[b] - nums[a]
+        if re.search(r'\b(?:absolute|absolut|mutlak)\b',question,re.I): delta=abs(delta)
+        value = format(delta, 'f')
         if '.' in value:
             value = value.rstrip('0').rstrip('.')
         if lang == 'id':

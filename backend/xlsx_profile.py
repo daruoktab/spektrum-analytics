@@ -3,7 +3,7 @@
 import re
 from datetime import date, datetime, time
 from decimal import Decimal
-from itertools import pairwise
+from itertools import chain, pairwise
 
 from openpyxl.utils import get_column_letter
 
@@ -154,7 +154,16 @@ def _metadata_field(sheet, row, label_col, label, value_col, value, general=Fals
 def worksheet_metadata(sheet, rows):
     """Scan physical occupied cells, including rows beyond tabular indexing limits."""
     section_row = None
-    for row, cells in rows:
+    # One-row lookahead distinguishes adjacent table headings (e.g. a unit
+    # column followed by another metric) from a label and its declared value.
+    rows = iter(rows)
+    pending = next(rows, None)
+    for following in chain(rows, (None,)):
+        if pending is None:
+            break
+        row, cells = pending
+        pending = following
+        next_cells = following[1] if following and following[0] == row + 1 else {}
         values = [(c, cell["value"]) for c, cell in sorted(cells.items()) if cell["value"] is not None and str(cell["value"]).strip()]
         if not values:
             continue
@@ -180,6 +189,12 @@ def worksheet_metadata(sheet, rows):
         found = set()
         for label_col, label, value_col, value, general in candidates:
             if (label_col, value_col) in found:
+                continue
+            if (label_col != value_col and not in_section and len(values) >= 2
+                    and all(isinstance(v,str) for _,v in values)
+                    and any(next_cells.get(c, {}).get('data_type') in {'n','d','b'} for c in (label_col,value_col))
+                    and next_cells.get(label_col) and next_cells.get(value_col)
+                    and not _classify(str(next_cells[label_col].get('value','')))):
                 continue
             field = _metadata_field(sheet, row, label_col, label, value_col, value, general)
             if field is not None:

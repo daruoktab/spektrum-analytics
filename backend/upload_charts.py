@@ -11,6 +11,7 @@ from google.genai import types
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from . import configure, prompts
+from .temporal_evidence import order_chart
 from .gemini import provider_operation
 from .passage_identity import MAX_PACKED_PASSAGES, passage_source_key
 from .retrieval import ALIASES
@@ -94,7 +95,7 @@ def chart_for_question(
     schemas = table_schemas(store, params)
     handled, chart = structured_chart(store, params, names, schemas, question, lang)
     if handled:
-        return chart
+        return order_chart(chart, question)
     tables = {
         f"T{i}": row
         for i, row in enumerate(schemas[:32], 1)
@@ -111,12 +112,25 @@ def chart_for_question(
         }
         for key, row in tables.items()
     ]
-    plan = choose_plot(
-        client_factory, question, previous, catalog, evidence, model=model, lang=lang
-    )
+    # A direct two-column chart needs no model-selected filter when both axes
+    # are named and the request explicitly asks for all observations.
+    plan = None
+    if len(tables) == 1 and re.search(r'\b(?:all|semua|seluruh)\b', question, re.I) and not re.search(r'\b(?:where|except|only|between|until|since|from \d|top|bottom|only if|hanya|kecuali|sejak|hingga|before|after|average|total|group|sum|rata|exclude|excluding|filtered|greater|less|over|under|first \d+|last \d+)\b|[<>=]|\b(?:19|20)\d\d\b',question,re.I):
+        table_id, schema = next(iter(tables.items()))
+        cols = schema['columns']
+        # Bind the requested orientation, not column position.
+        for x in cols if len(cols)==2 else []:
+            y = next((c for c in cols if c != x), '')
+            if y and re.search(r'(?<!\w)'+re.escape(y)+r'\s+(?:by|per|berdasarkan|terhadap)\s+'+re.escape(x)+r'(?!\w)',question,re.I):
+                kinds = [kind for kind, pat in [('line',r'\b(?:line|garis)\b'),('bar',r'\b(?:bar|batang)\b')] if re.search(pat,question,re.I)]
+                if len(kinds)==1: plan=PlotColumns(table_id=table_id,x=x,y=y,kind=kinds[0])
+    if plan is None:
+        plan = choose_plot(
+            client_factory, question, previous, catalog, evidence, model=model, lang=lang
+        )
     if plan is None or plan.table_id not in tables:
         return None
-    return _read_plot(store, params, names, tables[plan.table_id], plan)
+    return order_chart(_read_plot(store, params, names, tables[plan.table_id], plan), question)
 
 
 def _read_plot(
