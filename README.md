@@ -81,6 +81,6 @@ Untuk membuat paket aplikasi, jalankan `python -m backend.bundle` dengan interpr
 
 Pilih **Settings → Pages → Source → GitHub Actions**. Setiap push ke `main` menjalankan **Publish Spektrum**: workflow menguji aplikasi dengan Node.js lalu menerbitkan hanya [aset web yang diizinkan](public-assets.txt) dari `docs/`. Workflow juga bisa dijalankan manual setelah konfigurasi endpoint berubah.
 
-Publikasi statis menyediakan beranda dan diagram, bukan layanan analisis. Untuk menggunakan berkas dan bertanya dari Pages, hubungkan FastAPI melalui HTTPS, konfigurasikan Gemini di server, lalu masukkan kode akses pada layar **Ruang analisis belum aktif**. [Konfigurasi GitHub Pages](backend/VM.md#menghubungkan-github-pages)
+Publikasi statis menyediakan beranda dan diagram, bukan layanan analisis. Untuk memakai chat dari Pages, daftarkan backend HTTPS dan konfigurasikan Gemini di server. `SPEKTRUM_API_ENDPOINT` menunjuk ke laptop/ngrok (pakai kode akses); `SPEKTRUM_VPS_ENDPOINT` opsional menunjuk ke VPS dengan gateway terproteksi (tanpa mengetik kode Spektrum). Jika keduanya didaftarkan, frontend mengutamakan laptop saat menyambung. Berkas dan percakapan tidak disalin antarserver. [Konfigurasi GitHub Pages](backend/VM.md#menghubungkan-github-pages)
 
 Renderer grafik Flint + Chart.js sudah dibundel; Bun tidak diperlukan untuk menggunakan chat. Hanya jika mengubah renderer dan ingin membangun ulang bundle browser, jalankan `bun install --frozen-lockfile` dan `bun run build:charts`.

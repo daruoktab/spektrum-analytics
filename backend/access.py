@@ -1,5 +1,6 @@
 """Access code configuration shared by the API and its launcher."""
 
+import ipaddress
 import os
 from urllib.parse import urlsplit
 
@@ -7,6 +8,24 @@ from urllib.parse import urlsplit
 def access_code():
     configured = os.getenv("SPEKTRUM_ACCESS_CODE")
     return os.getenv("INTERVIEW_CODE") if configured is None else configured
+
+
+def access_mode():
+    """Validate the explicitly selected deployment mode before serving requests."""
+    mode = os.getenv("SPEKTRUM_ACCESS_MODE", "code")
+    if mode not in {"code", "gateway"}:
+        raise ValueError("SPEKTRUM_ACCESS_MODE must be code or gateway.")
+    if mode == "gateway" and not os.getenv("SPEKTRUM_ACCESS_CODE", "").strip():
+        raise ValueError("Gateway mode requires a nonblank SPEKTRUM_ACCESS_CODE.")
+    return mode
+
+
+def is_loopback(host):
+    """Only accept numeric loopback peers; never resolve client-supplied names."""
+    try:
+        return ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        return False
 
 
 def pages_origin(value):

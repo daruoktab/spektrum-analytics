@@ -55,5 +55,5 @@ try {
     if(!$ok){throw "Workflow succeeded; chat page not yet verified at $url"}
     Write-Host "Published $sha : $url"
     $config=Invoke-RestMethod ($url+'live-config.json') -TimeoutSec 12
-    if (!$config.endpoint) { Write-Host 'Frontend is live; chat remains locked until SPEKTRUM_API_ENDPOINT is configured and the backend is ready.' }
+    if (!$config.endpoint -and !$config.vpsEndpoint) { Write-Host 'Frontend is live in static mode. Configure a laptop or VPS endpoint to enable chat.' }
 } finally { Pop-Location }

@@ -13,7 +13,7 @@ test -f .env || cp .env.example .env
 chmod 600 .env
 ```
 
-Tetapkan `SPEKTRUM_ACCESS_CODE` pada `.env` untuk mengakses operasi analisis dan lampiran. `--vm` mewajibkan kode meski FastAPI mendengarkan pada loopback. Beranda dan `GET /api/status` terbuka tanpa kode. Ruang chat memerlukan `GEMINI_API_KEY` di `.env` untuk unggahan, akses berkas, dan tanya-jawab. ID model diatur di [configure.py](configure.py), bukan di `.env`. `DECISION_MODEL` memilih operasi dan tingkat model. `FAST_MODEL` menangani tugas ringan, `HYDROGEN_MODEL` menangani penalaran mendalam dan OCR, dan `EMBEDDING_MODEL` menghasilkan vektor pencarian. Setelah mengganti ID, mulai ulang backend. Jika mengganti model embedding, unggah ulang dokumen untuk memperbarui vektornya; pencarian kata tetap tersedia pada indeks lama yang masih didukung. [Contoh konfigurasi](../.env.example)
+Tetapkan `SPEKTRUM_ACCESS_CODE` pada `.env` untuk mengakses operasi analisis dan lampiran. `--vm` mewajibkan kode meski FastAPI mendengarkan pada loopback. Pada mode `code` (default), beranda dan `GET /api/status` terbuka tanpa kode. Ruang chat memerlukan `GEMINI_API_KEY` di `.env` untuk unggahan, akses berkas, dan tanya-jawab. ID model diatur di [configure.py](configure.py), bukan di `.env`. `DECISION_MODEL` memilih operasi dan tingkat model. `FAST_MODEL` menangani tugas ringan, `HYDROGEN_MODEL` menangani penalaran mendalam dan OCR, dan `EMBEDDING_MODEL` menghasilkan vektor pencarian. Setelah mengganti ID, mulai ulang backend. Jika mengganti model embedding, unggah ulang dokumen untuk memperbarui vektornya; pencarian kata tetap tersedia pada indeks lama yang masih didukung. [Contoh konfigurasi](../.env.example)
 
 ```sh
 .venv/bin/python -m backend.serve --vm --port 8080
@@ -64,9 +64,36 @@ Salin **origin HTTPS publik** dari `Forwarding`, misalnya `https://contoh.ngrok-
 ### 3. Atur Pages dan publikasikan sebagai pemilik repo
 
 1. Pastikan perubahan frontend, helper, dan workflow sudah ada di branch yang akan diterbitkan. Di **Settings → Pages → Build and deployment → Source**, pilih **GitHub Actions**.
-2. Di **Settings → Secrets and variables → Actions → Variables**, buat **repository variable** `SPEKTRUM_API_ENDPOINT` berisi origin HTTPS publik atau `https://contoh.ngrok-free.app/api/`. Ini alamat publik, **bukan secret**. Path selain `/api/`, userinfo, query, dan fragment ditolak. Jangan memasukkan kode akses, kunci Google, atau authtoken ngrok. Alternatif tanpa variable: isi hanya `endpoint` di [docs/live-config.json](../docs/live-config.json). Variable mengalahkan nilai file. Kosongkan keduanya untuk edisi statis.
+2. Di **Settings → Secrets and variables → Actions → Variables**, buat **repository variable** `SPEKTRUM_API_ENDPOINT` berisi origin HTTPS publik atau `https://contoh.ngrok-free.app/api/`. Ini alamat publik, **bukan secret**. Path selain `/api/`, userinfo, query, dan fragment ditolak. Jangan memasukkan kode akses, kunci Google, atau authtoken ngrok. Untuk VPS, tambahkan variable opsional `SPEKTRUM_VPS_ENDPOINT` dengan origin HTTPS berbeda. Bisa memasang salah satu atau keduanya. Alternatif: isi `endpoint` (laptop) dan/atau `vpsEndpoint` di [docs/live-config.json](../docs/live-config.json). Variable mengalahkan nilai file. Kosongkan seluruh alamat untuk edisi statis.
 3. Push ke `main` memulai publikasi. Untuk menerbitkan ulang tanpa perubahan kode, gunakan **Actions → Publish Spektrum → Run workflow** pada `main`. Workflow mengetes Node, menyiapkan hanya berkas Git dari `docs/` yang tercantum dalam [daftar aset web](../public-assets.txt), dan menulis konfigurasi publik ke artefak. Bila alamat tunnel berubah, ubah variable dan jalankan ulang workflow; perubahan variable saja tidak mengubah situs yang telah terbit.
-4. Buka `https://NAMA.github.io/REPO/chat.html`. Pada layar **Ruang analisis belum aktif**, masukkan **Kode akses** dan pilih **Periksa kembali**. Kode hanya dipakai sebagai header `Authorization: Bearer …`, bukan URL atau konfigurasi statis. Untuk menguji alur lengkap, unggah TXT sintetis, buka pratinjau, lalu ajukan pertanyaan yang jawabannya ada di berkas itu.
+4. Buka `https://NAMA.github.io/REPO/chat.html`. Untuk laptop/ngrok, masukkan **Kode akses** dan pilih **Periksa kembali**. Pada VPS dengan gateway terproteksi, tidak ada kode Spektrum yang perlu diketik. Kode hanya dipakai sebagai header `Authorization: Bearer …`, bukan URL atau konfigurasi statis. Untuk menguji alur lengkap, unggah TXT sintetis, buka pratinjau, lalu ajukan pertanyaan yang jawabannya ada di berkas itu.
+
+### VPS tanpa kode Spektrum di browser
+
+Saat membuka ruang, frontend memeriksa laptop lebih dulu. Jika keduanya aktif, laptop tetap dipilih dan meminta kode. Untuk mendemokan VPS, matikan tunnel laptop atau terbitkan konfigurasi VPS saja. Pemilihan terjadi saat menyambung, bukan dengan mengirim ulang pertanyaan atau unggahan ke dua mesin. Penyimpanan kedua backend terpisah; berpindah backend bukan memindahkan riwayat atau berkas.
+
+**Contoh deployment: VPN privat atau daftar IP presentasi**
+
+1. Pengelola VPS menyediakan nama HTTPS dengan sertifikat tepercaya dan membatasi reverse proxy ke perangkat/pengguna yang diizinkan melalui VPN privat. Alternatif saat presentasi di tempat dengan IP publik tetap: izinkan hanya IP keluar jaringan presentasi pada firewall/proxy, dan tolak semua IP lain. Opsi ini memberi akses kepada seluruh pengguna pada IP tersebut, jadi gunakan hanya jika jaringan itu memang dipercaya. Jangan mempercayai `X-Forwarded-For` kiriman klien. Uji dari jaringan lain: API tidak boleh bisa dipakai. Jangan sekadar menambahkan header rahasia pada proxy yang dapat diakses semua orang. Jika akses harus sepenuhnya publik tanpa identitas/jaringan tepercaya, jangan aktifkan mode ini.
+2. Di `.env` **VPS saja**, set `SPEKTRUM_ACCESS_MODE=gateway`, `SPEKTRUM_ACCESS_CODE` ke rahasia acak khusus proxy (berbeda dari kode laptop), `GEMINI_API_KEY`, dan `PAGES_ORIGIN` ke origin Pages persis. Jalankan `backend.serve --vm --host 127.0.0.1 --port 8080`. Jangan memublikasikan port FastAPI.
+3. Setelah memeriksa akses, reverse proxy **mengganti**, bukan meneruskan, header `Authorization` dari klien menjadi `Bearer <rahasia-internal>` untuk semua `/api/`, termasuk `/api/status`. Simpan nilainya hanya di konfigurasi privat server, jangan mencatatnya di log. Tetapkan `Host` upstream ke hostname publik yang telah divalidasi proxy; teruskan `Origin` asli tanpa menulis ulang. Izinkan preflight `OPTIONS` dari origin Pages; tolak origin browser yang tidak diizinkan sebelum meneruskan operasi. Jangan mengandalkan CORS sebagai kontrol akses jaringan. Frontend tidak mengirim cookie ke API: gateway yang hanya bekerja dengan cookie lintas situs atau redirect login tidak cocok untuk konfigurasi Pages ini.
+4. Dari perangkat berizin, `GET /api/status` melalui gateway harus menghasilkan `accessMode: "gateway"` dan `requiresCode: false`; dari luar jaringan yang diizinkan, uji bahwa `POST /api/ready` **ditolak**. Dari VPS, akses langsung ke loopback tanpa header internal juga harus ditolak. Baru daftarkan `SPEKTRUM_VPS_ENDPOINT` dan terbitkan ulang Pages. Bila browser memblokir akses Pages ke alamat jaringan privat, periksa izin jaringan lokal browser, TLS dan DNS, atau sajikan UI pada origin HTTPS VPS melalui gateway yang sama.
+
+**Contoh blok Nginx untuk jaringan presentasi.** Letakkan di dalam `server` HTTPS yang hanya melayani hostname VPS tersebut. Aktifkan aturan `allow` untuk IP keluar yang benar sebelum `deny all`; tanpa `allow`, contoh ini sengaja menolak semua koneksi. Jika ada CDN/load balancer di depan Nginx, terapkan pembatasan di tepi jaringan yang mengetahui IP klien sebenarnya, bukan mengizinkan seluruh rentang IP CDN.
+
+```nginx
+location /api/ {
+    # allow <IP-keluar-yang-diizinkan>/32;
+    deny all;
+    proxy_set_header Host $host;
+    proxy_set_header Origin $http_origin;
+    include /etc/nginx/private/spektrum-auth.conf;
+    proxy_pass http://127.0.0.1:8080;
+    client_max_body_size 8m;
+}
+```
+
+File include privat berisi satu direktif `proxy_set_header Authorization "Bearer <rahasia-internal>";` dengan rahasia acak VPS sebenarnya. Batasi hak baca, jangan masukkan file itu ke Git, lalu validasi konfigurasi (`nginx -t`) sebelum reload. Untuk operasi analisis yang panjang, sesuaikan `proxy_read_timeout` dengan waktu pemrosesan server.
 
 ### Verifikasi dan diagnosis
 
@@ -85,7 +112,7 @@ Dengan autentikasi diaktifkan, harapkan JSON status dengan `model: true`, `uploa
 - HTML peringatan alih-alih JSON: pastikan URL HTTPS tepat dan frontend terbaru. `GET /api/status` dan POST melalui domain ngrok bebas memakai `ngrok-skip-browser-warning: 1`; server mengizinkan header ini pada preflight. Tidak perlu mengandalkan cookie ‘Visit Site’. [Peringatan browser ngrok](https://ngrok.com/docs/pricing-limits/free-plan-limits/#removing-the-interstitial-page)
 - Jika ruang chat melaporkan Gemini tidak tersedia, periksa konfigurasi kunci, akses model, dan kuota di server. Setelah masalah ditangani, pilih **Periksa kembali** pada layar **Ruang analisis belum aktif**. Setelah ruang terbuka, periksa daftar berkas sebelum mengunggah ulang, atau kirim kembali pertanyaan yang masih memerlukan jawaban.
 - Preflight ditolak: cocokkan `PAGES_ORIGIN` dengan **origin Pages**, bukan alamat ngrok. Restart backend setelah mengubah `.env`. Jangan mengatasi CORS dengan `*` atau menonaktifkan keamanan browser.
-- `401` pada `/api/ready`: kode akses belum diberikan atau tidak cocok. Masukkan kode yang benar pada layar **Ruang analisis belum aktif**, lalu pilih **Periksa kembali**. Jika status tersedia namun UI meminta sambungkan ulang, pastikan `requiresCode` aktif; frontend menolak API lintas-origin tanpa kode. `502` atau tunnel offline: periksa FastAPI pada `127.0.0.1:8080`, port tunnel, koneksi komputer dan kuota. Untuk mencabut akses, hentikan tunnel, ganti kode dan restart backend.
+- `401` pada `/api/ready`: kode akses belum diberikan atau tidak cocok. Masukkan kode yang benar pada layar **Ruang analisis belum aktif**, lalu pilih **Periksa kembali**. Jika status tersedia namun UI meminta sambungkan ulang, pastikan `requiresCode` aktif; pada jalur laptop frontend menolak API lintas-origin tanpa kode. Pada jalur VPS tanpa kode, periksa izin gateway dan kesesuaian `accessMode`. `502` atau tunnel offline: periksa FastAPI pada `127.0.0.1:8080`, port tunnel, koneksi komputer dan kuota. Untuk mencabut akses, hentikan tunnel, ganti kode dan restart backend.
 
 ## Penyimpanan lampiran
 

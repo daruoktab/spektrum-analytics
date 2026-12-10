@@ -6,7 +6,7 @@ import {
 } from "./lib/chat-recovery.js?v=15";
 import { groupChatCitations } from "./lib/chat-citations.js";
 import { boundedReferences, restoredReferences } from "./lib/chat-references.js";
-import { apiBaseFor, fetchApi } from "./lib/api-endpoint.js";
+import { apiCandidatesFor, fetchApi } from "./lib/api-endpoint.js?v=16";
 const $ = (id) => document.getElementById(id);
 function node(tag, text, cls) {
   const n = document.createElement(tag);
@@ -762,7 +762,7 @@ async function api(path, body, scope, binary = false, signal) {
     });
     data = binary && res.ok ? await res.blob() : await res.json();
   } catch (error) {
-    if (life === workspaceLife && !signal?.aborted && error instanceof TypeError) closeWorkspace();
+    if (life === workspaceLife && !signal?.aborted && error instanceof TypeError) backendUnavailable();
     throw error;
   }
   life.signal.throwIfAborted();
@@ -789,7 +789,7 @@ async function chatRequest(scope, path, body, deadline, extra = {}) {
     life.signal.throwIfAborted();
     return data;
   } catch (error) {
-    if (error.kind === "disconnected" && life === workspaceLife) closeWorkspace();
+    if (error.kind === "disconnected" && life === workspaceLife) backendUnavailable();
     throw error;
   }
 }
@@ -1198,7 +1198,7 @@ let reparentingPreview = false;
 
 function drawCollection() {
   const chat = current();
-  $("collection-scope").textContent = chatTitle(chat);
+  $("collection-scope").textContent = chatTitle(chat) + " · " + $("active-deployment").textContent;
   const groups = new Map();
   for (const file of chat.docs) {
     const category = fileCategory(file.name);
@@ -1767,10 +1767,27 @@ document.querySelector(".skip-link").onclick = (event) => {
 // A code belongs only to the origin whose public status requested it.
 const gate = $("engine-gate"), retry = $("gate-retry"), code = $("code");
 const offlineMessage = "Percakapan dan berkas tersedia saat Gemini terhubung.";
-let needsProviderProbe = false;
+const deploymentNames = { laptop: "Laptop utama", vps: "VPS", local: "Server situs ini" };
+let target, standby;
+const outages = new Set();
 const outageKey = "spektrum-chat-v1-provider-outage";
+function recordOutage(origin) {
+  outages.add(origin);
+  try { sessionStorage.setItem(outageKey + ":" + origin, "1"); } catch {}
+}
+function needsProviderProbe(origin) {
+  if (outages.has(origin)) return true;
+  try { return sessionStorage.getItem(outageKey + ":" + origin) === "1" || sessionStorage.getItem(outageKey) === origin; } catch { return false; }
+}
+function clearOutage(origin) {
+  outages.delete(origin);
+  try {
+    sessionStorage.removeItem(outageKey + ":" + origin);
+    if (sessionStorage.getItem(outageKey) === origin) sessionStorage.removeItem(outageKey);
+  } catch {}
+}
 function gateState(message = offlineMessage, checking = false) {
-  $("gate-message").textContent = message;
+  $("gate-message").textContent = target ? `${deploymentNames[target.role]} (${target.base.origin}): ${message}` : message;
   retry.disabled = checking;
   code.disabled = checking;
   retry.textContent = checking ? "Memeriksa…" : "Periksa kembali";
@@ -1778,8 +1795,9 @@ function gateState(message = offlineMessage, checking = false) {
 function closeWorkspace(message = offlineMessage) {
   const life = workspaceLife;
   workspaceLife = undefined;
-  base = undefined;
+  base = standby = undefined;
   accessToken = "";
+  $("active-deployment").textContent = "";
   probe?.abort(); probe = undefined;
   life?.abort();
   ++libraryRevision;
@@ -1802,6 +1820,13 @@ function closeWorkspace(message = offlineMessage) {
   document.title = "Ruang analisis · Spektrum";
   gateState(message);
 }
+// Only restart discovery. Never pass request options, a chat token, a file or a
+// question into failover. Closing first invalidates every outstanding chat scope.
+function backendUnavailable() {
+  const fallback = standby;
+  closeWorkspace();
+  if (fallback) void discoverConnection(false, [fallback]);
+}
 async function workspaceFetch(url, options) {
   const life = workspaceLife;
   if (!life || !base || new URL(url).origin !== base.origin) throw Error("Ruang analisis belum aktif.");
@@ -1812,17 +1837,20 @@ async function workspaceFetch(url, options) {
     if (res.status === 503) {
       // Lock on headers, even if a failed response body stalls. A fresh probe
       // is inexpensive on explicit retry and also covers older, untyped 503s.
-      needsProviderProbe = true;
-      try { sessionStorage.setItem(outageKey, base.origin); } catch {}
-      closeWorkspace();
+      recordOutage(base.origin);
+      backendUnavailable();
+    } else if (res.status === 504 || (res.status === 502 && !/^application\/json\b/i.test(res.headers.get("Content-Type") || ""))) {
+      // Proxies commonly return HTML/plain-text 502. The API's JSON 502 is a
+      // bad generated answer, not evidence that the deployment disappeared.
+      backendUnavailable();
     } else if (res.status === 401 || res.status === 403) {
       code.value = "";
       code.setAttribute("aria-invalid", "true");
-      closeWorkspace("Akses ditolak. Periksa kode akses, lalu coba kembali.");
+      closeWorkspace(codeOrigin ? "Akses ditolak. Periksa kode akses, lalu coba kembali." : "Layanan menolak akses.");
     }
     return res;
   } catch (error) {
-    if (life === workspaceLife && !signal.aborted) closeWorkspace();
+    if (life === workspaceLife && !signal.aborted) backendUnavailable();
     throw error;
   }
 }
@@ -1832,72 +1860,94 @@ function accessSettings(origin) {
   $("code-label").hidden = !origin;
   $("code-help").textContent = origin ? "Gunakan kode dari pengelola layanan " + origin + "." : "";
 }
-async function discoverConnection(focus = false) {
+const boundedSignal = (attempt, ms) => AbortSignal.any([attempt.signal, AbortSignal.timeout(ms)]);
+async function probeCandidate(candidate, attempt, focus) {
+  const { base: url, role } = candidate;
+  const signal = boundedSignal(attempt, 5_000);
+  const response = await fetchApi(new URL("status", url), { cache: "no-store", signal });
+  if (!response.ok) throw Error();
+  const s = await response.json();
+  signal.throwIfAborted();
+  if (typeof s?.engine !== "string" || !s.engine.trim() || typeof s.requiresCode !== "boolean" ||
+      s.model !== true || s.indexed !== true || s.uploads !== true) throw Error();
+  // A gateway declaration is meaningful only at the URL explicitly configured
+  // for that role. The fallback never prompts for, or receives, a browser code.
+  if (role === "vps" ? s.requiresCode || s.accessMode !== "gateway" :
+      !s.requiresCode && url.origin !== location.origin) throw Error();
+  accessSettings(s.requiresCode ? url.origin : undefined);
+  const token = s.requiresCode ? code.value.trim() : "";
+  if (s.requiresCode && !token) {
+    gateState("Masukkan kode akses untuk membuka ruang analisis.");
+    if (focus) code.focus();
+    return null;
+  }
+  const verify = needsProviderProbe(url.origin);
+  const readySignal = boundedSignal(attempt, 15_000);
+  const ready = await fetchApi(new URL(verify ? "ready?probe=true" : "ready", url), {
+    cache: "no-store", signal: readySignal, method: "POST", headers: token ? { Authorization: "Bearer " + token } : {},
+  });
+  readySignal.throwIfAborted();
+  if (s.requiresCode && (ready.status === 401 || ready.status === 403)) {
+    code.setAttribute("aria-invalid", "true");
+    gateState("Kode akses ditolak. Periksa kode dari pengelola layanan.");
+    code.focus(); return null;
+  }
+  if (!ready.ok) {
+    if (ready.status === 503) recordOutage(url.origin);
+    throw Error();
+  }
+  const result = await ready.json();
+  readySignal.throwIfAborted();
+  if (result?.ready !== true || typeof result.probed !== "boolean" || (verify && !result.probed)) throw Error();
+  if (verify) clearOutage(url.origin);
+  return { token };
+}
+async function discoverConnection(focus = false, candidates) {
   if (probe || workspaceLife) return;
   if (navigator.onLine === false) return closeWorkspace("Perangkat sedang offline. Sambungkan kembali untuk membuka ruang analisis.");
   const attempt = new AbortController();
   probe = attempt;
-  const signal = AbortSignal.any([attempt.signal, AbortSignal.timeout(15_000)]);
-  const options = { cache: "no-store", signal };
+  target = undefined;
   gateState("Memeriksa koneksi ke Gemini…", true);
   try {
-    const config = await fetch("./live-config.json", { ...options, redirect: "error" });
-    if (!config.ok) throw Error();
-    const candidate = apiBaseFor(await config.json(), location.href);
-    if (!candidate) throw Error();
-    const response = await fetchApi(new URL("status", candidate), options);
-    if (!response.ok) throw Error();
-    const s = await response.json();
-    signal.throwIfAborted();
-    if (!s || typeof s.engine !== "string" || !s.engine.trim() || typeof s.requiresCode !== "boolean" ||
-        (candidate.origin !== location.origin && !s.requiresCode)) throw Error();
-    accessSettings(s.requiresCode ? candidate.origin : undefined);
-    if (s.model !== true || s.indexed !== true || s.uploads !== true) return gateState();
-    const token = s.requiresCode ? code.value.trim() : "";
-    if (s.requiresCode && !token) {
-      gateState("Masukkan kode akses untuk membuka ruang analisis.");
-      if (focus) code.focus();
+    if (!candidates) {
+      const signal = boundedSignal(attempt, 5_000);
+      const config = await fetch("./live-config.json", { cache: "no-store", signal, redirect: "error" });
+      if (!config.ok) throw Error();
+      candidates = apiCandidatesFor(await config.json(), location.href);
+      signal.throwIfAborted();
+    }
+    for (const candidate of candidates) {
+      attempt.signal.throwIfAborted();
+      target = candidate;
+      if (candidate.role === "vps" || codeOrigin !== candidate.base.origin) accessSettings(undefined);
+      gateState("Memeriksa koneksi ke Gemini…", true);
+      let verified;
+      try { verified = await probeCandidate(candidate, attempt, focus); }
+      catch { attempt.signal.throwIfAborted(); continue; }
+      attempt.signal.throwIfAborted();
+      if (!verified) return; // Healthy primary needs a code; don't jump to the fallback.
+      base = candidate.base;
+      standby = candidate.role === "vps" ? undefined : candidates.find(c => c.role === "vps");
+      accessToken = verified.token;
+      workspaceLife = new AbortController();
+      code.removeAttribute("aria-invalid");
+      restoreSession(base.href);
+      $("active-deployment").textContent = `Layanan aktif: ${deploymentNames[candidate.role]}.`;
+      $("question").value = drafts.get(current().token) ?? "";
+      chatShell.hidden = chatShell.inert = document.querySelector(".skip-link").hidden = false;
+      gate.hidden = true;
+      $("source-settings").hidden = !accessToken;
+      $("collection-status").textContent = "";
+      locked(false); mountReader(); syncSidebar(); syncRightPaneTabs();
+      showView(location.hash.slice(1), focus);
+      draw();
+      if (activeView !== "berkas") refreshLibrary();
       return;
     }
-    let verifyProvider = needsProviderProbe;
-    try { verifyProvider ||= sessionStorage.getItem(outageKey) === candidate.origin; } catch {}
-    const ready = await fetchApi(new URL(verifyProvider ? "ready?probe=true" : "ready", candidate), {
-      ...options, method: "POST", headers: token ? { Authorization: "Bearer " + token } : {},
-    });
-    signal.throwIfAborted();
-    if (ready.status === 401 || ready.status === 403) {
-      code.setAttribute("aria-invalid", "true");
-      gateState("Kode akses ditolak. Periksa kode dari pengelola layanan.");
-      code.focus(); return;
-    }
-    if (!ready.ok) {
-      if (ready.status === 503) {
-        needsProviderProbe = true;
-        try { sessionStorage.setItem(outageKey, candidate.origin); } catch {}
-      }
-      throw Error();
-    }
-    const result = await ready.json();
-    signal.throwIfAborted();
-    if (result?.ready !== true || typeof result.probed !== "boolean" || (verifyProvider && !result.probed)) throw Error();
-    if (verifyProvider) {
-      needsProviderProbe = false;
-      try { sessionStorage.removeItem(outageKey); } catch {}
-    }
-    base = candidate; accessToken = token; workspaceLife = new AbortController();
-    code.removeAttribute("aria-invalid");
-    restoreSession(candidate.href);
-    $("question").value = drafts.get(current().token) ?? "";
-    chatShell.hidden = chatShell.inert = document.querySelector(".skip-link").hidden = false;
-    gate.hidden = true;
-    $("source-settings").hidden = !s.requiresCode;
-    $("collection-status").textContent = "";
-    locked(false); mountReader(); syncSidebar(); syncRightPaneTabs();
-    showView(location.hash.slice(1), focus);
-    draw();
-    if (activeView !== "berkas") refreshLibrary();
+    throw Error();
   } catch {
-    if (probe === attempt) closeWorkspace();
+    if (probe === attempt) { accessSettings(undefined); closeWorkspace(); }
   } finally {
     if (probe === attempt) probe = undefined;
   }

@@ -2,6 +2,8 @@
 
 Buka **Ruang chat** dari beranda. Mengunggah, membuka, dan membahas berkas memerlukan koneksi ke FastAPI dan Gemini. Jika diminta, masukkan **Kode akses** pada layar **Ruang analisis belum aktif**, lalu pilih **Periksa kembali**. Pada GitHub Pages tanpa API, beranda dan diagram dapat dibaca, tetapi ruang chat tidak terbuka. [Beranda](index.html) · [Buka ruang chat](chat.html)
 
+**Sedang memakai backend mana?** Lihat **Layanan aktif** di ruang chat. Jika kedua layanan didaftarkan, Spektrum mencoba laptop lebih dulu. Jika laptop tidak tersedia, Spektrum mencoba VPS. Di jaringan yang diizinkan pengelola VPS, tidak perlu mengetik kode Spektrum. Berkas, riwayat, dan draf tetap terpisah per server. Jika sambungan putus di tengah proses, unggahan atau pertanyaan tidak dikirim ulang ke server lain; periksa layanan aktif dan koleksi sebelum mencoba lagi.
+
 ## Menganalisis lampiran
 
 Setiap percakapan dimulai kosong. Hanya berkas yang sudah diunggah, masih berlaku, dan dicentang di percakapan ini yang dapat menjadi sumber jawaban tentang berkas.

@@ -23,6 +23,7 @@ jobs:
         shell: bash
         env:
           SPEKTRUM_API_ENDPOINT: ${{ vars.SPEKTRUM_API_ENDPOINT }}
+          SPEKTRUM_VPS_ENDPOINT: ${{ vars.SPEKTRUM_VPS_ENDPOINT }}
         run: |
           mkdir "$RUNNER_TEMP/spektrum-pages"
           mapfile -t public_assets < public-assets.txt

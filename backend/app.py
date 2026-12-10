@@ -9,7 +9,7 @@ from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse
 
 from . import uploads
-from .access import access_code, configure_pages_cors
+from .access import access_code, access_mode, configure_pages_cors, is_loopback
 from .engine import ProviderUnavailable, model_enabled, require_engine
 from .gemini import check_provider, close_clients as close_gemini_clients, readiness
 from .public_assets import PUBLIC_DIR, ROOT, public_paths, regular_file
@@ -48,23 +48,41 @@ def provider_failure(_request, error):
 
 def status(request: Request):
     available = getattr(request.app.state, "uploads", None) is not None
-    return {
+    gateway = request.app.state.access_mode == "gateway"
+    if gateway:
+        authorize(request)
+    result = {
         "model": model_enabled(),
         "uploads": available,
         "indexed": available,
         "engine": "SurrealDB embedded",
         "build": "agent-workspace-v3",
-        "requiresCode": bool(access_code()),
+        "requiresCode": not gateway and bool(access_code()),
     }
+    if gateway:
+        result["accessMode"] = "gateway"
+        return JSONResponse(result, headers={"Cache-Control": "no-store"})
+    return result
 
 
 def authorize(request: Request):
-    code = access_code()
+    gateway = request.app.state.access_mode == "gateway"
+    if gateway:
+        # backend.serve disables proxy_headers: this is the actual socket peer.
+        if request.client is None or not is_loopback(request.client.host):
+            raise HTTPException(403, "Gateway connection required.")
+        code = os.getenv("SPEKTRUM_ACCESS_CODE")
+        if not (code or "").strip():
+            raise HTTPException(503, "Gateway is not configured.")
+    else:
+        code = access_code()
     if code:
-        if not hmac.compare_digest(
-            request.headers.get("authorization", "").encode(),
-            ("Bearer " + code).encode(),
+        values = request.headers.getlist("authorization")
+        if len(values) != 1 or not hmac.compare_digest(
+            values[0].encode(), ("Bearer " + code).encode()
         ):
+            if gateway:
+                raise HTTPException(401, "Gateway authentication required.")
             raise HTTPException(401, "Kode akses tidak valid.")
     elif (
         request.client is None
@@ -73,6 +91,16 @@ def authorize(request: Request):
         not in {None, "http://" + request.headers.get("host", "")}
     ):
         raise HTTPException(403, "Tetapkan SPEKTRUM_ACCESS_CODE untuk akses jaringan.")
+
+    if gateway and request.method not in {"GET", "HEAD", "OPTIONS"}:
+        # CORS controls reading responses; simple cross-origin POSTs still reach us.
+        origins = request.headers.getlist("origin")
+        hosts = request.headers.getlist("host")
+        allowed = {request.app.state.pages_origin}
+        if len(hosts) == 1:
+            allowed.add("https://" + hosts[0])
+        if origins and (len(origins) != 1 or origins[0] not in allowed):
+            raise HTTPException(403, "Gateway request origin is not allowed.")
 
 
 def ready(request: Request, probe: bool = False):
@@ -104,7 +132,9 @@ def create_app(*, public_root=ROOT):
     application = FastAPI(
         title="Spektrum", docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan
     )
-    if origin := os.getenv("PAGES_ORIGIN"):
+    application.state.access_mode = access_mode()
+    application.state.pages_origin = os.getenv("PAGES_ORIGIN") or None
+    if origin := application.state.pages_origin:
         if not (access_code() or "").strip():
             raise RuntimeError("Set SPEKTRUM_ACCESS_CODE before enabling Pages access.")
         configure_pages_cors(application, origin)
