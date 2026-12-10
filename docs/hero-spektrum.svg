@@ -24,14 +24,14 @@
     <style>
       .mono { font-family: ui-monospace, Consolas, "Segoe UI", monospace; font-weight: 700; }
       .sans { font-family: Inter, "Segoe UI", Arial, sans-serif; }
-      .sheet-a { animation: floatA 3.2s ease-in-out; }
-      .sheet-b { animation: floatB 3.6s ease-in-out; }
-      .sheet-c { animation: floatC 3.4s ease-in-out; }
-      .trace-flow { stroke-dasharray: 5 6; animation: dashMove 4.4s linear; }
-      .cell-pulse { animation: cellGlow 3.2s ease-in-out; }
-      .cite-pulse { animation: citeGlow 3.2s ease-in-out .8s; }
-      .dot-ring { animation: ringPulse 3.6s ease-out; transform-origin: 388px 57px; }
-      .badge-float { animation: badgeBob 3.8s ease-in-out; }
+      .sheet-a { animation: floatA 3.2s ease-in-out infinite; }
+      .sheet-b { animation: floatB 3.6s ease-in-out infinite; }
+      .sheet-c { animation: floatC 3.4s ease-in-out infinite; }
+      .trace-flow { stroke-dasharray: 5 6; animation: dashMove 4.4s linear infinite; }
+      .cell-pulse { animation: cellGlow 3.2s ease-in-out infinite; }
+      .cite-pulse { animation: citeGlow 3.2s ease-in-out .8s infinite; }
+      .dot-ring { animation: ringPulse 3.6s ease-out infinite; transform-origin: 388px 57px; }
+      .badge-float { animation: badgeBob 3.8s ease-in-out infinite; }
       @keyframes floatA { 0%, 100% { transform: translateY(0px); } 50% { transform: translateY(-4px); } }
       @keyframes floatB { 0%, 100% { transform: translateY(0px); } 50% { transform: translateY(-6px); } }
       @keyframes floatC { 0%, 100% { transform: translateY(0px); } 50% { transform: translateY(-4px); } }
