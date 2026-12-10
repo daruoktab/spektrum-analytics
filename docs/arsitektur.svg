@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080" role="img" aria-labelledby="title description">
   <title id="title">Spektrum · Dari data dan dokumen ke jawaban bersumber</title>
-  <desc id="description">Spektrum menelusuri berkas terpilih dalam percakapan. RRF menggabungkan peringkat kata kunci dan kemiripan makna jika indeks vektor tersedia. Python menghitung dari sel asli. Hasil hitung dapat langsung ditampilkan; untuk pertanyaan interpretatif, Gemini menyusun jawaban dan dapat meminta bukti tambahan.</desc>
+  <desc id="description">Untuk XLSX, SHA-256 berkas menentukan parser: berkas yang terdaftar memakai profil fiskal tetap; berkas lain memakai parser umum. Keduanya membaca nilai dari sel unggahan. Pemeriksaan duplikat terpisah dari pemilihan parser. Spektrum menelusuri berkas terpilih dalam percakapan. RRF menggabungkan peringkat kata kunci dan kemiripan makna jika indeks vektor tersedia. Python menghitung dari sel asli. Hasil hitung dapat langsung ditampilkan; untuk pertanyaan interpretatif, Gemini menyusun jawaban dan dapat meminta bukti tambahan. API referensi terpisah dari unggahan: API ini menyaring satu seri tetap menurut periode dan mengurutkan titik menurut waktu. Selisih awal–akhir disertai rujukan ke sumber.</desc>
   <defs>
     <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto">
       <path d="M0 0l10 5-10 5 3-5z" fill="#376358"/>
@@ -83,18 +83,19 @@
     <text x="363" y="306" class="strong purple">Grafik dan halaman pindai</text>
     <text x="363" y="329" class="small">Decision memilih grafik; Hydrogen membaca teks pada gambar.</text>
     <rect x="350" y="351" width="657" height="48" rx="9" class="process"/>
-    <text x="363" y="381" class="small"><tspan class="strong ink">Tabel asli</tspan><tspan> · Simpan baris, kolom, dan posisi sel.</tspan></text>
+    <text x="363" y="371" class="strong ink">XLSX · Cocokkan SHA-256 dengan daftar berkas yang dikenal</text>
+    <text x="363" y="391" class="note">Cocok: profil fiskal tetap. Selain itu: parser umum. Nilai selalu dibaca dari sel unggahan.</text>
     <path d="M1025 289h43" class="line" marker-end="url(#arrow)"/>
 
     <rect x="1074" y="168" width="406" height="244" rx="13" class="card"/>
     <text x="1093" y="201" class="card-title ink">Berkas dan indeks di SurrealDB</text>
-    <text x="1093" y="237" class="strong blue">Isi dan lokasi sumber</text>
+    <text x="1093" y="237" class="strong blue">Bukti per percakapan</text>
     <text x="1093" y="261" class="small">Simpan berkas asli, potongan Markdown,</text>
     <text x="1093" y="283" class="small">visual terpilih, dan struktur tabel.</text>
     <rect x="1091" y="305" width="372" height="86" rx="9" class="model"/>
     <text x="1104" y="331" class="strong purple">Gemini Embedding 2</text>
-    <text x="1104" y="354" class="small">Indeks vektor untuk mencari potongan</text>
-    <text x="1104" y="376" class="small">dengan makna serupa.</text>
+    <text x="1104" y="354" class="small">Ubah pertanyaan dan potongan teks</text>
+    <text x="1104" y="376" class="small">menjadi vektor untuk pencarian.</text>
     <path d="M1482 289h44" class="line" marker-end="url(#arrow)"/>
 
     <rect x="1532" y="168" width="356" height="244" rx="13" class="document"/>
@@ -110,7 +111,7 @@
 
   <g aria-label="Alur penjawaban">
     <text x="32" y="461" class="section">2. Jawab pertanyaan analitis</text>
-    <text x="1888" y="459" text-anchor="end" class="small muted">Contoh · “Wilayah mana yang paling terlambat? Apakah laporan menjelaskan penyebabnya?”</text>
+    <text x="1888" y="459" text-anchor="end" class="small muted">Dua jalur: hasil hitung langsung atau sintesis dari bukti terpilih.</text>
 
     <rect x="32" y="482" width="306" height="302" rx="13" class="card"/>
     <text x="50" y="516" class="card-title ink">Ajukan pertanyaan</text>
@@ -120,7 +121,8 @@
     <text x="62" y="623" class="strong purple">Gemini Decision 1</text>
     <text x="62" y="650" class="small">Pilih tindakan dan sumber.</text>
     <text x="62" y="673" class="small">Untuk tabel: kolom dan periode.</text>
-    <text x="62" y="707" class="small">Jika perlu sintesis, pilih model.</text>
+    <text x="62" y="707" class="small">Pilih model untuk sintesis.</text>
+    <text x="62" y="730" class="note">Tinjau bukti PDF bila perlu.</text>
 
     <path d="M340 636h29" class="line" marker-end="url(#arrow)"/>
 
@@ -149,14 +151,14 @@
     <text x="955" y="659" class="strong purple">Gemini 4 Hydrogen</text>
     <text x="955" y="683" class="small">Hubungkan perubahan angka dengan isi laporan.</text>
     <text x="955" y="706" class="small">Bedakan temuan terukur dari dugaan penyebab.</text>
-    <text x="942" y="758" class="small purple">Bukti belum cukup? Minta alat membaca sumber.</text>
+    <text x="942" y="758" class="small purple">Kedua model dapat meminta alat membaca bukti.</text>
     <path d="M1436 636h29" class="line" marker-end="url(#arrow)"/>
 
     <rect x="1471" y="482" width="417" height="302" rx="13" fill="#15382f"/>
     <text x="1491" y="516" class="card-title white">Jawaban dan rujukan</text>
     <text x="1491" y="552" class="strong mint">Periksa rujukan</text>
     <text x="1491" y="576" class="small light">Cek angka pada jalur hitung terverifikasi.</text>
-    <text x="1491" y="599" class="small light">Bukti terbatas? Tandai jawaban parsial.</text>
+    <text x="1491" y="599" class="small light">Tandai jawaban parsial jika bukti terbatas.</text>
     <path d="M1491 620h377" stroke="#55786a"/>
     <text x="1491" y="648" class="strong mint">Buka kembali bukti</text>
     <text x="1491" y="672" class="small light">Sitasi membuka halaman atau tabel.</text>
@@ -168,13 +170,13 @@
     <rect x="1040" y="789" width="293" height="25" rx="5" fill="#f8f8f1"/>
     <text x="1186" y="808" text-anchor="middle" class="note ink">Tanpa sintesis model</text>
     <path d="M375 839h39" class="line review"/>
-    <text x="425" y="844" class="small purple">Jika perlu · Model meminta alat → alat membaca berkas terpilih → bukti kembali ke model.</text>
+    <text x="425" y="844" class="small purple">Jika perlu · Model meminta alat → alat membaca sumber terpilih → bukti kembali ke model.</text>
   </g>
 
   <g aria-label="Pemeriksaan tambahan dan cakupan">
     <rect x="32" y="870" width="596" height="148" rx="13" class="model"/>
-    <text x="51" y="903" class="card-title purple">Investigasi: apa penyebabnya?</text>
-    <text x="51" y="934">Angka menunjukkan apa yang berubah.</text>
+    <text x="51" y="903" class="card-title purple">Investigasi penyebab</text>
+    <text x="51" y="934">Ukur perubahan dari data.</text>
     <text x="51" y="959">Cari penjelasan dalam laporan, bukan pada tren saja.</text>
     <text x="51" y="984">Tanpa bukti sebab, nyatakan batasnya.</text>
 
@@ -185,17 +187,17 @@
     <text x="663" y="984" class="small muted">Seri ambigu tidak digambar.</text>
 
     <rect x="1277" y="870" width="611" height="148" rx="13" class="process"/>
-    <text x="1296" y="903" class="card-title ink">Tindak lanjut: bukti mana yang dipakai?</text>
-    <text x="1296" y="934">“Sejak kapan selisih itu muncul?” Gunakan seri terverifikasi.</text>
-    <text x="1296" y="959">“Buka sumber [3].” Periksa penanda pada jawaban asal.</text>
+    <text x="1296" y="903" class="card-title ink">Bukti untuk pertanyaan lanjutan</text>
+    <text x="1296" y="934">Periksa kembali bukti dari jawaban sebelumnya.</text>
+    <text x="1296" y="959">Cocokkan penanda dengan lokasi dalam sumber terpilih.</text>
     <text x="1296" y="984">Jika rujukan tidak cocok, jangan ganti dengan sumber lain.</text>
   </g>
 
-  <g aria-label="Korpus referensi, terpisah dari unggahan">
+  <g aria-label="API referensi untuk satu seri tetap, terpisah dari unggahan">
     <rect x="1125" y="1026" width="763" height="49" rx="9" class="document"/>
-    <text x="1144" y="1046" class="strong blue">Rata-rata pendapatan per pelanggan (ARPU)</text>
-    <text x="1871" y="1046" text-anchor="end" class="small blue">Referensi Telkomsel · bukan unggahan</text>
-    <text x="1144" y="1067" class="note">Ribu Rp/pelanggan/bulan · Saring periode → urutkan waktu → selisih awal–akhir + halaman sumber.</text>
+    <text x="1144" y="1046" class="strong blue">API referensi · satu seri tetap</text>
+    <text x="1871" y="1046" text-anchor="end" class="small blue">Terpisah dari unggahan</text>
+    <text x="1144" y="1067" class="note">Saring periode → urutkan titik menurut waktu → selisih awal–akhir + halaman sumber.</text>
   </g>
 
   <path d="M32 1036h1077" stroke="#d0ded5"/>
