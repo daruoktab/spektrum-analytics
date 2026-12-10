@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080" role="img" aria-labelledby="title description">
   <title id="title">Spektrum · Dari data dan dokumen ke jawaban bersumber</title>
-  <desc id="description">Ruang analisis terbuka setelah kesiapan Gemini diperiksa. Tabel dan dokumen diindeks per percakapan di SurrealDB. Gemini Decision memilih operasi serta sumber. Python menghitung dari sel asli; model menelusuri dokumen untuk menyelidiki perubahan. Grafik memakai seri terverifikasi. Jawaban dan tindak lanjut merujuk ke bukti yang masih terpilih.</desc>
+  <desc id="description">Spektrum menelusuri berkas terpilih dalam percakapan. RRF menggabungkan peringkat kata kunci dan kemiripan makna jika indeks vektor tersedia. Python menghitung dari sel asli. Hasil hitung dapat langsung ditampilkan; untuk pertanyaan interpretatif, Gemini menyusun jawaban dan dapat meminta bukti tambahan.</desc>
   <defs>
     <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto">
       <path d="M0 0l10 5-10 5 3-5z" fill="#376358"/>
@@ -61,7 +61,7 @@
 
   <g aria-label="Pengolahan berkas">
     <text x="32" y="148" class="section">1. Siapkan data dan dokumen</text>
-    <text x="1888" y="145" text-anchor="end" class="small muted">Ruang analisis memerlukan Gemini. Jika engine tidak tersedia, chat dan berkas terkunci.</text>
+    <text x="1888" y="145" text-anchor="end" class="small muted">Ruang analisis terbuka setelah Gemini siap.</text>
 
     <rect x="32" y="168" width="272" height="244" rx="13" class="input"/>
     <text x="51" y="201" class="card-title amber">Unggah dan periksa</text>
@@ -69,21 +69,21 @@
     <text x="51" y="261">Excel, CSV, TSV</text>
     <text x="51" y="286">Markdown, teks, gambar</text>
     <path d="M51 307h234" stroke="#e3cebc"/>
-    <text x="51" y="333" class="small">Cek format dan ukuran.</text>
-    <text x="51" y="357" class="small">Kenali unggahan duplikat.</text>
-    <text x="51" y="381" class="small">Laporkan bagian yang terlewat.</text>
+    <text x="51" y="333" class="small">Cek format, ukuran, dan duplikat.</text>
+    <text x="51" y="357" class="small">Laporkan bagian yang terlewat.</text>
+
     <path d="M306 289h23" class="line" marker-end="url(#arrow)"/>
 
     <rect x="334" y="168" width="689" height="244" rx="13" class="card"/>
     <text x="353" y="201" class="card-title ink">Olah isi menurut format</text>
     <rect x="350" y="215" width="657" height="61" rx="9" class="document"/>
     <text x="363" y="238" class="strong blue">PDF digital → Markdown per halaman</text>
-    <text x="363" y="261" class="small">Pertahankan nomor halaman, orientasi, dan tabel yang dikenali dari tata letak.</text>
+    <text x="363" y="261" class="small">Simpan nomor halaman dan tabel yang dikenali.</text>
     <rect x="350" y="283" width="657" height="61" rx="9" class="model"/>
-    <text x="363" y="306" class="strong purple">Decision memilih visual · Hydrogen membaca teks gambar</text>
-    <text x="363" y="329" class="small">Potong grafik terpilih dengan konteksnya. Transkripsikan halaman pindai.</text>
+    <text x="363" y="306" class="strong purple">Grafik dan halaman pindai</text>
+    <text x="363" y="329" class="small">Decision memilih grafik; Hydrogen membaca teks pada gambar.</text>
     <rect x="350" y="351" width="657" height="48" rx="9" class="process"/>
-    <text x="363" y="381" class="small"><tspan class="strong ink">Tabel asli</tspan><tspan> · Pisahkan tabel dan simpan kolom, baris, serta posisi sel.</tspan></text>
+    <text x="363" y="381" class="small"><tspan class="strong ink">Tabel asli</tspan><tspan> · Simpan baris, kolom, dan posisi sel.</tspan></text>
     <path d="M1025 289h43" class="line" marker-end="url(#arrow)"/>
 
     <rect x="1074" y="168" width="406" height="244" rx="13" class="card"/>
@@ -93,8 +93,8 @@
     <text x="1093" y="283" class="small">visual terpilih, dan struktur tabel.</text>
     <rect x="1091" y="305" width="372" height="86" rx="9" class="model"/>
     <text x="1104" y="331" class="strong purple">Gemini Embedding 2</text>
-    <text x="1104" y="354" class="small">Indeks vektor 768 dimensi untuk mencari</text>
-    <text x="1104" y="376" class="small">isi yang maknanya mirip.</text>
+    <text x="1104" y="354" class="small">Indeks vektor untuk mencari potongan</text>
+    <text x="1104" y="376" class="small">dengan makna serupa.</text>
     <path d="M1482 289h44" class="line" marker-end="url(#arrow)"/>
 
     <rect x="1532" y="168" width="356" height="244" rx="13" class="document"/>
@@ -114,75 +114,75 @@
 
     <rect x="32" y="482" width="306" height="302" rx="13" class="card"/>
     <text x="50" y="516" class="card-title ink">Ajukan pertanyaan</text>
-    <text x="50" y="548" class="small">Pilih berkas, tempel kutipan,</text>
-    <text x="50" y="571" class="small">atau lanjutkan pembahasan.</text>
+    <text x="50" y="548" class="small">Pilih berkas atau kutipan</text>
+    <text x="50" y="571" class="small">dalam percakapan ini.</text>
     <rect x="48" y="593" width="274" height="172" rx="9" class="model"/>
     <text x="62" y="623" class="strong purple">Gemini Decision 1</text>
-    <text x="62" y="650" class="small">Tentukan tindakan dan sumber.</text>
-    <text x="62" y="673" class="small">Pilih kolom atau periode.</text>
-    <text x="62" y="707" class="small">Jika perlu menyusun jawaban,</text>
-    <text x="62" y="730" class="small">pilih model yang sesuai.</text>
+    <text x="62" y="650" class="small">Pilih tindakan dan sumber.</text>
+    <text x="62" y="673" class="small">Untuk tabel: kolom dan periode.</text>
+    <text x="62" y="707" class="small">Jika perlu sintesis, pilih model.</text>
+
     <path d="M340 636h29" class="line" marker-end="url(#arrow)"/>
 
     <rect x="375" y="482" width="509" height="302" rx="13" class="card"/>
-    <text x="393" y="516" class="card-title ink">Spektrum menyiapkan bukti</text>
+    <text x="393" y="516" class="card-title ink">Bukti dari berkas terpilih</text>
     <rect x="391" y="532" width="477" height="92" rx="9" class="document"/>
-    <text x="405" y="557" class="strong blue">Cari isi dokumen</text>
-    <text x="405" y="581" class="small">Cocokkan kata pada isi dan metadata sumber.</text>
-    <text x="405" y="604" class="small">Jika ada vektor, gabungkan peringkat keduanya.</text>
+    <text x="405" y="557" class="strong blue">Pencarian dokumen: kata kunci + makna</text>
+    <text x="405" y="581" class="small">Urutkan kecocokan kata pada teks dan metadata.</text>
+    <text x="405" y="604" class="small">Jika ada vektor, RRF memadukan kedua peringkat.</text>
     <rect x="391" y="631" width="477" height="69" rx="9" class="process"/>
-    <text x="405" y="656" class="strong ink">Hitung dan bandingkan dari tabel asli</text>
-    <text x="405" y="681" class="small">Samakan periode dan satuan; hitung dengan Decimal.</text>
+    <text x="405" y="656" class="strong ink">Perhitungan terverifikasi</text>
+    <text x="405" y="681" class="small">Python menghitung dari sel asli dengan Decimal.</text>
     <rect x="391" y="707" width="477" height="60" rx="9" class="subtle"/>
-    <text x="405" y="733" class="strong ink">Jawaban tanpa sintesis tambahan</text>
-    <text x="405" y="754" class="note">Daftar berkas atau buka rujukan tanpa generasi teks.</text>
-    <path d="M886 636h32" class="line" marker-end="url(#arrow)"/>
+    <text x="405" y="733" class="strong ink">Jalur langsung</text>
+    <text x="405" y="754" class="note">Kirim hasil agregat, daftar berkas, atau rujukan.</text>
+    <path d="M886 636h32" class="line review"/>
     <path d="M922 752h-34" class="line review"/>
 
     <rect x="924" y="482" width="510" height="302" rx="13" class="card"/>
-    <text x="942" y="516" class="card-title ink">Jika perlu, model menyusun jawaban</text>
+    <text x="942" y="516" class="card-title ink">Sintesis model jika diperlukan</text>
     <rect x="940" y="532" width="478" height="95" rx="9" class="model"/>
     <text x="955" y="557" class="strong purple">Gemini 3.5 Flash-Lite</text>
-    <text x="955" y="581" class="small">Klarifikasi singkat, ringkasan sederhana,</text>
-    <text x="955" y="604" class="small">atau usulkan kolom lewat fungsi plot_table.</text>
+    <text x="955" y="581" class="small">Ringkas bukti, minta klarifikasi,</text>
+    <text x="955" y="604" class="small">atau usulkan kolom untuk grafik.</text>
     <rect x="940" y="634" width="478" height="96" rx="9" class="model"/>
     <text x="955" y="659" class="strong purple">Gemini 4 Hydrogen</text>
     <text x="955" y="683" class="small">Hubungkan perubahan angka dengan isi laporan.</text>
     <text x="955" y="706" class="small">Bedakan temuan terukur dari dugaan penyebab.</text>
-    <text x="942" y="758" class="small purple">Perlu bukti lagi? Model mengusulkan pemeriksaan.</text>
+    <text x="942" y="758" class="small purple">Bukti belum cukup? Minta alat membaca sumber.</text>
     <path d="M1436 636h29" class="line" marker-end="url(#arrow)"/>
 
     <rect x="1471" y="482" width="417" height="302" rx="13" fill="#15382f"/>
     <text x="1491" y="516" class="card-title white">Jawaban dan rujukan</text>
-    <text x="1491" y="552" class="strong mint">Validasi sebelum ditampilkan</text>
-    <text x="1491" y="576" class="small light">Periksa rujukan dan angka dari jalur hitung.</text>
-    <text x="1491" y="599" class="small light">Tandai jawaban parsial jika bukti terbatas.</text>
+    <text x="1491" y="552" class="strong mint">Periksa rujukan</text>
+    <text x="1491" y="576" class="small light">Cek angka pada jalur hitung terverifikasi.</text>
+    <text x="1491" y="599" class="small light">Bukti terbatas? Tandai jawaban parsial.</text>
     <path d="M1491 620h377" stroke="#55786a"/>
     <text x="1491" y="648" class="strong mint">Buka kembali bukti</text>
     <text x="1491" y="672" class="small light">Sitasi membuka halaman atau tabel.</text>
     <text x="1491" y="695" class="small light">Titik grafik merujuk sel, baris, atau halaman.</text>
-    <text x="1491" y="738" class="small light">Untuk pertanyaan lanjutan, periksa ulang</text>
-    <text x="1491" y="761" class="small light">bukti lama dari sumber yang masih dipilih.</text>
+    <text x="1491" y="738" class="small light">Tindak lanjut hanya memakai rujukan</text>
+    <text x="1491" y="761" class="small light">yang masih cocok dengan berkas terpilih.</text>
 
     <path d="M732 784v18h946v-14" class="line" marker-end="url(#arrow)"/>
     <rect x="1040" y="789" width="293" height="25" rx="5" fill="#f8f8f1"/>
-    <text x="1186" y="808" text-anchor="middle" class="note ink">Jawaban langsung dari Spektrum</text>
+    <text x="1186" y="808" text-anchor="middle" class="note ink">Tanpa sintesis model</text>
     <path d="M375 839h39" class="line review"/>
-    <text x="425" y="844" class="small purple">Pemeriksaan tambahan · Model memilih alat → Spektrum membaca sumber → bukti kembali ke model.</text>
+    <text x="425" y="844" class="small purple">Jika perlu · Model meminta alat → alat membaca berkas terpilih → bukti kembali ke model.</text>
   </g>
 
   <g aria-label="Pemeriksaan tambahan dan cakupan">
     <rect x="32" y="870" width="596" height="148" rx="13" class="model"/>
     <text x="51" y="903" class="card-title purple">Investigasi: apa penyebabnya?</text>
-    <text x="51" y="934">Pisahkan perubahan angka dari penjelasan sebab.</text>
-    <text x="51" y="959">Agen dapat membuka konteks atau mencari kutipan lain.</text>
-    <text x="51" y="984">Jika laporan tidak memberi alasan, nyatakan batasnya.</text>
+    <text x="51" y="934">Angka menunjukkan apa yang berubah.</text>
+    <text x="51" y="959">Cari penjelasan dalam laporan, bukan pada tren saja.</text>
+    <text x="51" y="984">Tanpa bukti sebab, nyatakan batasnya.</text>
 
     <rect x="644" y="870" width="617" height="148" rx="13" class="card"/>
     <text x="663" y="903" class="card-title ink">Grafik hanya dari seri terverifikasi</text>
     <text x="663" y="934">Baca angka dari tabel atau label PDF, bukan tebakan model.</text>
-    <text x="663" y="959">Flint menyusun konfigurasi; Chart.js menggambar grafik.</text>
-    <text x="663" y="984" class="small muted">Seri ambigu tidak digambar. Tiap titik menyimpan rujukan.</text>
+    <text x="663" y="959">Tiap titik menyimpan rujukan ke sumber.</text>
+    <text x="663" y="984" class="small muted">Seri ambigu tidak digambar.</text>
 
     <rect x="1277" y="870" width="611" height="148" rx="13" class="process"/>
     <text x="1296" y="903" class="card-title ink">Tindak lanjut: bukti mana yang dipakai?</text>
@@ -191,7 +191,14 @@
     <text x="1296" y="984">Jika rujukan tidak cocok, jangan ganti dengan sumber lain.</text>
   </g>
 
-  <path d="M32 1036h1856" stroke="#d0ded5"/>
+  <g aria-label="Korpus referensi, terpisah dari unggahan">
+    <rect x="1125" y="1026" width="763" height="49" rx="9" class="document"/>
+    <text x="1144" y="1046" class="strong blue">Rata-rata pendapatan per pelanggan (ARPU)</text>
+    <text x="1871" y="1046" text-anchor="end" class="small blue">Referensi Telkomsel · bukan unggahan</text>
+    <text x="1144" y="1067" class="note">Ribu Rp/pelanggan/bulan · Saring periode → urutkan waktu → selisih awal–akhir + halaman sumber.</text>
+  </g>
+
+  <path d="M32 1036h1077" stroke="#d0ded5"/>
   <text x="32" y="1062" class="label ink">CAKUPAN ANALISIS</text>
   <text x="202" y="1062" class="small muted">Eksplorasi data   ·   Tren dan perbandingan   ·   Investigasi masalah   ·   Tanya jawab dokumen   ·   Analisis lanjutan</text>
 </svg>
