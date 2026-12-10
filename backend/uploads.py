@@ -14,6 +14,7 @@ from contextvars import ContextVar
 from datetime import UTC, datetime, timedelta
 from dataclasses import replace
 from decimal import Decimal
+from itertools import zip_longest
 from json import JSONDecodeError
 from pathlib import Path
 from subprocess import CalledProcessError, TimeoutExpired
@@ -49,19 +50,23 @@ from .pdf_markdown import (
     render_markdown,
     select_figures,
 )
-from .passage_identity import MAX_PACKED_PASSAGES, passage_source_key
+from .passage_identity import MAX_PACKED_PASSAGES, MAX_SEARCH_PASSAGES, passage_source_key
 from .retrieval import canonical_terms
 from .store import EvidenceQueryError
+from .structured_plot import structured_chart
+from .temporal_evidence import order_chart
 from .upload_charts import (
     annual_result,
     annual_trend,
     chart_for_question,
     jakarta_year,
+    table_schemas,
     year_column,
 )
 from .upload_decisions import AGGREGATIONS, ANNUAL_ACTIONS, decide_upload
 from .upload_field_intent import (
-    ADDITIONAL_ANALYSIS, FIELD_TARGET, date_roles, field_context_passages, field_intent, field_kinds, paired_dates, rank_field_passages,
+    ADDITIONAL_ANALYSIS, FIELD_TARGET, asks_beyond_fields, date_roles, field_context_passages,
+    field_intent, field_kinds, paired_dates, rank_field_passages, split_joined_requests,
 )
 from .upload_fiscal import FISCAL_COMPARE, fiscal_comparison
 from .upload_tables import _text_value, aggregate, aggregate_column
@@ -136,7 +141,7 @@ def close_clients():
 
 def embed(texts):
     result = []
-    with provider_operation(), client() as api:
+    with provider_operation("upload embedding"), client() as api:
         for start in range(0, len(texts), 12):
             batch = texts[start : start + 12]
             rsp = api.models.embed_content(
@@ -377,6 +382,7 @@ def save(store, owner, name, data, cloud, *, require_agent=False, write_token=No
         raise
     if require_agent and ocr_error:
         raise ocr_error
+    native_pdf = bool(pdf_info and len(pdf_info["digital"]) == len(pdf_info["rotations"]))
     retry_figures = False
     pdf_export = {}
     if pdf_info is not None and cloud:
@@ -398,9 +404,9 @@ def save(store, owner, name, data, cloud, *, require_agent=False, write_token=No
             lambda page, items: select_figures(client, page, items),
             warnings,
             read_chart,
-            require_agent=require_agent,
+            require_agent=require_agent and not native_pdf,
         )
-        if require_agent and ocr_error:
+        if require_agent and ocr_error and not native_pdf:
             raise ocr_error
     add_passage_metadata(name, chunks)
     if pdf_info is not None:
@@ -412,11 +418,12 @@ def save(store, owner, name, data, cloud, *, require_agent=False, write_token=No
             rotations,
             pdf_info["orientations"],
             organize=(lambda n, body: organize_page(client, hydrogen_model(), n, body))
-            if cloud else None,
+            if cloud and not (native_pdf and (retry_figures or ocr_error)) else None,
             digital_pages=pdf_info["digital"],
             warnings=warnings,
-            require_agent=require_agent,
+            require_agent=require_agent and not native_pdf,
         )
+        retry_figures |= any(page.get("organization") == "provider_unavailable" for page in pages)
         pdf_export = {"markdown": markdown, "pages": pages}
     if ocr_error:
         warnings.append(
@@ -760,6 +767,9 @@ _SELECT_ONE = re.compile(r'\b(?:pilih(?:kan|lah)?|ambil|tentukan|choose|pick|sel
 
 def item_stages(question):
     question = re.sub(r'\b(?:provided|supplied|given|listed) (?:reports?|sources?|documents?|files?|excerpts?|passages?)\b', '', question, flags=re.I)
+    # Conditional setup and requests about what evidence can show do not assert a stage.
+    question = re.sub(r'(?:^|(?<=[.!?])\s+)(?:if|jika|apabila|kalau)\s+[^,?.\n]+,\s*', ' ', question, flags=re.I)
+    question = re.sub(r'\b(?:cukup\s+untuk|enough\s+to)\s+(?:memberikan|menyediakan|menyampaikan|provide|supply|give)\b', '', question, flags=re.I)
     if re.search(r'\b(how many|how much|what percentage|total number|by (?:year|month|region)|berapa|persentase|rata-rata|per tahun|list all|semua item)\b', question, re.I):
         return ()
     stages = tuple(key for key, words in _ITEM_STAGES.items() if re.search(rf'\b(?:{words})\b', question, re.I))
@@ -1255,13 +1265,22 @@ def fused_ranks(lexical, semantic, *, k=RRF_K):
     return ranks
 
 
+def cover_passage_sources(picks):
+    """Put the strongest available hit for each source ahead of repeat hits."""
+    first_per_file = {}
+    for key in picks:
+        first_per_file.setdefault(key[0], key)
+    return list(dict.fromkeys([*first_per_file.values(), *picks]))
+
+
 def search_answer(store, params, q, docs, names, decision=None, *, require_agent=False):
     action = decision.action if decision else None
     lang = selected_language(decision)
     intent = field_intent(q.question)
     retrieval_action = action in {None, 'search', 'investigate', 'compare_documents', 'summarize'}
     stage_lookup = retrieval_action and bool(item_stages(q.question))
-    field_lookup = retrieval_action and not stage_lookup and bool(intent.overview or (intent.fields and (intent.verify or FIELD_TARGET.search(q.question))))
+    mixed_fields = asks_beyond_fields(q.question) if intent.fields else False
+    field_lookup = retrieval_action and not (stage_lookup or mixed_fields) and bool(intent.overview or (intent.fields and (intent.verify or FIELD_TARGET.search(q.question))))
     if ('date' in intent.fields and not intent.overview and not intent.verify and not re.search(r'\b(?:reporting period|tanggal laporan|periode pelaporan|document date|issuance date|tanggal terbit|fiscal year|periode berjalan|period[ -]end)\b',q.question,re.I) and (re.search(r'\b(?:and|dan|serta|which page|halaman berapa)\b',q.question,re.I) or re.search(r'\b(?:page|halaman|slide)\b',q.question,re.I))):
         field_lookup=False  # A content question involving a date is not a request for metadata alone.
     if q.previous and chart_request(q.previous) and peak_request(q.question):
@@ -1392,6 +1411,11 @@ def search_answer(store, params, q, docs, names, decision=None, *, require_agent
         from .narrative_counts import dated_count_answer
         if count := dated_count_answer(q.question, q.previous, rows, names):
             return count
+    if retrieval_action and not (stage_lookup or intent.verify or (q.previous and follow)):
+        from .pdf_reconciliation import verify_pdf_reconciliation
+        report = verify_pdf_reconciliation(store, params, q.question, rows, names, lang)
+        if report:
+            return report
     if rows and not any(r.get('tabular') for r in rows) and not verified and not stage_lookup and re.search(r'\b(?:how many of (?:these|those)|calculate (?:the )?(?:sum|difference)|sum of|jumlahkan|hitung(?:lah)? selisih)\b', q.question, re.I):
         # Never promote a number which merely occurs in a narrative (e.g. a
         # planned subtotal) to a verified result of the requested arithmetic.
@@ -1402,7 +1426,14 @@ def search_answer(store, params, q, docs, names, decision=None, *, require_agent
             return result
     query = q.question
     by_id = {(r["doc"], r["ordinal"]): r for r in rows if r["doc"] in names}
-    fields = rank_field_passages(by_id, query, intent=intent) if not stage_lookup and (field_lookup or intent.verify) else {}
+    if (action == "plot" and chart_request(query) and not forecast_request(query)
+            and not any(name.lower().endswith(".pdf") for name in names.values())):
+        _, native_chart = structured_chart(store, params, names, table_schemas(store, params), query, lang)
+        native_chart = order_chart(native_chart, query, sort_calendar=False)
+        if native_chart and (result := chart_response(native_chart, by_id, names, lang)):
+            report_stage("chart")
+            return result
+    fields = rank_field_passages(by_id, query, intent=intent) if not (stage_lookup or mixed_fields) and (field_lookup or intent.verify) else {}
     if fields and action in {None, "search", "investigate", "compare_documents", "summarize"}:
         return field_response(fields, by_id, names, intent, query, lang)
     direct_context = field_context_passages(by_id, query, intent) if field_lookup else []
@@ -1446,22 +1477,39 @@ def search_answer(store, params, q, docs, names, decision=None, *, require_agent
             semantic = [(h["doc"], h["ordinal"]) for h in hits]
     # Filter after scoring: an unavailable vector hit still occupied its returned rank.
     ranks = {key: score for key, score in fused_ranks(lexical, semantic).items() if key in by_id}
-    if action in {"summarize", "compare_documents"} or (
+    comparison = action == "compare_documents"
+    ranked_comparison = comparison and not (stage_lookup or field_lookup or verified)
+    overview = action == "summarize" or (
         not decision
         and re.search(
             r"ringkas|rangkum|summar|isi file|isi dokumen", query, re.IGNORECASE
         )
-    ):
+    )
+    if comparison or overview:
         for r in rows:
             ranks.setdefault((r["doc"], r["ordinal"]), 0.001)
     ordered = sorted(ranks, key=lambda k: ranks[k], reverse=True)
     if mixed:
         ordered.sort(key=lambda k: by_id[k]["tabular"])
-    first_per_file = {}
-    for key in ordered:
-        first_per_file.setdefault(key[0], key)
-    picks = list(dict.fromkeys([*prior_keys, *first_per_file.values(), *ordered]))
-    evidence = pack_evidence(picks, by_id, names, verified)
+    evidence_limit = MAX_PACKED_PASSAGES
+    clause_anchors = ()
+    if action in {None, "search", "investigate"} and not (overview or stage_lookup or field_lookup or verified):
+        evidence_limit = MAX_SEARCH_PASSAGES
+        picks = ordered or prior_keys
+        if mixed_fields and len(names) > 1:
+            clauses = split_joined_requests(q.question)
+            if len(clauses) > 1:
+                matches = [match_passages(by_id, names, clause)[:2] for clause in clauses[:evidence_limit]]
+                # Rank within each explicit request so a dense set of hits for one clause cannot crowd out the others.
+                clause_hits = list(dict.fromkeys(key for group in zip_longest(*matches) for key in group if key is not None))
+                clause_anchors = tuple(dict.fromkeys(hits[0] for hits in matches if hits))[:evidence_limit - 1]
+                picks = [*clause_hits, *picks]
+    elif ranked_comparison:
+        evidence_limit = min(MAX_PACKED_PASSAGES, max(MAX_SEARCH_PASSAGES, len(names)))
+        picks = cover_passage_sources([*ordered, *prior_keys])
+    else:
+        picks = list(dict.fromkeys([*prior_keys, *cover_passage_sources(ordered)]))
+    evidence = pack_evidence(picks, by_id, names, verified, limit=evidence_limit)
     prior_plot = bool(decision and analytical_followup(q, decision) and chart_request(q.previous)
                       and re.search(r'\b(first|pertama|awal)\b', q.question, re.I)
                       and re.search(r'\b(last|terakhir|akhir)\b', q.question, re.I)
@@ -1540,7 +1588,9 @@ def search_answer(store, params, q, docs, names, decision=None, *, require_agent
             active=lambda: active_uploads(store, params["scope"], docs),
         )
         result = interpret_evidence(
-            q, decision, evidence, chart, verified, prior_calculation, tools, require_agent=require_agent
+            q, decision, evidence, chart, verified, prior_calculation, tools,
+            require_agent=require_agent, evidence_limit=evidence_limit, cover_sources=ranked_comparison,
+            clause_anchors=clause_anchors,
         )
         if chart and not verified:
             source_plot = chart_response(chart, by_id, names, lang)
@@ -1742,7 +1792,7 @@ def match_passages(by_id, names, query, *, metric="", years=()):
     return sorted(scores, key=lambda k: scores[k], reverse=True)
 
 
-def pack_evidence(picks, by_id, names, computed=None):
+def pack_evidence(picks, by_id, names, computed=None, *, limit=MAX_PACKED_PASSAGES):
     computed_rows = {
         (r["doc"], r["ordinal"]): r | {"tabular": True}
         for r in (computed or {}).get("evidence", [])
@@ -1758,7 +1808,7 @@ def pack_evidence(picks, by_id, names, computed=None):
         rows.setdefault(key, by_id[key])
     return [
         row | {"name": names[row["doc"]], "id": i}
-        for i, row in enumerate(list(rows.values())[:MAX_PACKED_PASSAGES], 1)
+        for i, row in enumerate(list(rows.values())[:limit], 1)
     ]
 
 
@@ -1770,7 +1820,8 @@ def relevant_excerpts(q, evidence, decision):
     # A semantic nearest neighbour alone is not sufficient to label an outage response grounded.
     # Require a literal topic match in passage text (not just a filename or location).
     intent = field_intent(q.question)
-    if intent.overview or intent.fields and (intent.verify or FIELD_TARGET.search(q.question)):
+    if ((intent.overview or intent.fields and (intent.verify or FIELD_TARGET.search(q.question)))
+            and not asks_beyond_fields(q.question)):
         rows = {(r['doc'], r['ordinal']): r for r in evidence}
         keys = list(rank_field_passages(rows, q.question, intent=intent)) or field_context_passages(rows, q.question, intent)
         return [rows[key] for key in keys[:2]]
@@ -1835,6 +1886,26 @@ class UnverifiedSynthesis(ValueError):
     """A model response arrived but its structured answer cannot be verified."""
 
 
+def tool_outputs_for_evidence(outputs, evidence, aliases):
+    """Keep table-row payloads aligned with citations in the active round."""
+    citable = {(aliases.get(row["doc"]), row["ordinal"]) for row in evidence}
+    results = []
+    for output in outputs:
+        sources = [
+            source for source in output["sources"]
+            if (source["file"], source["ordinal"]) in citable
+        ]
+        if len(sources) == len(output["sources"]):
+            results.append(output)
+            continue
+        trimmed = output | {"sources": sources, "truncated": True}
+        if "rows" in output:
+            ordinals = {source["ordinal"] for source in sources}
+            trimmed["rows"] = [row for row in output["rows"] if row["ordinal"] in ordinals]
+        results.append(trimmed)
+    return results
+
+
 def ask_for_synthesis(
     q,
     decision,
@@ -1880,7 +1951,7 @@ def ask_for_synthesis(
                 for row in evidence
             ],
             "berkas_terpilih": tools.list_files() if tools else [],
-            "hasil_alat": tool_outputs,
+            "hasil_alat": tool_outputs_for_evidence(tool_outputs, evidence, aliases),
             "grafik_dari_baris_asli": chart,
             "agregasi_lampiran": prior_calculation["text"]
             if prior_calculation
@@ -2052,7 +2123,8 @@ def review_pdf_evidence(q, request, evidence, answer):
 
 
 def interpret_evidence(
-    q, decision, evidence, chart, verified, prior_calculation, tools=None, *, require_agent=False
+    q, decision, evidence, chart, verified, prior_calculation, tools=None, *,
+    require_agent=False, evidence_limit=MAX_PACKED_PASSAGES, cover_sources=False, clause_anchors=(),
 ):
     action = decision.action if decision else None
     lang = selected_language(decision)
@@ -2176,8 +2248,16 @@ def interpret_evidence(
             )
             priority = list(dict.fromkeys([*step.evidence, *priority]))
             old_keys = [(r["doc"], r["ordinal"]) for r in current]
+            # Keep recent discoveries from each searched file, such as column headers, alongside the clause hits.
+            tool_keys = cover_passage_sources(priority) if clause_anchors else priority
+            picks = [*clause_anchors, *tool_keys, *old_keys]
+            if cover_sources:
+                picks = cover_passage_sources(picks)
+            limit = evidence_limit
+            if request.name == "table_rows" and step.evidence and not clause_anchors:
+                limit = MAX_PACKED_PASSAGES
             updated = pack_evidence(
-                [*priority, *old_keys], tools.rows, tools.names, verified
+                picks, tools.rows, tools.names, verified, limit=limit
             )
             no_new_passages = all(
                 any(

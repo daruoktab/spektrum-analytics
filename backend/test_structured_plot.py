@@ -73,6 +73,21 @@ class NativePlotTest(unittest.TestCase):
         self.assertIsNone(self.chart(question.replace('2034–35', '2033–34')))
         self.assertIsNone(self.chart(question.replace('Periodic', 'Extra').replace('periodic', 'unrelated')))
 
+    def test_compact_label_range_expands_and_agrees_with_the_data_scope(self):
+        headers = ['Time Period', 'Bay Periodic Percentage']
+        self.store.query.return_value = [self.block(7, 40, headers, [
+            ['Apr 2030 to Mar 2031 (Period 03)', '3.6'],
+            ['Apr 2030 to Mar 2031 (Period 01)', '7.2'],
+            ['Apr 2030 to Mar 2031 (Period 02)', '5.1'],
+        ])]
+        base = 'Draw a line chart of Bay periodic percentage for 2030–31 Periods 01 to 03. '
+        self.assertEqual(
+            [p['label'] for p in self.chart(base + 'Use labels P01 through P03.')['points']],
+            ['P01', 'P02', 'P03'],
+        )
+        for invalid in ('Use labels P01 to P04.', 'Use labels P01, P03.', 'Use labels P03–P01.'):
+            self.assertIsNone(self.chart(base + invalid))
+
     def test_fiscal_source_pair_uses_verified_cells_years_and_units(self):
         def source(doc, entity, start, end):
             periods = [{'year': 2041, 'cell': 'AC12', 'column': 29, 'header_cell': 'AC7'},

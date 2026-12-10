@@ -23,6 +23,11 @@ FIELD_TARGET = re.compile(
     r"\b(?:what|when|which|who|apa|siapa|kapan|mana|sebutkan|tulis(?:kan)?|"
     r"cantumkan|beri(?:kan)?|tunjuk(?:kan)?|identify|state|show|list|give|tell|find)\b|\?", re.I,
 )
+_REQUEST = (
+    r"(?:who|what|when|which|where|why|how|does|do|did|is|are|give|show|list|"
+    r"siapa|apa(?:kah)?|kapan|mana|mengapa|bagaimana|sebutkan|tunjukkan|berikan)"
+)
+_REQUEST_JOIN = re.compile(r",?\s+\b(?:and|dan|serta)\s+(?=" + _REQUEST + r"\b)", re.I)
 
 
 @dataclass(frozen=True)
@@ -35,6 +40,22 @@ class FieldIntent:
 def field_intent(question):
     fields = frozenset(kind for kind, pattern in METADATA_FIELDS.items() if re.search(pattern, question, re.I))
     return FieldIntent(fields, bool(VERIFY_FIELDS.search(question)), bool(METADATA_OVERVIEW.search(question)))
+
+
+def split_joined_requests(question):
+    """Keep compound requests separate while retaining context before the first one."""
+    return _REQUEST_JOIN.split(question)
+
+
+def asks_beyond_fields(question):
+    """Identify an independent request that a metadata answer would omit."""
+    requests = [
+        clause for sentence in re.split(r"[.!?;]\s+", question)
+        for clause in split_joined_requests(sentence)
+        if re.match(r"\s*" + _REQUEST + r"\b", clause, re.IGNORECASE)
+    ]
+    field_requests = [bool(field_intent(clause).fields) for clause in requests]
+    return any(field_requests) and not all(field_requests)
 
 
 FIELD_WORDS = re.compile(r"[^\W_]+", re.UNICODE)

@@ -95,7 +95,7 @@ def chart_for_question(
     schemas = table_schemas(store, params)
     handled, chart = structured_chart(store, params, names, schemas, question, lang)
     if handled:
-        return order_chart(chart, question)
+        return order_chart(chart, question, sort_calendar=False)
     tables = {
         f"T{i}": row
         for i, row in enumerate(schemas[:32], 1)

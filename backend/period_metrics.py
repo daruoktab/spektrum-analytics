@@ -10,9 +10,12 @@ from decimal import DecimalException, localcontext
 
 from openpyxl.utils import get_column_letter
 
+from .passage_identity import MAX_PACKED_PASSAGES
 from .structured_plot import (
-    PERIOD_SLICE, ROW_KEY, WIDE_HEADER, YEAR_SPAN, _periods, _phrase, _wide_plan, _words,
+    PERIOD_LABELS, PERIOD_SLICE, ROW_KEY, WIDE_HEADER, YEAR_SPAN, _periods, _phrase,
+    _wide_plan, _words,
 )
+from .upload_followup import chart_request
 from .upload_tables import _cell_value, grid_coordinates
 
 _PERIODIC, _ANNUAL = 'periodic', 'moving annual average'
@@ -48,17 +51,19 @@ def _count_matches(text, size):
         need((int(n) if n.isdigit() else _COUNTS.index(n)) == size)
 
 
-def _scope(text, count):
+def _scope(text, count, *, series=False):
     spans, slices = list(YEAR_SPAN.finditer(text)), list(PERIOD_SLICE.finditer(text))
     need(len(spans) == count and len(slices) == 1)
     rest = YEAR_SPAN.sub('', PERIOD_SLICE.sub('', text))
+    if series:
+        rest = PERIOD_LABELS.sub('', rest)
     need(not re.search(r'\b(?:19|20)\d{2}\b|\bP\d+\b|\b(?:periods?|periode)\s+\d', rest, re.I))
     keys = []
     for span in spans:
         sel = _periods(text, span, slices[0])
-        need(sel and len(sel[2]) == 1)
-        keys.append((sel[0], sel[1], sel[2][0]))
-    need(len(set(keys)) == count)
+        need(sel and (2 <= len(sel[2]) <= 24 if series else len(sel[2]) == 1))
+        keys.extend((sel[0], sel[1], period) for period in sel[2])
+    need(len(set(keys)) == len(keys))
     return sorted(keys)
 
 
@@ -171,6 +176,12 @@ def _intent(question, previous):
             return 'rank', previous, question
         return 'rank', question, question
     if re.search(r'\b(?:furthest|farthest|most) above\b', q) and re.search(r'\bgaps?\b', q):
+        if (re.search(r'\bsame\b', q) and re.search(r'\b(?:periods|period)\b', q)
+                and re.search(r'\bsubtract\b[^.!?]{0,65}\bmoving annual average\b[^.!?]{0,25}\bfrom\b', q)
+                and re.search(r'\b(?:narrow|shrink|decrease)\w*\b', q) and re.search(r'\blast period\b', q)):
+            need(_modes(q) == {_ANNUAL} and _modes(p) == {_PERIODIC} and chart_request(previous))
+            need(not YEAR_SPAN.search(q) and not PERIOD_SLICE.search(q) and not PERIOD_LABELS.search(q))
+            return 'series_gaps', previous, question
         need(re.search(r'\b(?:that|the|previous) chart\b', q) and _modes(q) == {_ANNUAL})
         need(re.search(r'\bbar\b', p) and _modes(p) == {_PERIODIC} and not YEAR_SPAN.search(q)
              and not PERIOD_SLICE.search(q) and not re.search(r'\bP\d+\b|\b(?:19|20)\d{2}\b', q, re.I))
@@ -186,13 +197,14 @@ def _intent(question, previous):
 
 def _answer(question, previous, blocks, names, lang):
     op, scope, current = _intent(question, previous)
-    keys = _scope(scope, 2 if op == 'change' else 1)
+    keys = _scope(scope, 2 if op == 'change' else 1, series=op == 'series_gaps')
     axis, cols, labels, found, evidence = _read(blocks, keys, names)
+    need(len(evidence) <= MAX_PACKED_PASSAGES)
     words = _words(scope)
     qwords = _words(current)
     modes = _modes(current.casefold())
     need(op in {'zero', 'gaps', 'exposure'} or len(modes) == 1)
-    modes = {_PERIODIC, _ANNUAL} if op in {'zero', 'gaps'} else modes
+    modes = {_PERIODIC, _ANNUAL} if op in {'zero', 'gaps', 'series_gaps'} else modes
     if op == 'exposure':
         need(not modes or modes == {_PERIODIC})
         modes = {_PERIODIC}
@@ -218,6 +230,8 @@ def _answer(question, previous, blocks, names, lang):
     # an unparsed period/list or applying the operation to the full row.
     for text in {scope, current}:
         rest = YEAR_SPAN.sub('', PERIOD_SLICE.sub('', text))
+        if op == 'series_gaps':
+            rest = PERIOD_LABELS.sub('', rest)
         rest = re.sub(r'\ball \d+\b', '', rest, flags=re.I)
         if op == 'zero':
             rest = re.sub(r'\b0(?:\.0+)?\s*%', '', rest)
@@ -280,6 +294,36 @@ def _answer(question, previous, blocks, names, lang):
             lines.append(('Furthest above' if en else 'Selisih positif terbesar') + ': ' + ', '.join(labels[c] for c in selection if gaps[c] == top) + f' ({fmt(top)} {unit}).')
         else:
             lines.append('None was above its own average.' if en else 'Tidak ada yang melampaui rata-ratanya.')
+    elif op == 'series_gaps':
+        plan = _wide_plan({'columns': headers}, words, scope, [key[2] for key in keys])
+        need(plan and _words(plan[3]) == metric and _words(plan[2]) == _PERIODIC)
+        need(not any(_phrase(category, qwords) for category in labels))
+        label = plan[1][0][0]
+        cat = _words(label)
+        periodic, annual = column(cat, _PERIODIC), column(cat, _ANNUAL)
+        gaps = {}
+        lines = [f'{label}, {_PERIODIC} − {_ANNUAL} ({unit})']
+        for key in keys:
+            source = found[key]
+            rate, rate_text = source.value(periodic, metric)
+            average, average_text = source.value(annual, metric)
+            need(rate is not None and average is not None)
+            p = key[2]
+            gaps[p] = rate - average
+            lines.append(f'P{p:02}: {rate_text} − {average_text} = {gaps[p]:+f} ({source.refs(periodic, annual)}).')
+        peak = max(gaps.values())
+        last = keys[-1][2]
+        tied = ', '.join(f'P{p:02}' for p, gap in gaps.items() if gap == peak)
+        largest = ('Furthest above' if en else 'Selisih positif terbesar') if peak > 0 else (
+            'Largest signed gap (no period above its average)' if en else
+            'Selisih bertanda terbesar (tidak ada periode di atas rata-rata)'
+        )
+        narrowed = 'Gap narrowed' if en else 'Selisih menyempit'
+        refs = ' '.join(f"[{row['id']}]" for row in evidence)
+        lines.append(f'{largest}: {tied} ({fmt(peak)} {unit}). {refs}')
+        decline = fmt(peak - gaps[last])
+        lines.append(f'{narrowed} by {decline} {unit} by P{last:02}. {refs}' if en
+                     else f'{narrowed} {decline} {unit} sampai P{last:02}. {refs}')
     else:
         need(len(cats) == 1)
         cat = cats[0]

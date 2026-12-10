@@ -24,7 +24,7 @@ def requested_marker(question):
 _CHART = re.compile(r"\b(?:grafik|diagram|chart|graph|plot|visuali[sz]\w*)\b", re.I)
 _DRAW = re.compile(r"\b(?:buat(?:kan|lah)?|gambar(?:kan)?|tampilkan|sajikan|bikin|plotkan|visuali[sz]\w*|draw|show|make|create|build|generate|produce|render)\b", re.I)
 _CALCULATE = re.compile(r"\b(?:berapa|hitung\w*|selisih|kenaikan|penurunan|banding\w*|perbandingan|tingkat|persentase|terbesar|terkecil|tertinggi|terendah|calculate|compute|how (?:much|many)|spread|gap[s]?|difference|change|increase|decrease|largest|smallest|highest|lowest|furthest|ranking|compare|count)\b", re.I)
-_FOLLOW = re.compile(r"\b(?:tadi|tersebut|sebelumnya|that (?:chart|graph|peak|period)|those (?:rows|figures|values)|same (?:period|method)|keep the period)\b", re.I)
+_FOLLOW = re.compile(r"\b(?:tadi|tersebut|sebelumnya|that (?:chart|graph|peak|period)|those (?:rows|figures|values)|same (?:period|method|region|route|series|category|metric)|keep the period)\b", re.I)
 _REWRITE = re.compile(r"\b(?:rewrite|rephrase|translate|paraphrase|terjemahkan|parafras\w*|tulis ulang)\b", re.I)
 
 

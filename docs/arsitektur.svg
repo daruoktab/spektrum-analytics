@@ -51,11 +51,11 @@
     <text x="1321" y="40" class="small white">Alur proses</text>
     <path d="M1528 34h37" class="line" style="stroke:#e4cee9;stroke-dasharray:7 5;marker-end:url(#legend-arrow)"/>
     <text x="1577" y="40" class="small white">Langkah jika diperlukan</text>
-    <rect x="1272" y="63" width="15" height="15" rx="3" class="document"/>
+    <rect x="1272" y="63" width="15" height="15" rx="3" fill="#81b6ed"/>
     <text x="1297" y="77" class="small light">Dokumen</text>
-    <rect x="1400" y="63" width="15" height="15" rx="3" class="process"/>
+    <rect x="1400" y="63" width="15" height="15" rx="3" fill="#8bd4ad"/>
     <text x="1425" y="77" class="small light">Data &amp; perhitungan</text>
-    <rect x="1615" y="63" width="15" height="15" rx="3" class="model"/>
+    <rect x="1615" y="63" width="15" height="15" rx="3" fill="#d6a6e8"/>
     <text x="1640" y="77" class="small light">Model Gemini</text>
   </g>
 
@@ -69,8 +69,9 @@
     <text x="51" y="261">Excel, CSV, TSV</text>
     <text x="51" y="286">Markdown, teks, gambar</text>
     <path d="M51 307h234" stroke="#e3cebc"/>
-    <text x="51" y="333" class="small">Cek format, ukuran, dan duplikat.</text>
-    <text x="51" y="357" class="small">Laporkan bagian yang terlewat.</text>
+    <text x="51" y="333" class="small">Cek format, ukuran, dan</text>
+    <text x="51" y="357" class="small">duplikat.</text>
+    <text x="51" y="381" class="small">Laporkan bagian yang terlewat.</text>
 
     <path d="M306 289h23" class="line" marker-end="url(#arrow)"/>
 

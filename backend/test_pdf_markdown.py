@@ -241,6 +241,27 @@ class PdfOrganizationTest(unittest.TestCase):
 
 
 class PdfMarkdownTest(unittest.TestCase):
+    def test_digital_pdf_keeps_native_index_when_optional_visual_selection_fails(self):
+        source = PdfWriter()
+        source.add_page(PdfReader(io.BytesIO(chart_pdf())).pages[0])
+        output = io.BytesIO()
+        source.write(output)
+        store = EvidenceStore(None)
+        self.addCleanup(store.close)
+        uploads.initialize(store)
+        with (
+            patch.object(uploads, "select_figures", side_effect=ProviderUnavailable("offline")) as select,
+            patch.object(uploads, "organize_page") as organize,
+            patch.object(uploads, "embed", side_effect=fake_embeddings),
+        ):
+            result = uploads.save(store, "owner", "digital.pdf", output.getvalue(), True, require_agent=True)
+        select.assert_called_once()
+        organize.assert_not_called()
+        self.assertTrue(any("Teks tetap dapat ditelusuri" in msg for msg in result["warnings"]))
+        self.assertEqual(result["model"], uploads.MODEL)
+        record = store.query("SELECT retry_ocr FROM attachment WHERE doc=$doc", {"doc": result["doc"]})[0]
+        self.assertTrue(record["retry_ocr"])
+
     def test_decision_uses_visual_candidates_and_drops_decorative_content(self):
         factory = MagicMock()
         model = factory.return_value.__enter__.return_value.decisions

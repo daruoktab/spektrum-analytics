@@ -23,6 +23,9 @@ test('both posters limit the analytical flow to user-selected uploads and source
     assert.match(copy,/periode/i,file);
     assert.match(copy,/grafik/i,file);
     assert.match(copy,/rujukan/i,file);
+    assert.match(copy,/RRF[^\n]{0,5}k = 25\b/,file);
+    assert.match(copy,/Paket ≤10 bukti/,file);
+    assert.match(copy,/bukan ramalan/i,file);
     // No dataset examples or separate data-query endpoint in copy or tooltips.
     assert.doesNotMatch(svg,/\b(?:contoh|demo dataset)\b|\/api\/(?!uploads(?:\/|\b)|ready\b)/i,file);
     assert.doesNotMatch(copy,/profil (?:fiskal )?tetap|satu seri tetap|korpus publik/i,file);

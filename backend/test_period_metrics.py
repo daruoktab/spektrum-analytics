@@ -114,6 +114,30 @@ class PeriodMetricsTest(unittest.TestCase):
             h[pos] = replacement
             self.assertIsNone(answer(RANK, [self.b | {'grid': self.b['grid'] | {'header':h}}]))
 
+    def test_series_followup_pairs_native_rows_and_checks_the_original_scope(self):
+        q = ('For the same region and three periods, subtract its moving annual average from each '
+             "period's rate. Which period was furthest above its average, and by how much did "
+             'the signed gap narrow from the peak to the last period?')
+        previous = ('Draw a line chart of Bay periodic staff hours per 100 jobs for 2037–38 '
+                    'Periods 03 through 05. Use labels P03 to P05.')
+        first = block(4, headers(METRIC), [
+            ['70', '23', YEAR, '61', '25', '45', '51'],
+            ['70', '27', YEAR.replace('Period 03', 'Period 05'), '61', '25', '45', '51'],
+        ], first=22)
+        second = block(9, headers(METRIC), [
+            ['70', '31', YEAR.replace('Period 03', 'Period 04'), '61', '25', '45', '51'],
+        ], first=45)
+        result = answer(q, [first, second], previous)
+        self.assertIn('P03: 23 − 25 = -2', result['text'])
+        self.assertIn('Furthest above: P04 (6 staff hours per 100 jobs)', result['text'])
+        self.assertIn('Gap narrowed by 4 staff hours per 100 jobs by P05.', result['text'])
+        self.assertIn('row 45, field(s) 2, 5', result['text'])
+        self.assertEqual(result['used'], [1, 2])
+        self.assertIsNone(answer(q, [first], previous))
+        self.assertIsNone(answer(q, [first, second], ''))
+        second['grid']['rows'][0][4] = '[z]'
+        self.assertIsNone(answer(q, [first, second], previous))
+
 
     def test_sheet_without_a_native_column_origin_abstains(self):
         for bad in (None, 'B', 0, 16384):

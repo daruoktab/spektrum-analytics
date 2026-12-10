@@ -18,6 +18,9 @@ YEAR_SPAN = re.compile(r"\b((?:19|20)\d{2})\s*[-–—/]\s*(\d{4}|\d{2})\b")
 PERIOD_SLICE = re.compile(
     r"\b(?:periods?|periode)\s*0*(\d{1,3})(?:\s*(?:to|through|hingga|sampai|[-–—])\s*0*(\d{1,3}))?\b", re.I
 )
+PERIOD_LABELS = re.compile(
+    r"\bP(\d{1,3})\b(?:\s*(?:to|through|hingga|sampai|[-–—])\s*P(\d{1,3})\b)?", re.I
+)
 ROW_KEY = re.compile(
     r"(?:[A-Za-z]+\s+)?(\d{4})\s+(?:to|[-–])\s+(?:[A-Za-z]+\s+)?(\d{4})\s*\(Period\s+(\d+)\)", re.I
 )
@@ -138,7 +141,13 @@ def _periods(question, span, span_end):
     if not 1 <= first <= last <= MAX_POINTS:
         return None
     periods = list(range(first, last + 1))
-    explicit = [int(k) for k in re.findall(r'\bP(\d{1,3})\b', question, re.I)]
+    explicit = []
+    for label in PERIOD_LABELS.finditer(question):
+        start = int(label[1])
+        stop = int(label[2] or label[1])
+        if not first <= start <= stop <= last:
+            return None
+        explicit.extend(range(start, stop + 1))
     if explicit:
         if sorted(explicit) != periods:
             return None

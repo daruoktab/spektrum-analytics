@@ -32,7 +32,7 @@ def calendar_key(value):
     return None
 
 
-def order_chart(chart, question):
+def order_chart(chart, question, *, sort_calendar=True):
     if not chart: return chart
     keep = re.search(r'\b(?:in (?:the )?(?:csv|file|source|original) (?:row )?order|sesuai urutan (?:berkas|asli|csv))\b', question, re.I)
     if keep: return chart
@@ -49,6 +49,8 @@ def order_chart(chart, question):
             if not all(v.is_finite() for v,_ in keyed): return None
         except (KeyError, InvalidOperation): return None
         return _display_points(chart,[p for _,p in sorted(keyed,key=lambda pair:pair[0],reverse=high)])
+    if not sort_calendar:
+        return chart
     temporal_axis=bool(re.search(r'\b(?:date|tanggal|waktu|periode|period|month|bulan|quarter|kuartal|triwulan|year|tahun|day|hari|time)\b',str(chart.get('x','')).replace('_',' '),re.I))
     explicit=bool(re.search(r'chronolog|kronolog|oldest|newest|terlama|terbaru',question,re.I))
     if not (temporal_axis or explicit):return chart

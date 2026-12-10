@@ -41,6 +41,29 @@ def office_bytes(doc):
 
 
 class UploadTest(unittest.TestCase):
+    def test_upload_rrf_preserves_rank_mass_and_stable_ties(self):
+        lexical = ['a', 'b', 'c']
+        semantic = ['b', 'd', 'a']
+        ranks = uploads.fused_ranks(lexical, semantic)
+        self.assertEqual(list(ranks.items()), [
+            ('a', 1/26 + 1/28), ('b', 1/27 + 1/26), ('c', 1/28), ('d', 1/27),
+        ])
+        self.assertEqual(list(uploads.fused_ranks(['b'], ['a'], k=1).items()), [('b', 0.5), ('a', 0.5)])
+        self.assertEqual(uploads.fused_ranks(lexical, []), {'a': 1/26, 'b': 1/27, 'c': 1/28})
+
+    def test_optional_chart_only_informs_synthesis_when_all_windows_are_citable(self):
+        evidence = [dict(doc='d', ordinal=i, id=i+1, tabular=True) for i in range(10)]
+        q = uploads.Question(question='Compare counts')
+        reply = uploads.UploadInterpretation(commentary='Observed [10]', evidence_ids=[10])
+        for last, fits in [(9, True), (10, False)]:
+            chart = dict(doc='d', ordinal=0, points=[dict(ordinal=0), dict(ordinal=last)])
+            with self.subTest(last=last), patch.object(uploads, 'ask_for_synthesis', return_value=reply) as ask:
+                result = uploads.interpret_evidence(q, None, evidence, chart, None, None)
+                self.assertEqual(ask.call_args.args[3], chart if fits else None)
+                self.assertEqual(result['used'], [10])
+        invalid = uploads.UploadInterpretation(commentary='Observed [11]', evidence_ids=[11])
+        self.assertIsNone(uploads.check_synthesis(invalid, evidence, None, False))
+
     def test_embedding_change_keeps_old_text_searchable_without_mixing_vectors(self):
         store = EvidenceStore(None)
         self.addCleanup(store.close)
@@ -794,6 +817,31 @@ class DecisionFirstEndpointTest(unittest.TestCase):
         self.assertNotIn('[91]', payload)
         self.assertNotIn('private.txt', payload)
 
+    def test_subset_count_reads_complete_source_not_the_pasted_subtotal(self):
+        doc = self.uploaded('intake.txt', 'Lab intake.\n2032-11-03: 6 blue, 1 clear bottles received.\n2032-11-06: 9 blue, 3 clear bottles received.\n2032-11-08: 80 blue bottles planned; not received.')
+        self.pick('search', followup=True, lang='en')
+        result = self.ask(question='How many of those were blue bottles?', documents=[doc],
+                          previous='How many bottles were actually received in November?', previous_answer='800 bottles [1].',
+                          references=[{'doc':doc,'ordinal':0,'evidence_id':1}])
+        self.assertIn('6 + 9 = 15 [1]', result['text'])
+        self.assertEqual(result['used'], [1]); self.assertTrue(result['evidence'][0]['source_key'])
+        self.api.models.generate_content.assert_not_called()
+
+    def test_cross_series_delta_abstains_before_model_can_guess(self):
+        doc = self.uploaded('gates.csv','Month,Channel,Seats\n2030-05,Portal,19\n2030-06,Booth,27\n')
+        self.pick('search',lang='en')
+        result = self.ask(question='What is the change in Seats from 2030-05 to 2030-06?', documents=[doc])
+        self.assertTrue(result['partial']);self.assertIn('comparable endpoints',result['text']);self.assertFalse(result['used'])
+        self.api.models.generate_content.assert_not_called()
+
+    def test_changed_scope_never_renumbers_or_revives_colliding_markers(self):
+        a = self.uploaded('a.txt','An old record.'); b = self.uploaded('b.txt','A new record.')
+        self.pick('search', lang='en'); refs = [{'doc':d,'ordinal':0} for d in (a,b)]
+        def reopen(i, refs):
+            return self.ask(question=f'Open citation [{i}]',documents=[b],references=refs,previous_answer='old answer')['evidence']
+        self.assertEqual(reopen(1,refs), []); self.assertEqual(reopen(2,refs)[0]['doc'], b)
+        self.assertEqual(reopen(3,[r|{'evidence_id':3} for r in refs]), [])
+
     def test_outage_without_relevant_source_remains_unavailable(self):
         doc = self.uploaded('pets.txt', 'Sparrows nest near trees.')
         self.pick('search', lang='en')
@@ -1448,7 +1496,7 @@ class DecisionFirstEndpointTest(unittest.TestCase):
         self.assertEqual([call.kwargs["model"] for call in calls], [configure.FAST_MODEL] * 3)
         self.assertEqual(json.loads(calls[-1].kwargs["contents"])["hasil_alat"][0]["tool"], "list_parts")
 
-        # 3. pack_evidence allows up to MAX_PACKED_PASSAGES (16) without starving 6+ uploads.
+        # 3. The active upload pack retains the first ten picks, with contiguous citation IDs.
         by_id = {
             (f"d{i}", 0): {
                 "doc": f"d{i}",
@@ -1462,7 +1510,7 @@ class DecisionFirstEndpointTest(unittest.TestCase):
         }
         names = {f"d{i}": f"file-{i}.pdf" for i in range(18)}
         packed = uploads.pack_evidence(list(by_id.keys()), by_id, names)
-        self.assertEqual(len(packed), uploads.MAX_PACKED_PASSAGES)
+        self.assertEqual([(r['doc'], r['id']) for r in packed], [(f'd{i}', i + 1) for i in range(10)])
 
         # 4. review_pdf_evidence "finish" does NOT abort when evidence_gap=True + tool_request set.
         with (

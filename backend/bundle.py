@@ -23,6 +23,7 @@ _RELEASE_FILES = tuple(map(Path, (
     "backend/ingest.py",
     "backend/passage_identity.py",
     "backend/pdf_markdown.py",
+    "backend/pdf_reconciliation.py",
     "backend/pdf_runtime.py",
     "backend/period_metrics.py",
     "backend/prompts.py",

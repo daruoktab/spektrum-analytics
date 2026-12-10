@@ -104,3 +104,12 @@ class ItemEvidenceTest(unittest.TestCase):
         self.assertFalse(uploads.item_stages('What was requested in the provided reports?'))
         for lang in ('en', 'id'):
             self.assertIn('records', prompts.ITEM_RECORD_INSTRUCTION[lang])
+
+    def test_hypothetical_ask_and_sufficiency_of_sources_are_not_item_stages(self):
+        question = ('Kalau reviewer meminta hasil suara aktual, bukti apa yang perlu saya cari? '
+                    'Apakah dokumen ini cukup untuk memberikan jumlah suara aktual?')
+        self.assertFalse(uploads.item_stages(question))
+        self.assertEqual(
+            uploads.item_stages('Kalau daftar ini berlaku, adakah permintaan dan bukti pemberian untuk peta?'),
+            ('requested', 'fulfilled'),
+        )

@@ -11,7 +11,7 @@ from fastapi import HTTPException
 from openpyxl import Workbook
 
 from . import uploads
-from .document_tools import DocumentToolRequest, DocumentTools
+from .document_tools import DocumentToolRequest, DocumentTools, ToolResult
 from .store import EvidenceStore
 from .upload_decisions import UploadPlan
 
@@ -111,6 +111,71 @@ class MetadataRetrievalTest(unittest.TestCase):
         result, _ = self.ask("Please verify the document status from the selected records.", lang="en")
         self.assertIn("Approved", result["text"])
         self.assertNotIn("EUR", result["text"])
+
+    def test_compound_question_keeps_non_metadata_evidence_in_search(self):
+        runbook = self.save("runbook.txt", b"Reimbursement procedure: send the expense form to Accounting.")
+        question = "What is the reimbursement procedure, and what is the reporting currency?"
+        outcome, drafts = self.ask(
+            question, lang="en", action="search", selected=[runbook, self.cover], previous=False,
+        )
+        self.assertGreater(drafts, 0)
+        self.assertEqual({row["doc"] for row in outcome["evidence"]}, {runbook, self.cover})
+
+    def test_independent_field_clause_stays_in_the_five_passage_budget(self):
+        register = self.save('register.txt', ('The title register records who administers the consolidated statement. ' * 200).encode())
+        cover = self.save('audited.xlsx', workbook_bytes([
+            ('Audit firm', 'Silver Oak LLP'), ('Audit report date', '2026-10-21'),
+            *((f'Miscellaneous note {i}', 'Filler without an audit finding. ' * 25) for i in range(30)),
+        ]))
+        request = uploads.Question(
+            question=('The title register lists the consolidated statement. Who administers the statement, '
+                      'and who is the auditor, and what is the audit report date in the workbook?'),
+            documents=[register, cover],
+        )
+
+        def full_query_prefers_register(rows, names, clause, **kwargs):
+            if clause == request.question:
+                return [key for key in rows if key[0] == register]
+            return match_passages(rows, names, clause, **kwargs)
+
+        match_passages = uploads.match_passages
+        find_header = uploads.UploadInterpretation(
+            commentary='', evidence_ids=[], evidence_gap=True,
+            tool_request=DocumentToolRequest(name='search', file='f1', query='register column headers'),
+        )
+        find_audit = uploads.UploadInterpretation(
+            commentary='', evidence_ids=[], evidence_gap=True,
+            tool_request=DocumentToolRequest(name='search', file='f2', query='audit details'),
+        )
+        draft = uploads.UploadInterpretation(commentary='See the register [1].', evidence_ids=[1])
+        register_hits, audit_hits = [
+            [(doc, row['ordinal']) for row in self.store.query(
+                'SELECT ordinal FROM passage WHERE scope=$scope AND doc=$doc ORDER BY ordinal DESC LIMIT 5',
+                {'scope': 'chat', 'doc': doc},
+            )]
+            for doc in (register, cover)
+        ]
+        self.assertEqual(len(audit_hits), 5)
+        with (
+            patch.object(uploads, 'model_enabled', return_value=True),
+            patch.object(uploads, 'decide_upload', return_value=UploadPlan('search', 'test')),
+            patch.object(uploads, 'match_passages', side_effect=full_query_prefers_register),
+            patch.object(DocumentTools, 'run', side_effect=[
+                ToolResult('ok', evidence=register_hits), ToolResult('ok', evidence=audit_hits),
+            ]),
+            patch.object(uploads, 'ask_for_synthesis', side_effect=[find_header, find_audit, draft]) as synthesize,
+        ):
+            uploads.answer(self.store, 'chat', request)
+        self.assertEqual(synthesize.call_count, 3)
+        for call in synthesize.call_args_list:
+            evidence = call.args[2]
+            self.assertEqual(len(evidence), 5)
+            self.assertEqual({row['doc'] for row in evidence}, {register, cover})
+            self.assertTrue(any('Silver Oak LLP' in row['body'] for row in evidence))
+            self.assertTrue(any('2026-10-21' in row['body'] for row in evidence))
+        final_keys = {(row['doc'], row['ordinal']) for row in evidence}
+        self.assertIn(register_hits[0], final_keys)
+        self.assertIn(audit_hits[0], final_keys)
 
     def test_cross_scope_selection_is_rejected(self):
         with self.assertRaises(HTTPException) as denied:

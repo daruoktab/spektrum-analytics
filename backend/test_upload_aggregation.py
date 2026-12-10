@@ -15,6 +15,14 @@ class UploadAggregationTest(unittest.TestCase):
         blocks = [chunk | {"doc": "doc"} for chunk in reversed(chunks)]
         return aggregate(question, blocks, {"doc": name})
 
+    def test_whole_column_total_reads_beyond_the_retrieval_pack(self):
+        blocks = [dict(doc='d', ordinal=i, grid=dict(table='Data', header=['Value'], first=i+2,
+                                                     rows=[[str(i+1)]])) for i in range(11)]
+        result = aggregate('Hitung total kolom Value', blocks, {'d': 'data.csv'})
+        self.assertIn('66 [1]', result['text'])
+        self.assertEqual(result['used'], [1])
+        self.assertIn('2–12', result['evidence'][0]['location'])
+
     def test_skips_summary_rows_for_every_operation_across_blocks(self):
         rows = [
             "Wilayah;Nilai;Keterangan",
