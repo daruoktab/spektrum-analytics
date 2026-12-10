@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080" role="img" aria-labelledby="title description">
-  <title id="title">Spektrum · Dari berkas ke jawaban bersumber</title>
-  <desc id="description">Unggahan diproses menurut format. PDF digital menjadi Markdown per halaman dan visual terpilih disertakan. Tabel asli menyimpan struktur serta lokasi sumber. Dalam percakapan, Gemini Decision memilih tindakan dan model bila diperlukan. Engine mencari bukti atau menghitung dari tabel. Flash-Lite atau Hydrogen menggunakan hasilnya. Agen dapat meminta pemeriksaan lanjutan sebelum jawaban ditampilkan bersama rujukan.</desc>
+  <title id="title">Spektrum · Dari data dan dokumen ke jawaban bersumber</title>
+  <desc id="description">Ruang analisis terbuka setelah kesiapan Gemini diperiksa. Tabel dan dokumen diindeks per percakapan di SurrealDB. Gemini Decision memilih operasi serta sumber. Python menghitung dari sel asli; model menelusuri dokumen untuk menyelidiki perubahan. Grafik memakai seri terverifikasi. Jawaban dan tindak lanjut merujuk ke bukti yang masih terpilih.</desc>
   <defs>
     <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto">
       <path d="M0 0l10 5-10 5 3-5z" fill="#376358"/>
@@ -42,8 +42,8 @@
   <rect width="1920" height="1080" fill="#f8f8f1"/>
   <rect width="1920" height="108" fill="#15382f"/>
   <rect x="34" y="24" width="5" height="61" rx="2.5" fill="#88cbb0"/>
-  <text x="54" y="36" class="label mint">SPEKTRUM · ARSITEKTUR AGEN DOKUMEN</text>
-  <text x="52" y="82" class="title white">Dari berkas ke jawaban bersumber</text>
+  <text x="54" y="36" class="label mint">SPEKTRUM · ARSITEKTUR CHATBOT ANALITIK</text>
+  <text x="52" y="82" class="title white">Dari data dan dokumen ke jawaban bersumber</text>
 
   <g aria-label="Legenda">
     <path d="M1240 21v65" stroke="#507569"/>
@@ -60,8 +60,8 @@
   </g>
 
   <g aria-label="Pengolahan berkas">
-    <text x="32" y="148" class="section">Saat berkas diunggah</text>
-    <text x="1888" y="145" text-anchor="end" class="small muted">Setiap percakapan memiliki koleksi sendiri.</text>
+    <text x="32" y="148" class="section">1. Siapkan data dan dokumen</text>
+    <text x="1888" y="145" text-anchor="end" class="small muted">Ruang analisis memerlukan Gemini. Jika engine tidak tersedia, chat dan berkas terkunci.</text>
 
     <rect x="32" y="168" width="272" height="244" rx="13" class="input"/>
     <text x="51" y="201" class="card-title amber">Unggah dan periksa</text>
@@ -98,19 +98,19 @@
     <path d="M1482 289h44" class="line" marker-end="url(#arrow)"/>
 
     <rect x="1532" y="168" width="356" height="244" rx="13" class="document"/>
-    <text x="1551" y="201" class="card-title blue">Pembaca dan ekspor</text>
+    <text x="1551" y="201" class="card-title blue">Bukti yang dapat dibuka</text>
     <text x="1551" y="238" class="strong blue">Buka sumber pada lokasi aslinya</text>
     <text x="1551" y="262" class="small">Halaman PDF, slide, atau baris tabel.</text>
     <text x="1551" y="285" class="small">Lihat tabel dan visual dalam konteks.</text>
     <path d="M1551 305h318" stroke="#c8d7e5"/>
-    <text x="1551" y="333" class="strong blue">Simpan hasil pembacaan PDF</text>
-    <text x="1551" y="357" class="small">Markdown per halaman atau dokumen.</text>
-    <text x="1551" y="380" class="small">Jika ada gambar, unduh paket ZIP.</text>
+    <text x="1551" y="333" class="strong blue">Pertahankan jejak sumber</text>
+    <text x="1551" y="357" class="small">Simpan identitas tiap potongan.</text>
+    <text x="1551" y="380" class="small">Cek ulang rujukan saat dibuka.</text>
   </g>
 
   <g aria-label="Alur penjawaban">
-    <text x="32" y="461" class="section">Saat pengguna bertanya</text>
-    <text x="1888" y="459" text-anchor="end" class="small muted">Contoh · “Bagaimana penjualan berubah, dan apa penyebabnya menurut laporan?”</text>
+    <text x="32" y="461" class="section">2. Jawab pertanyaan analitis</text>
+    <text x="1888" y="459" text-anchor="end" class="small muted">Contoh · “Wilayah mana yang paling terlambat? Apakah laporan menjelaskan penyebabnya?”</text>
 
     <rect x="32" y="482" width="306" height="302" rx="13" class="card"/>
     <text x="50" y="516" class="card-title ink">Ajukan pertanyaan</text>
@@ -131,24 +131,24 @@
     <text x="405" y="581" class="small">Cocokkan kata pada isi dan metadata sumber.</text>
     <text x="405" y="604" class="small">Jika ada vektor, gabungkan peringkat keduanya.</text>
     <rect x="391" y="631" width="477" height="69" rx="9" class="process"/>
-    <text x="405" y="656" class="strong ink">Hitung dari baris tabel asli</text>
-    <text x="405" y="681" class="small">Periksa kolom dan satuan. Hitung dengan Decimal.</text>
+    <text x="405" y="656" class="strong ink">Hitung dan bandingkan dari tabel asli</text>
+    <text x="405" y="681" class="small">Samakan periode dan satuan; hitung dengan Decimal.</text>
     <rect x="391" y="707" width="477" height="60" rx="9" class="subtle"/>
-    <text x="405" y="733" class="strong ink">Tindakan langsung</text>
+    <text x="405" y="733" class="strong ink">Jawaban tanpa sintesis tambahan</text>
     <text x="405" y="754" class="note">Daftar berkas atau buka rujukan tanpa generasi teks.</text>
     <path d="M886 636h32" class="line" marker-end="url(#arrow)"/>
     <path d="M922 752h-34" class="line review"/>
 
     <rect x="924" y="482" width="510" height="302" rx="13" class="card"/>
-    <text x="942" y="516" class="card-title ink">Model menelaah dan menulis</text>
+    <text x="942" y="516" class="card-title ink">Jika perlu, model menyusun jawaban</text>
     <rect x="940" y="532" width="478" height="95" rx="9" class="model"/>
     <text x="955" y="557" class="strong purple">Gemini 3.5 Flash-Lite</text>
     <text x="955" y="581" class="small">Klarifikasi singkat, ringkasan sederhana,</text>
-    <text x="955" y="604" class="small">atau pemilihan kolom untuk grafik.</text>
+    <text x="955" y="604" class="small">atau usulkan kolom lewat fungsi plot_table.</text>
     <rect x="940" y="634" width="478" height="96" rx="9" class="model"/>
     <text x="955" y="659" class="strong purple">Gemini 4 Hydrogen</text>
-    <text x="955" y="683" class="small">Analisis lintas dokumen dan penjelasan tren</text>
-    <text x="955" y="706" class="small">berdasarkan hitungan dan kutipan yang tersedia.</text>
+    <text x="955" y="683" class="small">Hubungkan perubahan angka dengan isi laporan.</text>
+    <text x="955" y="706" class="small">Bedakan temuan terukur dari dugaan penyebab.</text>
     <text x="942" y="758" class="small purple">Perlu bukti lagi? Model mengusulkan pemeriksaan.</text>
     <path d="M1436 636h29" class="line" marker-end="url(#arrow)"/>
 
@@ -156,13 +156,13 @@
     <text x="1491" y="516" class="card-title white">Jawaban dan rujukan</text>
     <text x="1491" y="552" class="strong mint">Validasi sebelum ditampilkan</text>
     <text x="1491" y="576" class="small light">Periksa rujukan dan angka dari jalur hitung.</text>
-    <text x="1491" y="599" class="small light">Jelaskan jika bukti belum cukup.</text>
+    <text x="1491" y="599" class="small light">Tandai jawaban parsial jika bukti terbatas.</text>
     <path d="M1491 620h377" stroke="#55786a"/>
     <text x="1491" y="648" class="strong mint">Buka kembali bukti</text>
     <text x="1491" y="672" class="small light">Sitasi membuka halaman atau tabel.</text>
-    <text x="1491" y="695" class="small light">Titik grafik merujuk baris asal.</text>
-    <text x="1491" y="738" class="small light">Lihat model dan alat di rincian jawaban.</text>
-    <text x="1491" y="761" class="small light">Lanjutkan pertanyaan dari konteks sebelumnya.</text>
+    <text x="1491" y="695" class="small light">Titik grafik merujuk sel, baris, atau halaman.</text>
+    <text x="1491" y="738" class="small light">Untuk pertanyaan lanjutan, periksa ulang</text>
+    <text x="1491" y="761" class="small light">bukti lama dari sumber yang masih dipilih.</text>
 
     <path d="M732 784v18h946v-14" class="line" marker-end="url(#arrow)"/>
     <rect x="1040" y="789" width="293" height="25" rx="5" fill="#f8f8f1"/>
@@ -173,25 +173,25 @@
 
   <g aria-label="Pemeriksaan tambahan dan cakupan">
     <rect x="32" y="870" width="596" height="148" rx="13" class="model"/>
-    <text x="51" y="903" class="card-title purple">Decision juga menilai bukti PDF</text>
-    <text x="51" y="934">Jika model meminta pemeriksaan tambahan, Decision</text>
-    <text x="51" y="959">dapat menyetujuinya, meminta pencarian ulang,</text>
-    <text x="51" y="984">atau menilai bahwa bukti yang ada sudah cukup.</text>
+    <text x="51" y="903" class="card-title purple">Investigasi: apa penyebabnya?</text>
+    <text x="51" y="934">Pisahkan perubahan angka dari penjelasan sebab.</text>
+    <text x="51" y="959">Agen dapat membuka konteks atau mencari kutipan lain.</text>
+    <text x="51" y="984">Jika laporan tidak memberi alasan, nyatakan batasnya.</text>
 
     <rect x="644" y="870" width="617" height="148" rx="13" class="card"/>
-    <text x="663" y="903" class="card-title ink">Alat yang dapat dipakai agen</text>
-    <text x="663" y="934">Daftar bagian · Cari kutipan · Buka bagian dan konteksnya</text>
-    <text x="663" y="959">Baca baris tabel, periksa gambar, atau buat grafik.</text>
-    <text x="663" y="984" class="small muted">Setiap panggilan dibatasi ke sumber terpilih.</text>
+    <text x="663" y="903" class="card-title ink">Grafik hanya dari seri terverifikasi</text>
+    <text x="663" y="934">Baca angka dari tabel atau label PDF, bukan tebakan model.</text>
+    <text x="663" y="959">Flint menyusun konfigurasi; Chart.js menggambar grafik.</text>
+    <text x="663" y="984" class="small muted">Seri ambigu tidak digambar. Tiap titik menyimpan rujukan.</text>
 
     <rect x="1277" y="870" width="611" height="148" rx="13" class="process"/>
-    <text x="1296" y="903" class="card-title ink">Pencarian dan penyimpanan</text>
-    <text x="1296" y="934">Metadata mencakup nama berkas, halaman, judul,</text>
-    <text x="1296" y="959">serta keterangan visual. Pencarian kata tetap berjalan</text>
-    <text x="1296" y="984">jika embedding tidak tersedia. Masa simpan bawaan 7 hari.</text>
+    <text x="1296" y="903" class="card-title ink">Tindak lanjut: bukti mana yang dipakai?</text>
+    <text x="1296" y="934">“Sejak kapan selisih itu muncul?” Gunakan seri terverifikasi.</text>
+    <text x="1296" y="959">“Buka sumber [3].” Periksa penanda pada jawaban asal.</text>
+    <text x="1296" y="984">Jika rujukan tidak cocok, jangan ganti dengan sumber lain.</text>
   </g>
 
   <path d="M32 1036h1856" stroke="#d0ded5"/>
-  <text x="32" y="1062" class="label ink">BATAS UNGGAHAN</text>
-  <text x="202" y="1062" class="small muted">8 berkas per percakapan · 8 MiB per berkas · 80 halaman atau slide · 120 potongan per berkas</text>
+  <text x="32" y="1062" class="label ink">CAKUPAN ANALISIS</text>
+  <text x="202" y="1062" class="small muted">Eksplorasi data   ·   Tren dan perbandingan   ·   Investigasi masalah   ·   Tanya jawab dokumen   ·   Analisis lanjutan</text>
 </svg>
