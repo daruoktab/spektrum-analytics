@@ -3,30 +3,42 @@
     <style>
       .mono { font-family: ui-monospace, Consolas, monospace; font-weight: 700; }
       .sans { font-family: Inter, "Segoe UI", Arial, sans-serif; }
-      .arc-trace { stroke-dasharray: 4 5; animation: traceDash 4s linear; }
-      .chip-glow { animation: chipPulse 4s ease-in-out; }
-      .row-glow { animation: rowHighlight 4s ease-in-out; }
-      @keyframes traceDash { from { stroke-dashoffset: 0; } to { stroke-dashoffset: -72; } }
-      @keyframes chipPulse { 0%, 100% { fill: #e9e2f3; } 50% { fill: #d5c7ea; } }
-      @keyframes rowHighlight { 0%, 100% { fill: #e2f2e8; } 50% { fill: #c6e8d4; } }
-      @media (prefers-reduced-motion: reduce) { .arc-trace, .chip-glow, .row-glow { animation: none !important; } }
+      .arc-trace { stroke-dasharray: 4 5; animation: traceDash 2.6s linear infinite; }
+      .chip-group { animation: chipBob 3.2s ease-in-out infinite; transform-origin: 131px 59px; }
+      .chip-glow { animation: chipPulse 3.2s ease-in-out infinite; }
+      .row-glow { animation: rowHighlight 3.2s ease-in-out 0.6s infinite; }
+      .check-ring { animation: checkRing 3.2s ease-out 0.6s infinite; transform-origin: 323px 67px; }
+      @keyframes traceDash { from { stroke-dashoffset: 0; } to { stroke-dashoffset: -36; } }
+      @keyframes chipBob { 0%, 100% { transform: scale(1); } 35% { transform: scale(1.09); } 70% { transform: scale(1); } }
+      @keyframes chipPulse { 0%, 100% { fill: #e9e2f3; stroke: #9e8db8; } 35% { fill: #d0bee9; stroke: #62537c; } }
+      @keyframes rowHighlight { 0%, 100% { fill: #e2f2e8; stroke: #8ab89f; } 40% { fill: #bfe6cf; stroke: #1e7359; } }
+      @keyframes checkRing { 0% { opacity: 0.7; transform: scale(0.8); } 100% { opacity: 0; transform: scale(2.1); } }
+      @media (prefers-reduced-motion: reduce) {
+        .arc-trace, .chip-group, .chip-glow, .row-glow, .check-ring { animation: none !important; }
+        .check-ring, .dot-glide { display: none; }
+      }
     </style>
   </defs>
   <rect width="360" height="124" fill="#fafaf5"/>
 
-  <!-- Left: Answer card with citation chip -->
+  <!-- Left: Answer card with pulsing citation chip -->
   <rect x="18" y="18" width="136" height="88" rx="11" fill="#ffffff" stroke="#d5ddd8" stroke-width="1.2"/>
   <text x="30" y="35" class="sans" font-size="9.5" font-weight="700" letter-spacing="0.4" fill="#5c4b75">JAWABAN</text>
   <rect x="30" y="45" width="110" height="4.5" rx="2.2" fill="#8ca198"/>
   <rect x="30" y="57" width="84" height="4.5" rx="2.2" fill="#416358"/>
-  <rect class="chip-glow" x="119" y="51" width="24" height="16" rx="5" stroke="#9e8db8" stroke-width="1"/>
-  <text x="131" y="62.5" class="mono" font-size="9.5" text-anchor="middle" fill="#584472">[1]</text>
+  <g class="chip-group">
+    <rect class="chip-glow" x="119" y="51" width="24" height="16" rx="5" stroke-width="1"/>
+    <text x="131" y="62.5" class="mono" font-size="9.5" text-anchor="middle" fill="#584472">[1]</text>
+  </g>
   <rect x="30" y="71" width="102" height="4.5" rx="2.2" fill="#b4c3bb"/>
   <rect x="30" y="83" width="76" height="4.5" rx="2.2" fill="#cbd6d0"/>
 
-  <!-- Curved provenance connector -->
+  <!-- Curved provenance connector + continuously gliding dot -->
   <path class="arc-trace" d="M145 59 C172 34, 188 34, 206 60" stroke="#62537c" stroke-width="1.8" stroke-linecap="round"/>
   <path d="M201 58 L207 61 L204 54" stroke="#62537c" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle class="dot-glide" r="3.2" fill="#6b568b" opacity="0.9">
+    <animateMotion dur="2.6s" repeatCount="indefinite" path="M145 59 C172 34, 188 34, 206 60"/>
+  </circle>
 
   <!-- Right: Original source viewer highlighting matching row -->
   <rect x="208" y="18" width="134" height="88" rx="11" fill="#f3f8f4" stroke="#aec9b9" stroke-width="1.2"/>
@@ -36,8 +48,9 @@
   <text x="230" y="32.5" class="mono" font-size="9" fill="#215a49">SUMBER ASLI</text>
   <rect x="220" y="48" width="96" height="4" rx="2" fill="#b7c8be"/>
   <!-- Highlighted source line -->
-  <rect class="row-glow" x="216" y="57" width="118" height="20" rx="5" stroke="#6ea788" stroke-width="1"/>
+  <rect class="row-glow" x="216" y="57" width="118" height="20" rx="5" stroke-width="1.1"/>
   <rect x="223" y="65" width="76" height="4" rx="2" fill="#185444"/>
+  <circle class="check-ring" cx="323" cy="67" r="4.5" fill="#298a6b"/>
   <circle cx="323" cy="67" r="4" fill="#1f735a"/>
   <path d="M321.2 67 L322.5 68.3 L325 65.8" stroke="#ffffff" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
   <rect x="220" y="85" width="84" height="4" rx="2" fill="#c2d1c8"/>

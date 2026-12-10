@@ -9,10 +9,10 @@
     </filter>
     <style>
       .mono { font-family: ui-monospace, Consolas, monospace; font-weight: 700; }
-      .left-card { animation: driftL 3s ease-in-out; }
-      .right-card { animation: driftR 3.3s ease-in-out; }
-      .spark-a { animation: twinkle 3.2s ease-in-out; transform-origin: 146px 20px; }
-      .spark-b { animation: twinkle 3.2s ease-in-out .8s; transform-origin: 34px 24px; }
+      .left-card { animation: driftL 3.2s ease-in-out infinite; }
+      .right-card { animation: driftR 3.6s ease-in-out infinite; }
+      .spark-a { animation: twinkle 3.2s ease-in-out infinite; transform-origin: 146px 20px; }
+      .spark-b { animation: twinkle 3.2s ease-in-out .8s infinite; transform-origin: 34px 24px; }
       @keyframes driftL { 0%, 100% { transform: translateY(0px); } 50% { transform: translateY(-3.5px); } }
       @keyframes driftR { 0%, 100% { transform: translateY(0px); } 50% { transform: translateY(-4px); } }
       @keyframes twinkle { 0%, 100% { opacity: 0.45; transform: scale(0.85); } 50% { opacity: 1; transform: scale(1.1); } }

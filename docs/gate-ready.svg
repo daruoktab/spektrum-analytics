@@ -1,8 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="220" height="56" viewBox="0 0 220 56" fill="none" role="presentation" aria-hidden="true">
   <defs>
     <style>
-      .pulse-dot { animation: travel 3.2s ease-in-out; }
-      .gemini-halo { animation: breathe 3.4s ease-in-out; transform-origin: 194px 28px; }
+      .pulse-dot { animation: travel 2.8s ease-in-out infinite; }
+      .gemini-halo { animation: breathe 3s ease-in-out infinite; transform-origin: 194px 28px; }
       @keyframes travel {
         0% { transform: translateX(0px); opacity: 0.25; }
         18% { opacity: 1; }
