@@ -22,6 +22,10 @@ data/index/
 .wrangler/
 .dev.vars*
 
-# Local workspaces
-/benchmark/
+# Synthetic benchmark is versioned. Local cases, live scripts, and reports stay ignored.
+/benchmark/*
+!/benchmark/README.md
+!/benchmark/retrieval.py
+
+# Local experiments
 /experiments/

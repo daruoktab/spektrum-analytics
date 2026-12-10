@@ -62,6 +62,17 @@ Buka [ruang chat lokal](http://127.0.0.1:8080/chat.html). **Node.js 22+ tidak di
 - **Model dan hitungan.** Gemini Decision memilih operasi, bahasa dan tingkat model. Flash Lite atau Hydrogen dapat menyusun jawaban dari bukti; Hydrogen juga menangani OCR. Python menghitung nilai dari tabel. Saat diperlukan, model dapat mengusulkan kolom dan filter untuk grafik, tetapi bukan memasok angka titiknya. Pembaca menampilkan gambar dan tabel nilai beserta lokasi bukti. [Rincian implementasi dan batasannya](docs/fitur-teknis.md)
 - **Antarmuka.** FastAPI menyajikan [beranda](docs/index.html), [diagram teknis](docs/flowchart.html) dan [ruang chat](docs/chat.html). GitHub Pages menyajikan frontend statis; unggahan dan pertanyaan memerlukan backend yang aktif dan Gemini pada server.
 
+## Struktur folder
+
+| Folder | Isi |
+| --- | --- |
+| [`data/`](data/README.md) | Penyimpanan aplikasi di `data/index/`. Salinan lama di `data/raw/` dan `data/reference/` adalah arsip lokal. |
+| [`benchmark/`](benchmark/README.md) | Benchmark sintetis yang bisa dijalankan dari clone. Subfolder uji live dan demo diabaikan Git. |
+| `catatan-lokal/` | Bahan presentasi, dokumen uji, bank soal pribadi, dan hasil uji live di komputer penguji. |
+| [`docs/`](docs/index.html) | Frontend, panduan penggunaan, dan diagram. Aset yang terbit di Pages tercantum di [`public-assets.txt`](public-assets.txt). |
+
+Untuk berlatih dengan dokumen sendiri, simpan sumber dan kunci jawaban di ruang kerja lokal, lalu unggah sumber melalui chat. Git hanya memuat benchmark sintetis, kode aplikasi, dan dokumentasi yang bisa dibagikan.
+
 ## Pengujian dan paket
 
 Dari root repo, jalankan tes Python dengan interpreter lingkungan aplikasi dan tes JavaScript dengan Node.js 22 atau lebih baru:
