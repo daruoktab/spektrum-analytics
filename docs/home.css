@@ -175,3 +175,5 @@ footer { border-top: 1px solid var(--line); padding-block: 22px 38px; }
   .masthead nav { width: 100%; gap: 16px; }
   .masthead .nav-chat { margin-left: auto; }
 }
+
+.poster-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }

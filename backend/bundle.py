@@ -21,6 +21,7 @@ def public_files():
             "docs/arsitektur.pdf",
             "docs/arsitektur.png",
             "docs/arsitektur.svg",
+            "docs/arsitektur-teknis.svg",
             "docs/live-config.json",
             "docs/vendor/LICENSES.txt",
             "docs/vendor/upload-chart.js",

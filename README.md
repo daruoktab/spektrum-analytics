@@ -65,7 +65,7 @@ Aplikasi dan demo memakai **FastAPI + SurrealDB embedded**. Lampiran dan indeks 
 | Lokasi | Fungsi |
 | --- | --- |
 | [backend/](backend/) | FastAPI, SurrealDB embedded, pemilihan operasi, dan pengolahan lampiran. |
-| [docs/index.html](docs/index.html) | Beranda Spektrum. |
+| [docs/index.html](docs/index.html) | Beranda dan [poster ringkas](docs/arsitektur.svg). Tombol **Flowchart teknis 4K** membuka [diagram vektor lengkap](docs/arsitektur-teknis.svg) dengan kontrol zoom di halaman terpisah. |
 | [docs/chat.html](docs/chat.html) | Percakapan, koleksi berkas pribadi, dan grafik dari data unggahan. |
 | [scripts/import-idx.ps1](scripts/import-idx.ps1) | Membangun ulang fakta untuk korpus referensi dari workbook BEI. |
 
