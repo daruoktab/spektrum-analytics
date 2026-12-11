@@ -399,6 +399,10 @@ _MESSAGES = {
         "id": "Belum terverifikasi dari cuplikan yang diperiksa.",
         "en": "Not verified in the passages examined.",
     },
+    "section_unverified": {
+        "id": "Saya belum dapat memverifikasi isi pertanyaan atau bagian yang diminta dari kutipan yang diperiksa.",
+        "en": "I could not verify what the requested question or section says from the cited passages.",
+    },
     "insufficient_evidence": {
         "id": "Kutipan yang tersedia belum cukup untuk mendukung jawaban.",
         "en": "The available excerpts are not yet sufficient to support an answer.",

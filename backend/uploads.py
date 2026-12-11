@@ -52,6 +52,7 @@ from .pdf_markdown import (
 )
 from .passage_identity import MAX_PACKED_PASSAGES, MAX_SEARCH_PASSAGES, passage_source_key
 from .retrieval import canonical_terms
+from .section_evidence import section_target
 from .store import EvidenceQueryError
 from .structured_plot import structured_chart
 from .temporal_evidence import order_chart
@@ -1510,6 +1511,19 @@ def search_answer(store, params, q, docs, names, decision=None, *, require_agent
         picks = cover_passage_sources([*ordered, *prior_keys])
     else:
         picks = list(dict.fromkeys([*prior_keys, *cover_passage_sources(ordered)]))
+    target = (
+        section_target(q.question)
+        if retrieval_action and not (stage_lookup or field_lookup or verified) else None
+    )
+    if target:
+        # Check the scoped bodies even when the whole-query ranking only found a
+        # heading. Retain one matching passage across tool rounds, within budget.
+        direct = next((key for key in dict.fromkeys([*picks, *by_id]) if target.matches(by_id[key])), None)
+        if direct is not None:
+            clause_anchors = tuple(dict.fromkeys([direct, *clause_anchors]))[:evidence_limit - 1]
+            picks = [direct, *picks]
+            if ranked_comparison:
+                picks = cover_passage_sources(picks)
     evidence = pack_evidence(picks, by_id, names, verified, limit=evidence_limit)
     prior_plot = bool(decision and analytical_followup(q, decision) and chart_request(q.previous)
                       and re.search(r'\b(first|pertama|awal)\b', q.question, re.I)
@@ -1593,6 +1607,12 @@ def search_answer(store, params, q, docs, names, decision=None, *, require_agent
             require_agent=require_agent, evidence_limit=evidence_limit, cover_sources=ranked_comparison,
             clause_anchors=clause_anchors,
         )
+        if target:
+            # Only citations visible in the final draft count. Never attach a
+            # missing marker to prose generated from a neighbouring section.
+            direct_rows = [row for row in result["evidence"] if target.matches(row)]
+            if not any(row["id"] in result["used"] for row in direct_rows):
+                return section_partial(result, direct_rows, lang)
         if chart and not verified:
             source_plot = chart_response(chart, by_id, names, lang)
             packed_keys = {(r['doc'], r['ordinal']) for r in result['evidence']}
@@ -1848,6 +1868,28 @@ def excerpt_answer(evidence, lang=prompts.DEFAULT_LANGUAGE):
     ]
 
 
+def section_partial(result, direct_rows, lang):
+    """Keep source text for independent subquestions, without reusing unverified prose."""
+    text = prompts.message("section_unverified", lang)
+    context = direct_rows[:1]
+    seen = {row["doc"] for row in direct_rows}
+    for row in result["evidence"]:
+        if row["id"] not in result["used"] or row["doc"] in seen:
+            continue
+        # A standalone heading or a sibling question cannot fill the gap.
+        if row["body"].strip() == row["location"].strip() or "?" in row["body"]:
+            continue
+        context.append(row)
+        seen.add(row["doc"])
+    ids = []
+    if context:
+        excerpt, ids = excerpt_answer(context, lang)
+        text += "\n\n" + excerpt
+    result.update(text=text, used=ids, partial=True, verification={"stage": "section_check", "used": ids})
+    result.pop("chart", None)
+    return result
+
+
 class EvidenceClaim(BaseModel):
     text: str = Field(min_length=1,max_length=500)
     quote: str = Field(min_length=3,max_length=600)
@@ -1926,6 +1968,14 @@ def ask_for_synthesis(
     schema = ItemInterpretation if stages else UploadInterpretation
     if stages:
         prompt += '\n' + prompts.ITEM_RECORD_INSTRUCTION[lang] + ' Stages: ' + ', '.join(stages) + '.'
+    elif target := section_target(q.question):
+        matching = [row["id"] for row in evidence if target.matches(row)]
+        prompt += (
+            "\nFor the specified question or section, cite its wording directly. A nearby heading or "
+            "different question is insufficient. If unavailable, identify that part as unverified."
+        )
+        if matching:
+            prompt += f" Check these matching passage IDs first: {matching}."
     if any(r.get('name', '').lower().endswith('.xlsx') for r in evidence):
         prompt += ' A table excerpt does not establish that a sheet, column or value is absent from an entire workbook.'
     lookup = field_intent(q.question)

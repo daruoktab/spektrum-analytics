@@ -31,6 +31,7 @@ _RELEASE_FILES = tuple(map(Path, (
     "backend/requirements.in",
     "backend/requirements.txt",
     "backend/retrieval.py",
+    "backend/section_evidence.py",
     "backend/serve.py",
     "backend/store.py",
     "backend/structured_plot.py",
